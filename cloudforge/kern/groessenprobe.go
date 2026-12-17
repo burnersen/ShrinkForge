@@ -137,7 +137,7 @@ func ErsparnisVorhersagen(ctx context.Context, anz Melder, schritt, gesamt int, 
 		return erwartet, ok, nil
 	}
 
-	anz.Schritt(schritt, gesamt, "Groesse pruefen")
+	anz.Schritt(schritt, gesamt, NameGroesse)
 	anteil, err := GroessenProbe(ctx, quelle, info, autoCQ.CRF, arbeitsplatz, e, anz.Stand)
 	if errors.Is(err, ErrAbgebrochen) || ctx.Err() != nil {
 		return 0, false, ErrAbgebrochen

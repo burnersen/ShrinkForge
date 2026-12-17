@@ -34,6 +34,17 @@ const (
 	SchrittAblegen = 5
 )
 
+// Die Namen der Schritte, wie der Melder sie bekommt. Ein Programm mit
+// eigenen Worten erkennt die Schritte daran (Schritt 2 kann auch die
+// Grössenprobe sein).
+const (
+	NameMessen   = "Qualitaet messen"
+	NameGroesse  = "Groesse pruefen"
+	NameWandeln  = "Umwandeln"
+	NameUmpacken = "Umpacken"
+	NamePruefen  = "Pruefen"
+)
+
 // Fehlschlag sagt, in welchem Teil eine Datei gescheitert ist ("Umwandeln
 // fehlgeschlagen") und woran. Err darf fehlen, dann sagt Teil alles.
 type Fehlschlag struct {
@@ -97,6 +108,12 @@ type Auftrag struct {
 	// oder umgepackt wird (CloudForge holt dann schon die nächste Datei).
 	// nil ist erlaubt.
 	VorDemWandeln func()
+
+	// OhneUmpacken: wo CloudForge umpacken würde, weil sich das Umwandeln
+	// nicht lohnt, bleibt das Original, und es entsteht nichts Neues
+	// (Ausgang NichtAngefasst). Für ein Programm, bei dem Umpacken ein
+	// Auftrag für sich ist (CryptBridge-v2: "MP4 mit einem Klick").
+	OhneUmpacken bool
 }
 
 // Ausgang sagt, was aus einer Datei geworden ist.
@@ -124,8 +141,28 @@ type Ergebnis struct {
 	Endung  string // ".mkv" oder ".mp4"
 	Bytes   int64
 	AutoCQ  AutoCQErgebnis // nur bei Umgewandelt
-	Grund   string         // warum das Bild blieb
+	Grund   string         // warum das Bild blieb, als Text
+
+	// Bleibt sagt dasselbe wie Grund für ein Programm, das eigene Texte
+	// zeigt (CryptBridge-v2, deutsch und englisch). Ersparnis ist bei
+	// BleibtLohntNicht die vorhergesagte oder gemessene Ersparnis in
+	// Prozent, negativ, wenn die Datei grösser würde.
+	Bleibt    Bleibt
+	Ersparnis float64
 }
+
+// Bleibt sagt, warum das Bild blieb, wie es ist.
+type Bleibt string
+
+const (
+	// BleibtSchon: schon vor dem Messen klar (Kandidat.NurUmpacken), der
+	// Grund steht in Kandidat.Grund.
+	BleibtSchon Bleibt = "schon"
+	// BleibtLohntNicht: zu wenig Ersparnis, siehe Ergebnis.Ersparnis.
+	BleibtLohntNicht Bleibt = "lohnt-nicht"
+	// BleibtBilderFehlen: im Umgewandelten fehlten Bilder.
+	BleibtBilderFehlen Bleibt = "bilder-fehlen"
+)
 
 // Verarbeiten misst, wandelt um oder packt um und prüft eine geholte Datei.
 // Ein Fehler ist ein *Fehlschlag oder ErrAbgebrochen.
@@ -139,10 +176,10 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 
 	// 2. Auto-CQ: den passenden CRF für genau diese Datei suchen — entfällt,
 	//    wenn schon vorher feststeht, dass nur umgepackt wird.
-	anz.Schritt(SchrittMessen, SchritteGesamt, "Qualitaet messen")
+	anz.Schritt(SchrittMessen, SchritteGesamt, NameMessen)
 	if a.Kandidat.NurUmpacken() {
 		anz.SchrittFertig("entfaellt")
-		return umpacken(ctx, a, UmpackGrund(a.Kandidat, e), vorDemWandeln)
+		return umpacken(ctx, a, warumBleibt{UmpackGrund(a.Kandidat, e), BleibtSchon, 0}, vorDemWandeln)
 	}
 	var autoCQ AutoCQErgebnis
 	var err error
@@ -152,6 +189,10 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		return Ergebnis{}, fehlschlag("Qualitaetsmessung fehlgeschlagen", err)
 	}
 	anz.SchrittFertig(AutoCQText(autoCQ))
+	werte, mitWerten := anz.(Wertemelder)
+	if mitWerten {
+		werte.Gewaehlt(autoCQ)
+	}
 	if autoCQ.Gedeckelt || !autoCQ.ZielErreichbar || autoCQ.DeckelNichtEinhaltbar {
 		anz.Zeile("  Hinweis: %s", autoCQ.Hinweis)
 	}
@@ -171,8 +212,12 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		if err != nil {
 			return Ergebnis{}, fehlschlag("Groessenprobe", err)
 		}
+		if ok && mitWerten {
+			werte.Vorhergesagt(erwartet)
+		}
 		if ok && erwartet < e.MindestErsparnisProzent {
-			return bildBehalten(ctx, a, "lohnt nicht umzuwandeln: "+LohntNichtText(erwartet, e.MindestErsparnisProzent), vorDemWandeln)
+			return bildBehalten(ctx, a, warumBleibt{"lohnt nicht umzuwandeln: " + LohntNichtText(erwartet, e.MindestErsparnisProzent),
+				BleibtLohntNicht, erwartet}, vorDemWandeln)
 		}
 	}
 
@@ -193,7 +238,7 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		anz.Zeile("  Hinweis: H.265 in MKV spielt das Apple TV nur mit Infuse, nicht per AirPlay oder im Browser.")
 	}
 
-	anz.Schritt(SchrittWandeln, SchritteGesamt, "Umwandeln")
+	anz.Schritt(SchrittWandeln, SchritteGesamt, NameWandeln)
 	lokalesErgebnis := filepath.Join(a.Arbeitsplatz, "ergebnis"+endung)
 	auftrag := EncodeAuftrag{
 		Quelle:              a.Quelle,
@@ -222,12 +267,12 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 	gespartProzent := ProzentKleiner(info.GroesseBytes, ergebnisBytes)
 	if gespartProzent < e.MindestErsparnisProzent && !e.ImmerUmwandeln {
 		os.Remove(lokalesErgebnis)
-		return bildBehalten(ctx, a, fmt.Sprintf("lohnt nicht umzuwandeln: umgewandelt nur %.1f%% kleiner, verlangt sind %.0f%%",
-			gespartProzent, e.MindestErsparnisProzent), vorDemWandeln)
+		return bildBehalten(ctx, a, warumBleibt{fmt.Sprintf("lohnt nicht umzuwandeln: umgewandelt nur %.1f%% kleiner, verlangt sind %.0f%%",
+			gespartProzent, e.MindestErsparnisProzent), BleibtLohntNicht, gespartProzent}, vorDemWandeln)
 	}
 
 	// 4. Prüfkette. Erst wenn sie vollständig besteht, geht es weiter.
-	anz.Schritt(SchrittPruefen, SchritteGesamt, "Pruefen")
+	anz.Schritt(SchrittPruefen, SchritteGesamt, NamePruefen)
 	pruefung := ErgebnisPruefen(ctx, info, a.Quelle, lokalesErgebnis, e, anz.Stand)
 	if ctx.Err() != nil {
 		return Ergebnis{}, fehlschlag("", ErrAbgebrochen)
@@ -245,7 +290,8 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 	}
 	if !pruefung.Bestanden && pruefung.BilderFehlen {
 		os.Remove(lokalesErgebnis)
-		return bildBehalten(ctx, a, "beim Umwandeln wuerden Bilder fehlen ("+pruefung.ErsterFehler()+"), das Bild bleibt deshalb wie im Original", vorDemWandeln)
+		return bildBehalten(ctx, a, warumBleibt{"beim Umwandeln wuerden Bilder fehlen (" + pruefung.ErsterFehler() + "), das Bild bleibt deshalb wie im Original",
+			BleibtBilderFehlen, 0}, vorDemWandeln)
 	}
 	if !pruefung.Bestanden {
 		return Ergebnis{}, fehlschlag("Pruefung nicht bestanden - "+pruefung.ErsterFehler(), nil)
@@ -270,34 +316,49 @@ func endungWaehlen(anz Melder, info VideoInfo, e Einstellungen, umpacken bool) s
 	return endung
 }
 
+// warumBleibt ist der Grund, warum das Bild bleibt, als Text und für ein
+// Programm (Ergebnis.Bleibt, Ergebnis.Ersparnis).
+type warumBleibt struct {
+	text      string
+	bleibt    Bleibt
+	ersparnis float64
+}
+
+// ergebnis ist ein Ergebnis mit diesem Grund.
+func (w warumBleibt) ergebnis(ausgang Ausgang, text string) Ergebnis {
+	return Ergebnis{Ausgang: ausgang, Grund: text, Bleibt: w.bleibt, Ersparnis: w.ersparnis}
+}
+
 // bildBehalten: Umwandeln lohnt nicht, das Bild bleibt. Liegt die Datei
 // schon im richtigen Behälter, bleibt sie, wo sie ist (seit 0.25.0) — sonst
 // wird umgepackt. Bei Dolby Vision und av1nachhevc lehnt umpacken ab und
 // nennt den Grund.
-func bildBehalten(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()) (Ergebnis, error) {
+func bildBehalten(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln func()) (Ergebnis, error) {
 	info := a.Kandidat.Info
 	if !info.DolbyVision && !a.Einstellungen.AV1NachHEVC && behaelterPasst(info, a.Einstellungen) {
-		return Ergebnis{Ausgang: LiegtRichtig, Grund: grund}, nil
+		return warum.ergebnis(LiegtRichtig, warum.text), nil
 	}
-	return umpacken(ctx, a, grund, vorDemWandeln)
+	return umpacken(ctx, a, warum, vorDemWandeln)
 }
 
 // umpacken packt die geholte Datei verlustfrei um (MKV oder MP4) und prüft
 // das Ergebnis — wie NVENCForge, wenn sich das Umwandeln nicht lohnt
 // (Nutzerwunsch 26.09.2026). Das Bild bleibt Bit für Bit gleich, nur der
 // Behälter wechselt.
-func umpacken(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()) (Ergebnis, error) {
-	e, anz, info := a.Einstellungen, a.Melder, a.Kandidat.Info
+func umpacken(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln func()) (Ergebnis, error) {
+	e, anz, info, grund := a.Einstellungen, a.Melder, a.Kandidat.Info, warum.text
+	if a.OhneUmpacken {
+		return warum.ergebnis(NichtAngefasst, grund+" - Original bleibt"), nil
+	}
 
 	// Nur umpacken behielte das Bild, wie es ist. Bei Dolby Vision und bei
 	// av1nachhevc ist genau das nicht gewollt: dann bleibt das Original.
 	if info.DolbyVision || e.AV1NachHEVC {
-		warum := "Dolby Vision bliebe erhalten"
+		hindernis := "Dolby Vision bliebe erhalten"
 		if e.AV1NachHEVC {
-			warum = "das Bild bliebe AV1"
+			hindernis = "das Bild bliebe AV1"
 		}
-		return Ergebnis{Ausgang: NichtAngefasst,
-			Grund: grund + " - und nur umpacken hilft nicht (" + warum + ") - Original bleibt"}, nil
+		return warum.ergebnis(NichtAngefasst, grund+" - und nur umpacken hilft nicht ("+hindernis+") - Original bleibt"), nil
 	}
 
 	// Versteckter Vorlauf (ohne Neukodieren geschnittene MP4) lässt sich nicht
@@ -309,8 +370,8 @@ func umpacken(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()
 		return Ergebnis{}, fehlschlag("Vor dem Umpacken", err)
 	}
 	if versteckt {
-		return Ergebnis{Ausgang: NichtAngefasst, Grund: grund + " - und verlustfrei umpacken geht nicht: " +
-			"die Datei beginnt mit verstecktem Vorlauf (ohne Neukodieren geschnitten) - Original bleibt"}, nil
+		return warum.ergebnis(NichtAngefasst, grund+" - und verlustfrei umpacken geht nicht: "+
+			"die Datei beginnt mit verstecktem Vorlauf (ohne Neukodieren geschnitten) - Original bleibt"), nil
 	}
 	endung := endungWaehlen(anz, info, e, true)
 	anz.Zeile("  %s - das Bild bleibt, wird verlustfrei nach %s umgepackt.", GrossAnfang(grund), containerName(endung))
@@ -319,7 +380,7 @@ func umpacken(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()
 	vorDemWandeln()
 
 	// 3. Umpacken: Bild unverändert, Ton und Untertitel wie beim Umwandeln.
-	anz.Schritt(SchrittWandeln, SchritteGesamt, "Umpacken")
+	anz.Schritt(SchrittWandeln, SchritteGesamt, NameUmpacken)
 	lokalesErgebnis := filepath.Join(a.Arbeitsplatz, "umgepackt"+endung)
 	auftrag := EncodeAuftrag{Quelle: a.Quelle, Ziel: lokalesErgebnis,
 		UntertitelCodecs: info.UntertitelCodecs, UntertitelSprachen: info.UntertitelSprachen,
@@ -332,7 +393,7 @@ func umpacken(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()
 	anz.SchrittFertig(fmt.Sprintf("%s statt %s", GroesseText(ergebnisBytes), GroesseText(info.GroesseBytes)))
 
 	// 4. Dieselbe Prüfkette wie beim Umwandeln, nur ohne "kleiner geworden".
-	anz.Schritt(SchrittPruefen, SchritteGesamt, "Pruefen")
+	anz.Schritt(SchrittPruefen, SchritteGesamt, NamePruefen)
 	pruefung := UmpackErgebnisPruefen(ctx, info, lokalesErgebnis, e, anz.Stand)
 	if ctx.Err() != nil {
 		return Ergebnis{}, fehlschlag("", ErrAbgebrochen)
@@ -341,5 +402,7 @@ func umpacken(ctx context.Context, a Auftrag, grund string, vorDemWandeln func()
 		return Ergebnis{}, fehlschlag("Pruefung nicht bestanden - "+pruefung.ErsterFehler(), nil)
 	}
 	anz.SchrittFertig("alles in Ordnung")
-	return Ergebnis{Ausgang: Umgepackt, Datei: lokalesErgebnis, Endung: endung, Bytes: ergebnisBytes, Grund: grund}, nil
+	ergebnis := warum.ergebnis(Umgepackt, grund)
+	ergebnis.Datei, ergebnis.Endung, ergebnis.Bytes = lokalesErgebnis, endung, ergebnisBytes
+	return ergebnis, nil
 }
