@@ -662,10 +662,10 @@ func (f *ffmpegFortschritt) zeileLesen(zeile string) bool {
 func schonenderBefehl(ctx context.Context, programm string, args ...string) *exec.Cmd {
 	kette := schonendeKette(exec.LookPath)
 	if len(kette) == 0 {
-		return kindBefehl(ctx, programm, args...)
+		return neuerBefehl(ctx, true, programm, args...)
 	}
 	voll := append(append(kette[1:], programm), args...)
-	return kindBefehl(ctx, kette[0], voll...)
+	return neuerBefehl(ctx, true, kette[0], voll...)
 }
 
 // schonendeKette baut "nice -n 19 chrt --idle 0 ionice -c 3" aus den

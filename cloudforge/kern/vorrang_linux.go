@@ -79,7 +79,8 @@ func autogroupNice(inhalt string) (int, bool) {
 // schon vor dem Start des Programms auf niedrigstem Vorrang steht (seit
 // 0.28.0). Für Programme, die den Kern einbinden und selbst Vorrang behalten
 // müssen, also nicht SitzungZurueckstellen rufen dürfen: CryptBridge-v2
-// streamt, während es umwandelt. Mit nice und chrt allein bekäme ffmpeg in
+// streamt, während es umwandelt; es ruft EigeneSitzung für die langen Läufe
+// (BefehlAnpassen mit lang). Mit nice und chrt allein bekäme ffmpeg in
 // der Sitzung des Programms nur weniger als das Programm selbst, gegen
 // andere Sitzungen aber die Hälfte (siehe oben). Die Sitzung stellt eine
 // kleine Shell zurück, bevor sie sich durch das Programm ersetzt; Prozess-
@@ -100,5 +101,10 @@ func EigeneSitzung(b *exec.Cmd) {
 const sitzungsShell = "/bin/sh"
 
 // eigeneSitzungSkript stellt die eigene Autogroup zurück, wo es sie gibt,
-// und ersetzt sich dann durch das Programm mit seinen Argumenten.
-var eigeneSitzungSkript = "{ echo " + strconv.Itoa(niedrigsterVorrang) + " > " + autogroupDatei + "; } 2>/dev/null; exec \"$@\""
+// und ersetzt sich dann durch das Programm mit seinen Argumenten. Ohne root
+// nimmt der Kernel höchstens alle 100 ms eine Änderung an, und zwar über alle
+// Autogroups hinweg (EAGAIN, gesehen 17.12.2026 auf dem CI-Rechner): Deshalb
+// bis zu 20 Versuche im Abstand von 0,1 s.
+var eigeneSitzungSkript = "if [ -w " + autogroupDatei + " ]; then i=0; " +
+	"until { echo " + strconv.Itoa(niedrigsterVorrang) + " > " + autogroupDatei + "; } 2>/dev/null || [ $i -ge 20 ]; " +
+	"do i=$((i+1)); sleep 0.1 2>/dev/null || sleep 1; done; fi; exec \"$@\""

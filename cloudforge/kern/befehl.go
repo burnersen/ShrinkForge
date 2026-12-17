@@ -18,21 +18,28 @@ import (
 )
 
 // BefehlAnpassen wird vor dem Start jedes Kindprozesses gerufen, nil heisst
-// nichts. Einmal setzen, bevor der Kern zum ersten Mal etwas startet.
-var BefehlAnpassen func(*exec.Cmd)
+// nichts. lang sagt, ob es ein langer Lauf ist, der schonend rechnen soll
+// (schonenderBefehl: Umwandeln, Umpacken, Proben, VMAF-Messung), und keine
+// der kurzen Abfragen, die nach Sekunden enden. Einmal setzen, bevor der
+// Kern zum ersten Mal etwas startet.
+var BefehlAnpassen func(b *exec.Cmd, lang bool)
 
-// BefehlGestartet wird gleich nach dem Start der langen Läufe gerufen
-// (Umwandeln, Umpacken, Proben, VMAF-Messung), nicht bei den kurzen Abfragen,
-// die nach Sekunden enden. nil heisst nichts. Einmal setzen wie oben.
+// BefehlGestartet wird gleich nach dem Start der langen Läufe gerufen, nil
+// heisst nichts. Einmal setzen wie oben.
 var BefehlGestartet func(*exec.Cmd)
 
-// kindBefehl baut einen Kindprozess, wie exec.CommandContext, mit den Anpassungen
-// des Systems und des Programms.
+// kindBefehl baut einen Kindprozess für eine kurze Abfrage, wie
+// exec.CommandContext, mit den Anpassungen des Systems und des Programms.
 func kindBefehl(ctx context.Context, programm string, args ...string) *exec.Cmd {
+	return neuerBefehl(ctx, false, programm, args...)
+}
+
+// neuerBefehl baut jeden Kindprozess; lang siehe BefehlAnpassen.
+func neuerBefehl(ctx context.Context, lang bool, programm string, args ...string) *exec.Cmd {
 	b := exec.CommandContext(ctx, programm, args...)
 	systemAnpassen(b)
 	if BefehlAnpassen != nil {
-		BefehlAnpassen(b)
+		BefehlAnpassen(b, lang)
 	}
 	return b
 }
