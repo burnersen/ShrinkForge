@@ -8,6 +8,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -57,12 +61,14 @@ func TestFehlschlagNenntTeilUndGrund(t *testing.T) {
 
 // Lohnt das Umwandeln nicht, entscheidet bildBehalten ohne ffmpeg: liegt die
 // Datei schon richtig, bleibt sie; Dolby Vision und av1nachhevc lassen das
-// Original stehen, statt nur umzupacken.
+// Original stehen, statt nur umzupacken. Der Grund kommt als Text und für
+// ein Programm (Bleibt, Ersparnis) heraus.
 func TestBildBehaltenOhneFFmpeg(t *testing.T) {
 	ctx := context.Background()
 	aac := []Tonspur{{Codec: "aac", Kanaele: 2}}
 	fertigeMP4 := VideoInfo{Pfad: "film.mp4", VideoCodec: "h264", Tonspuren: aac, GroesseBytes: 1 << 30}
 	dolby := VideoInfo{Pfad: "film.mkv", VideoCodec: "hevc", DolbyVision: true, Tonspuren: aac}
+	warum := warumBleibt{"lohnt nicht umzuwandeln: Test", BleibtLohntNicht, 3.5}
 
 	gerufen := false
 	vorDemWandeln := func() { gerufen = true }
@@ -72,23 +78,53 @@ func TestBildBehaltenOhneFFmpeg(t *testing.T) {
 	}
 
 	e := Standard()
-	ergebnis, err := bildBehalten(ctx, auftrag(fertigeMP4, e), "lohnt nicht umzuwandeln: Test", vorDemWandeln)
-	if err != nil || ergebnis.Ausgang != LiegtRichtig || ergebnis.Grund != "lohnt nicht umzuwandeln: Test" || ergebnis.Datei != "" {
+	ergebnis, err := bildBehalten(ctx, auftrag(fertigeMP4, e), warum, vorDemWandeln)
+	if err != nil || ergebnis.Ausgang != LiegtRichtig || ergebnis.Grund != "lohnt nicht umzuwandeln: Test" || ergebnis.Datei != "" ||
+		ergebnis.Bleibt != BleibtLohntNicht || ergebnis.Ersparnis != 3.5 {
 		t.Errorf("fertige MP4: %+v (%v), erwartet LiegtRichtig", ergebnis, err)
 	}
 
-	ergebnis, err = bildBehalten(ctx, auftrag(dolby, e), "lohnt nicht umzuwandeln: Test", vorDemWandeln)
-	if err != nil || ergebnis.Ausgang != NichtAngefasst || !strings.Contains(ergebnis.Grund, "Dolby Vision bliebe erhalten") {
+	ergebnis, err = bildBehalten(ctx, auftrag(dolby, e), warum, vorDemWandeln)
+	if err != nil || ergebnis.Ausgang != NichtAngefasst || !strings.Contains(ergebnis.Grund, "Dolby Vision bliebe erhalten") ||
+		ergebnis.Bleibt != BleibtLohntNicht {
 		t.Errorf("Dolby Vision: %+v (%v), erwartet NichtAngefasst", ergebnis, err)
 	}
 
 	e.AV1NachHEVC = true
-	ergebnis, err = bildBehalten(ctx, auftrag(fertigeMP4, e), "lohnt nicht umzuwandeln: Test", vorDemWandeln)
+	ergebnis, err = bildBehalten(ctx, auftrag(fertigeMP4, e), warum, vorDemWandeln)
 	if err != nil || ergebnis.Ausgang != NichtAngefasst || !strings.Contains(ergebnis.Grund, "das Bild bliebe AV1") {
 		t.Errorf("av1nachhevc: %+v (%v), erwartet NichtAngefasst", ergebnis, err)
 	}
 	if gerufen {
 		t.Error("VorDemWandeln gerufen, obwohl nichts gewandelt wird")
+	}
+}
+
+// OhneUmpacken: wo CloudForge umpacken würde, bleibt das Original, ohne dass
+// ffmpeg oder ffprobe laufen.
+func TestOhneUmpackenBleibtDasOriginal(t *testing.T) {
+	ctx := context.Background()
+	e := Standard()
+	e.FFmpegPfad, e.FFprobePfad = "gibt-es-nicht-ffmpeg", "gibt-es-nicht-ffprobe"
+	serie := VideoInfo{Pfad: "serie.mkv", VideoCodec: "hevc", Tonspuren: []Tonspur{{Codec: "ac3", Kanaele: 6}}}
+	m := &melderProbe{}
+	gerufen := false
+	a := Auftrag{Quelle: "gibt-es-nicht.mkv", Arbeitsplatz: t.TempDir(), Einstellungen: e, Melder: m,
+		Kandidat: Kandidat{Info: serie, Grund: SchonZielBild}, OhneUmpacken: true, VorDemWandeln: func() { gerufen = true }}
+
+	ergebnis, err := Verarbeiten(ctx, a)
+	if err != nil || ergebnis.Ausgang != NichtAngefasst || ergebnis.Bleibt != BleibtSchon || ergebnis.Datei != "" ||
+		!strings.HasSuffix(ergebnis.Grund, "Original bleibt") {
+		t.Errorf("schon H.265: %+v (%v), erwartet NichtAngefasst mit BleibtSchon", ergebnis, err)
+	}
+
+	a.Kandidat = Kandidat{Info: serie}
+	ergebnis, err = bildBehalten(ctx, a, warumBleibt{"lohnt nicht umzuwandeln: Test", BleibtLohntNicht, -4}, func() { gerufen = true })
+	if err != nil || ergebnis.Ausgang != NichtAngefasst || ergebnis.Bleibt != BleibtLohntNicht || ergebnis.Ersparnis != -4 {
+		t.Errorf("lohnt nicht: %+v (%v), erwartet NichtAngefasst mit BleibtLohntNicht", ergebnis, err)
+	}
+	if gerufen || m.staende != 0 {
+		t.Errorf("es wurde gewandelt: VorDemWandeln %v, %d Stände", gerufen, m.staende)
 	}
 }
 
@@ -130,5 +166,74 @@ func TestVorbereitenStelltEin(t *testing.T) {
 	gleich := Vorbereiten(Kandidat{Info: VideoInfo{Pfad: "a.mkv", VideoCodec: "hevc"}, Grund: SchonZielBild}, e, "a.mkv", m)
 	if gleich.ImmerUmwandeln || len(m.zeilen) != 0 {
 		t.Errorf("nur umpacken darf nichts einstellen: %v, %q", gleich.ImmerUmwandeln, m.zeilen)
+	}
+}
+
+// wertemelderProbe hält zusätzlich die Werte fest.
+type wertemelderProbe struct {
+	melderProbe
+	gewaehlt     []AutoCQErgebnis
+	vorhergesagt []float64
+}
+
+func (m *wertemelderProbe) Gewaehlt(a AutoCQErgebnis) { m.gewaehlt = append(m.gewaehlt, a) }
+func (m *wertemelderProbe) Vorhergesagt(prozent float64) {
+	m.vorhergesagt = append(m.vorhergesagt, prozent)
+}
+
+// Der ganze Ablauf einer geholten Datei mit echtem ffmpeg: messen, die
+// Grössenprobe, umwandeln, prüfen. Ein Wertemelder bekommt den gewählten CRF
+// und die Vorhersage als Werte. Dauert etwa eine Minute.
+func TestVerarbeitenMitEchtemFFmpeg(t *testing.T) {
+	ffmpeg, ffprobe := os.Getenv("CLOUDFORGE_TEST_FFMPEG"), os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	if ffmpeg == "" || ffprobe == "" {
+		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+	}
+	ctx := context.Background()
+	ordner := t.TempDir()
+	quelle := filepath.Join(ordner, "film.mkv")
+	// Fast ohne Verlust gespeichert: Umwandeln lohnt sich sicher.
+	if aus, err := exec.Command(ffmpeg, "-nostdin", "-loglevel", "error", "-y",
+		"-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=25:duration=32", "-f", "lavfi", "-i", "sine=duration=32",
+		"-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-c:a", "ac3", "-ac", "6", "-shortest", quelle).CombinedOutput(); err != nil {
+		t.Fatalf("Quelle nicht erzeugbar: %v (%s)", err, aus)
+	}
+	e := Standard()
+	e.FFmpegPfad, e.FFprobePfad = ffmpeg, ffprobe
+	e.Container = ContainerMP4
+	CodecWerteAnwenden(&e)
+	info, err := KopfdatenLesen(ffprobe, quelle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := InhaltPruefen(info, e)
+	if !k.Lohnt() {
+		t.Fatalf("Quelle lohnt nicht: %q", k.Grund)
+	}
+	m := &wertemelderProbe{}
+	e = Vorbereiten(k, e, quelle, m)
+	ergebnis, err := Verarbeiten(ctx, Auftrag{Quelle: quelle, Arbeitsplatz: t.TempDir(), Kandidat: k, Einstellungen: e,
+		Melder: m, OhneUmpacken: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ergebnis.Ausgang != Umgewandelt || ergebnis.Endung != EndungMP4 || ergebnis.Bytes <= 0 || ergebnis.Bytes != DateiGroesse(ergebnis.Datei) {
+		t.Fatalf("Ergebnis %+v", ergebnis)
+	}
+	if len(m.gewaehlt) != 1 || m.gewaehlt[0].CRF != ergebnis.AutoCQ.CRF || m.gewaehlt[0].CRF <= 0 {
+		t.Errorf("gewählt %+v, umgewandelt mit CRF %d", m.gewaehlt, ergebnis.AutoCQ.CRF)
+	}
+	if len(m.vorhergesagt) > 1 || len(m.vorhergesagt) == 1 && m.vorhergesagt[0] < e.MindestErsparnisProzent {
+		t.Errorf("vorhergesagt %v", m.vorhergesagt)
+	}
+	if m.messungen < 2 || m.staende == 0 {
+		t.Errorf("%d Messungen, %d Stände", m.messungen, m.staende)
+	}
+	if want := []string{"2/5 Qualitaet messen", "3/5 Umwandeln", "4/5 Pruefen"}; !slices.Equal(m.schritte[len(m.schritte)-2:], want[1:]) || m.schritte[0] != want[0] {
+		t.Errorf("Schritte %v", m.schritte)
+	}
+	neu, err := KopfdatenLesen(ffprobe, ergebnis.Datei)
+	if err != nil || neu.VideoCodec != CodecHEVC || neu.VideoKennung != "hvc1" || len(neu.Tonspuren) < 2 {
+		t.Errorf("Ergebnis: %+v (%v)", neu, err)
 	}
 }

@@ -57,3 +57,16 @@ type Melder interface {
 	Stand(s Stand)
 	Messung(crf int, vmaf, mittel float64)
 }
+
+// Wertemelder ist ein Melder, der die Wahl von Auto-CQ und die vorhergesagte
+// Ersparnis auch als Werte bekommt, nicht nur als Text (CryptBridge-v2 zeigt
+// sie in seinen eigenen Worten). Der Kern fragt nach, ob der Melder es ist.
+type Wertemelder interface {
+	Melder
+	// Gewaehlt: der CRF, mit dem umgewandelt wird, und was Auto-CQ dafür
+	// erwartet (VMAF, Anteil der Quelle).
+	Gewaehlt(a AutoCQErgebnis)
+	// Vorhergesagt: wie viel Prozent kleiner die Datei voraussichtlich
+	// wird, bevor sie umgewandelt wird (negativ: grösser).
+	Vorhergesagt(ersparnisProzent float64)
+}
