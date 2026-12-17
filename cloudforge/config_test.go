@@ -8,9 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // Die Werkswerte sind seit 0.7.1 die Wahl des Nutzers — eine Neuinstallation
@@ -178,12 +179,12 @@ func TestINIMitUngueltigemWertWirdNichtAngefasst(t *testing.T) {
 // sonst ginge sein Wert beim Aufräumen still verloren. Alle Werte weichen
 // dafür vom Werk ab.
 func TestINIHinUndZurueck(t *testing.T) {
-	vorher := Einstellungen{
+	vorher := kern.Einstellungen{
 		FFmpegPfad: "/x/ffmpeg", FFprobePfad: "/x/ffprobe",
 		QuellOrdner: []string{"/a", "/b c"}, ArbeitsOrdner: "/arbeit",
 		AusgabeOrdnerName: "aus", OriginalOrdnerName: "orig",
-		OriginalBehandlung: OriginalLoeschen, Container: ContainerMP4,
-		Codec: CodecAV1, HEVCPreset: "slow", HEVCEncoder: hevcEncoderX265,
+		OriginalBehandlung: OriginalLoeschen, Container: kern.ContainerMP4,
+		Codec: kern.CodecAV1, HEVCPreset: "slow", HEVCEncoder: kern.HEVCEncoderX265,
 		HEVCAnkerNiedrig: 16, HEVCAnkerHoch: 28, HEVCCRFMin: 10, HEVCCRFMax: 40, KeyframeSek: 3, WechselMaxProzent: 135, WechselZielVMAF: 97, WechselZielVMAFPerzentil: 94,
 		Preset: 7, Kerne: 3, ParallelDateien: 2, Bittiefe: 8, VarianceBoost: true, Tune0: true,
 		VarianceBoostStaerke: 3, VarianceOktil: 7, FilmKorn: 6,
@@ -244,30 +245,6 @@ func TestBittiefeLesen(t *testing.T) {
 		}
 		if e.Bittiefe != fall.erwartet {
 			t.Errorf("%q: Bittiefe %d erwartet, bekommen %d", fall.wert, fall.erwartet, e.Bittiefe)
-		}
-	}
-}
-
-func TestVideoArgumenteNehmenDieBittiefe(t *testing.T) {
-	faelle := []struct {
-		bittiefe int
-		format   string
-	}{
-		{8, "yuv420p"},
-		{10, "yuv420p10le"},
-	}
-
-	for _, fall := range faelle {
-		e := standardWerte()
-		e.Bittiefe = fall.bittiefe
-		args := videoArgumente(30, e, false)
-
-		stelle := slices.Index(args, "-pix_fmt")
-		if stelle < 0 || stelle+1 >= len(args) {
-			t.Fatalf("bittiefe=%d: kein -pix_fmt in %v", fall.bittiefe, args)
-		}
-		if args[stelle+1] != fall.format {
-			t.Errorf("bittiefe=%d: %s erwartet, bekommen %s", fall.bittiefe, fall.format, args[stelle+1])
 		}
 	}
 }
@@ -374,38 +351,6 @@ func TestEncoderSchalterLesen(t *testing.T) {
 	}
 }
 
-// Sind beide Schalter aus, muss SVT-AV1 genau dasselbe bekommen wie bis 0.9.0
-// — sonst änderten sich die Ergebnisse, ohne dass der Nutzer etwas schaltet.
-// Stärke und Oktil (seit 0.18.0) gehen nur mit dem Variance Boost mit.
-func TestSvtParameterNennenNurEingeschalteteSchalter(t *testing.T) {
-	faelle := []struct {
-		varianceBoost, tune0 bool
-		staerke, oktil       int
-		erwartet             string
-	}{
-		{false, false, 2, 5, "lp=6"},
-		{false, true, 3, 7, "lp=6:tune=0"}, // Feinregler ohne Variance Boost wirken nicht
-		{true, false, 2, 5, "lp=6:enable-variance-boost=1:variance-boost-strength=2:variance-octile=5"},
-		{true, true, 3, 7, "lp=6:tune=0:enable-variance-boost=1:variance-boost-strength=3:variance-octile=7"},
-	}
-	for _, fall := range faelle {
-		e := standardWerte()
-		e.Codec = CodecAV1
-		e.VarianceBoost, e.Tune0 = fall.varianceBoost, fall.tune0
-		e.VarianceBoostStaerke, e.VarianceOktil = fall.staerke, fall.oktil
-
-		args := videoArgumente(30, e, false)
-		stelle := slices.Index(args, "-svtav1-params")
-		if stelle < 0 || stelle+1 >= len(args) {
-			t.Fatalf("kein -svtav1-params in %v", args)
-		}
-		if args[stelle+1] != fall.erwartet {
-			t.Errorf("Variance Boost %v (%d/%d), tune 0 %v: %q erwartet, bekommen %q",
-				fall.varianceBoost, fall.staerke, fall.oktil, fall.tune0, fall.erwartet, args[stelle+1])
-		}
-	}
-}
-
 // Stärke und Oktil nehmen nur, was SVT-AV1 kennt. Eine 0 oder ein leerer
 // Wert ist ein Fehler, der auf varianceBoost verweist — ausgeschaltet wird
 // nur dort. Ein ungültiger Wert darf nichts verändern.
@@ -459,7 +404,7 @@ func TestVarianceReglerLesen(t *testing.T) {
 // sonst sähe es aus, als hätten sie gewirkt.
 func TestEinstellungenTextNenntFeinreglerNurMitVarianceBoost(t *testing.T) {
 	e := standardWerte()
-	e.Codec = CodecAV1
+	e.Codec = kern.CodecAV1
 	e.VarianceBoost = false // ab Werk an (seit 0.19.0)
 	e.VarianceBoostStaerke, e.VarianceOktil = 3, 7
 

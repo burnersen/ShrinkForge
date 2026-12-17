@@ -243,18 +243,19 @@ The tests with a real ffmpeg only run when `CLOUDFORGE_TEST_FFMPEG` and `CLOUDFO
 | File | Job |
 |---|---|
 | `main.go` | Commands, the course of a run, help |
+| `kern/` | The core of converting, a package of its own that [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) uses too, so it is kept in one place: settings (`einstellungen.go`), the decision per file (`kandidat.go`, `entscheidung.go`) and the way of a file that lies on the local disk: measure, convert or remux, check (`ablauf.go`) |
 | `namen/` | The rules of the result names (a package of its own, also used by [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2), so they are kept in one place) |
 | `schlange.go` | Queue of files, also for several at once |
-| `versionen.go` | Versions of ffmpeg, SVT-AV1 and libvmaf for the log |
-| `verarbeiten.go` | The way of one file from the cloud back to the cloud – the five steps |
-| `autocq.go`, `deckel.go` | Auto-CQ (CRF search for the VMAF target) and the cost cap |
-| `encoder.go` | All ffmpeg calls in one place |
-| `codec.go`, `ton.go` | H.265 or AV1, HDR10 data, audio tracks (AAC stereo first) and subtitles |
-| `beilagen.go` | picture subtitles as a file next to the MP4 |
-| `av1nachhevc.go`, `mkv2mp4.go`, `container.go` | The commands `av1nachhevc` and `mkv2mp4`, setting the output |
-| `verify.go` | The check chain |
+| `kern/versionen.go` | Versions of ffmpeg, SVT-AV1 and libvmaf for the log |
+| `verarbeiten.go` | The way of one file from the cloud back to the cloud – fetch, the core (`kern.Verarbeiten`), place the result, only then the original |
+| `kern/autocq.go`, `kern/deckel.go`, `kern/groessenprobe.go` | Auto-CQ (CRF search for the VMAF target), the cost cap and the size probe |
+| `kern/encoder.go`, `kern/befehl*.go`, `kern/vorrang_*.go` | All ffmpeg calls in one place, every child process at the lowest priority |
+| `kern/codec.go`, `kern/ton.go`, `kern/container.go` | H.265 or AV1, HDR10 data, audio tracks (AAC stereo first), subtitles, MKV or MP4 |
+| `kern/beilagen.go` | picture subtitles as a file next to the MP4 |
+| `av1nachhevc.go`, `mkv2mp4.go`, `ausgabe.go` | The commands `av1nachhevc` and `mkv2mp4`, setting the output |
+| `kern/verify.go` | The check chain |
 | `cloud.go`, `vorab.go` | Moving files between cloud and local disk, fetching the next file ahead |
-| `scan.go`, `streams.go` | File search, preselection, reading the headers with ffprobe |
+| `scan.go`, `kern/streams.go` | File search, preselection, reading the headers with ffprobe |
 | `anzeige.go`, `bildschirm*.go`, `fortschritt.go` | Progress and overview in the terminal |
 | `bilanz.go`, `queue.go`, `protokoll.go` | Balance, memory between runs, daily log |
 | `config.go` | The settings file with its explanations |

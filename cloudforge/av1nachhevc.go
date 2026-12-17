@@ -33,20 +33,22 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // av1NachHEVCEinstellungen stellt die Einstellungen auf diesen Befehl um.
-func av1NachHEVCEinstellungen(e Einstellungen) Einstellungen {
-	e.Codec = CodecHEVC
-	codecWerteAnwenden(&e)
-	e.Container = ContainerMP4
+func av1NachHEVCEinstellungen(e kern.Einstellungen) kern.Einstellungen {
+	e.Codec = kern.CodecHEVC
+	kern.CodecWerteAnwenden(&e)
+	e.Container = kern.ContainerMP4
 	e.AusgabeOrdnerName = "" // das Ergebnis liegt neben dem Original
-	e.av1NachHEVC = true
-	return wechselWerte(e)
+	e.AV1NachHEVC = true
+	return kern.WechselWerte(e)
 }
 
 // av1NachHEVCStarten nimmt den aktuellen Ordner, wie mkv2mp4.
-func av1NachHEVCStarten(ctx context.Context, argumente []string, e Einstellungen) error {
+func av1NachHEVCStarten(ctx context.Context, argumente []string, e kern.Einstellungen) error {
 	if len(argumente) > 0 {
 		return Hinweis("av1nachhevc arbeitet immer im aktuellen Ordner - erst mit cd dorthin wechseln, " +
 			"dann av1nachhevc ohne weitere Angaben aufrufen")
@@ -75,7 +77,7 @@ func av1NachHEVCStarten(ctx context.Context, argumente []string, e Einstellungen
 
 // av1DateienSuchen liefert die AV1-Videos direkt im Ordner (ohne
 // Unterordner), nach Namen geordnet. Gelesen werden nur die Kopfdaten.
-func av1DateienSuchen(ordner string, e Einstellungen) ([]string, error) {
+func av1DateienSuchen(ordner string, e kern.Einstellungen) ([]string, error) {
 	eintraege, err := os.ReadDir(ordner)
 	if err != nil {
 		return nil, fmt.Errorf("Ordner nicht lesbar: %w", err)
@@ -86,7 +88,7 @@ func av1DateienSuchen(ordner string, e Einstellungen) ([]string, error) {
 		if !eintrag.Type().IsRegular() || !istVideodatei(pfad) {
 			continue
 		}
-		info, err := KopfdatenLesen(e.FFprobePfad, pfad)
+		info, err := kern.KopfdatenLesen(e.FFprobePfad, pfad)
 		if err == nil && strings.EqualFold(info.VideoCodec, "av1") {
 			dateien = append(dateien, pfad)
 		}
@@ -96,14 +98,14 @@ func av1DateienSuchen(ordner string, e Einstellungen) ([]string, error) {
 }
 
 // av1NachHEVCAnkuendigung sagt vor dem Start, was passieren wird.
-func av1NachHEVCAnkuendigung(dateien []string, e Einstellungen) string {
+func av1NachHEVCAnkuendigung(dateien []string, e kern.Einstellungen) string {
 	var text strings.Builder
 	var summe int64
 	for nummer, pfad := range dateien {
-		groesse := DateiGroesse(pfad)
+		groesse := kern.DateiGroesse(pfad)
 		summe += groesse
 		if nummer < mkv2mp4ListeHoechstens {
-			fmt.Fprintf(&text, "  %s  (%s)\n", filepath.Base(pfad), groesseText(groesse))
+			fmt.Fprintf(&text, "  %s  (%s)\n", filepath.Base(pfad), kern.GroesseText(groesse))
 		}
 	}
 	if rest := len(dateien) - mkv2mp4ListeHoechstens; rest > 0 {
@@ -123,6 +125,6 @@ func av1NachHEVCAnkuendigung(dateien []string, e Einstellungen) string {
 		"Jedes Original wird danach %s - erst, wenn sein\n"+
 		"Ergebnis geprueft am Ziel liegt.\n\n"+
 		"Starten? j = ja, alles andere = nein: ",
-		len(dateien), groesseText(summe), text.String(), e.WechselMaxProzent,
-		komma(e.WechselZielVMAFPerzentil, 1), komma(e.WechselZielVMAF, 1), original)
+		len(dateien), kern.GroesseText(summe), text.String(), e.WechselMaxProzent,
+		kern.Komma(e.WechselZielVMAFPerzentil, 1), kern.Komma(e.WechselZielVMAF, 1), original)
 }

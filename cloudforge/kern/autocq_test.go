@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 import (
 	"context"
@@ -180,7 +180,7 @@ func mittelwert(vmaf float64) VMAFWerte {
 // der Kurve ist. Für die Suche selbst ist es gleich, welcher Wert gemessen
 // wurde — welches Ziel gilt, prüft TestVMAFZielFolgtDemVerfahren.
 func testSuche(ziel float64, anker [2]int, punkte map[int]float64) *crfSuche {
-	e := standardWerte()
+	e := Standard()
 	e.VMAFPerzentil = 0
 	e.ZielVMAF = ziel
 	e.AnkerNiedrig, e.AnkerHoch = anker[0], anker[1]
@@ -188,7 +188,7 @@ func testSuche(ziel float64, anker [2]int, punkte map[int]float64) *crfSuche {
 }
 
 func TestVMAFZielFolgtDemVerfahren(t *testing.T) {
-	e := standardWerte()
+	e := Standard()
 	e.ZielVMAF, e.ZielVMAFPerzentil = 96, 92.5
 
 	e.VMAFPerzentil = 5
@@ -268,10 +268,10 @@ func TestSicherheitsnetzHaeltDenMittelwert(t *testing.T) {
 			mitNetz.ErwarteterWert(), mitNetz.ErwarteterMittelwert())
 	}
 	// Anzeige und Protokoll nennen die echten Messwerte, nicht den Rechenwert.
-	if text := autoCQText(mitNetz); !strings.Contains(text, "VMAF 92,9 (Mittel 95,1)") {
+	if text := AutoCQText(mitNetz); !strings.Contains(text, "VMAF 92,9 (Mittel 95,1)") {
 		t.Errorf("echte Werte in der Anzeige erwartet: %q", text)
 	}
-	if text := vmafZielText(standardWerte()); !strings.Contains(text, "Mittel mindestens 95,0") {
+	if text := VMAFZielText(Standard()); !strings.Contains(text, "Mittel mindestens 95,0") {
 		t.Errorf("das Sicherheitsnetz gehoert in die Zielangabe: %q", text)
 	}
 }
@@ -301,7 +301,7 @@ func TestSicherheitsnetzAendertSonstNichts(t *testing.T) {
 }
 
 func TestCRFAnschlagText(t *testing.T) {
-	e := standardWerte()
+	e := Standard()
 	e.CRFMin, e.CRFMax, e.AnkerNiedrig = 14, 44, 18
 
 	faelle := []struct {
@@ -315,7 +315,7 @@ func TestCRFAnschlagText(t *testing.T) {
 		{"Ziel schon beim besseren Anker verfehlt", AutoCQErgebnis{CRF: 18, ZielErreichbar: false}, "schon ankerNiedrig (CRF 18)"},
 	}
 	for _, f := range faelle {
-		text := crfAnschlagText(f.ergebnis, e)
+		text := CRFAnschlagText(f.ergebnis, e)
 		switch {
 		case f.erwartung == "" && text != "":
 			t.Errorf("%s: keine Meldung erwartet, bekommen %q", f.name, text)

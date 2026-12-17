@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Der Kosten-Deckel — übernommen aus NVENCForge (autoCQMaxSourcePercent).
 //
@@ -21,7 +21,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -34,7 +33,7 @@ func QuelleFensterBytes(ctx context.Context, ffprobePfad, pfad string, fenster [
 		return 0, err
 	}
 
-	befehl := exec.CommandContext(ctx, ffprobePfad,
+	befehl := kindBefehl(ctx, ffprobePfad,
 		"-v", "error",
 		"-select_streams", ersteFilmspurAuswahl,
 		"-read_intervals", leseBereiche(fenster, beginn),
@@ -78,7 +77,7 @@ func leseBereiche(fenster []Fenster, beginn float64) string {
 // Mitschnitten aus dem Fernsehen (TS) oft Minuten oder Stunden. Steht er nicht
 // in der Datei, gilt 0 wie bei fensterBytesAusPaketen.
 func dateiBeginn(ctx context.Context, ffprobePfad, pfad string) (float64, error) {
-	befehl := exec.CommandContext(ctx, ffprobePfad,
+	befehl := kindBefehl(ctx, ffprobePfad,
 		"-v", "error",
 		"-show_entries", "format=start_time",
 		"-of", "csv=p=0",
@@ -199,8 +198,8 @@ func (s *crfSuche) deckeln(erg AutoCQErgebnis) (AutoCQErgebnis, error) {
 	}
 
 	erg.Hinweis = fmt.Sprintf("Gedeckelt: Ziel %s haette %.0f %% der Quelle gekostet, erlaubt sind %.0f %%. "+
-		"Stattdessen CRF %d mit %s.", vmafZielText(s.e), erg.AnteilQuelle*100,
-		s.e.KostenDeckelProzent, treffer.CRF, vmafText(treffer.Wert, treffer.Mittel))
+		"Stattdessen CRF %d mit %s.", VMAFZielText(s.e), erg.AnteilQuelle*100,
+		s.e.KostenDeckelProzent, treffer.CRF, VMAFText(treffer.Wert, treffer.Mittel))
 	erg.CRF, erg.ErwarteterVMAF = treffer.CRF, treffer.VMAF
 	erg.AnteilQuelle = s.anteil(treffer)
 	erg.Gedeckelt = true
@@ -251,8 +250,8 @@ func (s *crfSuche) deckelSprung() (erg AutoCQErgebnis, gesprungen bool, err erro
 		Gedeckelt:      true,
 		Hinweis: fmt.Sprintf("Gedeckelt: schon CRF %d kostet %.0f %% der Quelle und bleibt mit %s unter "+
 			"dem Ziel %s, erlaubt sind %.0f %%. Stattdessen CRF %d mit %s.",
-			hoch.CRF, s.anteil(hoch)*100, vmafText(hoch.Wert, hoch.Mittel), vmafZielText(s.e),
-			s.e.KostenDeckelProzent, treffer.CRF, vmafText(treffer.Wert, treffer.Mittel)),
+			hoch.CRF, s.anteil(hoch)*100, VMAFText(hoch.Wert, hoch.Mittel), VMAFZielText(s.e),
+			s.e.KostenDeckelProzent, treffer.CRF, VMAFText(treffer.Wert, treffer.Mittel)),
 		Messungen: s.messungen,
 	}, true, nil
 }

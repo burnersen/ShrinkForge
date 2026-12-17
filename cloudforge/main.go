@@ -34,6 +34,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const appVersion = "0.27.1"
@@ -117,11 +119,11 @@ func starten() error {
 	if err := WerkzeugePruefen(e); err != nil {
 		return err
 	}
-	if e.Codec == CodecHEVC {
-		e.hevcEncoderAktiv = hevcEncoderWaehlen(e)
+	if e.Codec == kern.CodecHEVC {
+		e.HEVCEncoderAktiv = kern.HEVCEncoderWaehlen(e)
 	}
 	// Ab hier wird gerechnet: der Mensch am Rechner hat Vorrang (vorrang_linux.go).
-	defer sitzungZurueckstellen()()
+	defer kern.SitzungZurueckstellen()()
 
 	// mkv2mp4 läuft ohne Sperre, auch neben einem CloudForge-Lauf (mkv2mp4.go).
 	if *mkv2mp4 {
@@ -172,7 +174,7 @@ func starten() error {
 // nie gewartet und nie gefragt — gibt es nichts zu tun (Ordner fehlt, weil
 // die pCloud-App nicht läuft; ein anderes CloudForge arbeitet; nichts Neues),
 // endet der Lauf still, und der nächste Takt versucht es wieder.
-func verarbeitenStarten(ctx context.Context, pfade []string, e Einstellungen, hintergrund bool) (err error) {
+func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellungen, hintergrund bool) (err error) {
 	if hintergrund {
 		if pfade = vorhandeneOrdner(pfade); len(pfade) == 0 {
 			fmt.Fprintln(os.Stderr, "Automatik-Ordner nicht da (laeuft die pCloud-App?) - nichts zu tun.")
@@ -295,7 +297,7 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e Einstellungen, hi
 		}
 
 		zeigeDateiErgebnis(platzAnzeige, ergebnis)
-		if ergebnis.Eintrag.Meldung == string(NichtMehrDa) {
+		if ergebnis.Eintrag.Meldung == string(kern.NichtMehrDa) {
 			return true // nichts zu zählen, die Datei gibt es nicht mehr
 		}
 		lauf.dazu(pfad, ergebnis)
@@ -348,7 +350,7 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e Einstellungen, hi
 // sperreFuerLauf holt die Sperre. Im Fenster wird gewartet (mit Vorfahrt vor
 // einem Hintergrundlauf), im Hintergrund nie: freigeben == nil ohne Fehler
 // heisst dann "belegt, nichts zu tun".
-func sperreFuerLauf(ctx context.Context, e Einstellungen, anz *Anzeige, hintergrund bool) (func(), error) {
+func sperreFuerLauf(ctx context.Context, e kern.Einstellungen, anz *Anzeige, hintergrund bool) (func(), error) {
 	if hintergrund {
 		freigeben, frei, err := SperreVersuchen(sperrPfad(e))
 		if err != nil {
@@ -373,7 +375,7 @@ func sperreFuerLauf(ctx context.Context, e Einstellungen, anz *Anzeige, hintergr
 
 // protokollStarten öffnet das Protokoll und hängt es an die Anzeige. Geht das
 // nicht, läuft die Umwandlung trotzdem — nur ohne Protokoll.
-func protokollStarten(e Einstellungen, anz *Anzeige, hintergrund bool, offen int) *Protokoll {
+func protokollStarten(e kern.Einstellungen, anz *Anzeige, hintergrund bool, offen int) *Protokoll {
 	protokoll, err := ProtokollOeffnen(ProtokollOrdner(e))
 	if err != nil {
 		anz.Zeile("Hinweis: %v - es wird ohne Protokoll gearbeitet.", err)
@@ -385,7 +387,7 @@ func protokollStarten(e Einstellungen, anz *Anzeige, hintergrund bool, offen int
 	}
 	protokoll.Zeile(fmt.Sprintf("===== CloudForge %s - Lauf beginnt (%s), %d Datei(en) offen =====", appVersion, art, offen))
 	protokoll.Zeile("Einstellungen: " + einstellungenText(e))
-	protokoll.Zeile("Werkzeuge: " + WerkzeugVersionen(e))
+	protokoll.Zeile("Werkzeuge: " + kern.WerkzeugVersionen(e))
 	anz.ProtokollSetzen(protokoll)
 	return protokoll
 }
@@ -411,7 +413,7 @@ func nachGroesseOrdnen(pfade []string) ([]string, []int64) {
 	}
 	liste := make([]datei, len(pfade))
 	for i, pfad := range pfade {
-		liste[i] = datei{pfad, DateiGroesse(pfad)}
+		liste[i] = datei{pfad, kern.DateiGroesse(pfad)}
 	}
 	sort.SliceStable(liste, func(i, j int) bool { return liste[i].groesse > liste[j].groesse })
 
@@ -424,11 +426,11 @@ func nachGroesseOrdnen(pfade []string) ([]string, []int64) {
 }
 
 // sperrPfad und vorfahrtPfad liegen neben der INI.
-func sperrPfad(e Einstellungen) string {
+func sperrPfad(e kern.Einstellungen) string {
 	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge.lock")
 }
 
-func vorfahrtPfad(e Einstellungen) string {
+func vorfahrtPfad(e kern.Einstellungen) string {
 	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge.vorfahrt")
 }
 
@@ -449,15 +451,15 @@ func zeigeDateiErgebnis(anz *Anzeige, ergebnis DateiErgebnis) {
 	case StatusErledigt:
 		anz.Zeile("  FERTIG nach %s: %s statt %s (%s), %s",
 			uhrText(ergebnis.Dauer),
-			groesseText(eintrag.ErgebnisBytes), groesseText(eintrag.QuelleBytes),
+			kern.GroesseText(eintrag.ErgebnisBytes), kern.GroesseText(eintrag.QuelleBytes),
 			aenderungText(eintrag.QuelleBytes, eintrag.ErgebnisBytes, false),
-			vmafText(eintrag.VMAF, eintrag.VMAFMittel))
+			kern.VMAFText(eintrag.VMAF, eintrag.VMAFMittel))
 		wohinZeigen(anz, ergebnis)
 
 	case StatusUmgepackt:
 		// Den Grund hat umpackenUndAblegen schon genannt, hier nur das Ergebnis.
 		anz.Zeile("  UMGEPACKT nach %s: %s statt %s (Bild unveraendert)",
-			uhrText(ergebnis.Dauer), groesseText(eintrag.ErgebnisBytes), groesseText(eintrag.QuelleBytes))
+			uhrText(ergebnis.Dauer), kern.GroesseText(eintrag.ErgebnisBytes), kern.GroesseText(eintrag.QuelleBytes))
 		wohinZeigen(anz, ergebnis)
 
 	case StatusUebersprungen:
@@ -486,16 +488,16 @@ func wohinZeigen(anz *Anzeige, ergebnis DateiErgebnis) {
 // "12 % kleiner" oder "3 % groesser" (kurz: "–12 %" oder "+3 %"). Grösser
 // kann ein Ergebnis bei av1nachhevc werden; vorher stand dort "–-3 %".
 func aenderungText(quelleBytes, ergebnisBytes int64, kurz bool) string {
-	prozent := ProzentKleiner(quelleBytes, ergebnisBytes)
+	prozent := kern.ProzentKleiner(quelleBytes, ergebnisBytes)
 	switch {
 	case kurz && prozent < 0:
-		return "+" + komma(-prozent, 0) + " %"
+		return "+" + kern.Komma(-prozent, 0) + " %"
 	case kurz:
-		return "–" + komma(prozent, 0) + " %"
+		return "–" + kern.Komma(prozent, 0) + " %"
 	case prozent < 0:
-		return komma(-prozent, 0) + " % groesser"
+		return kern.Komma(-prozent, 0) + " % groesser"
 	default:
-		return komma(prozent, 0) + " % kleiner"
+		return kern.Komma(prozent, 0) + " % kleiner"
 	}
 }
 
@@ -506,12 +508,12 @@ func kurzErgebnis(ergebnis DateiErgebnis) string {
 	switch eintrag.Status {
 	case StatusErledigt:
 		return fmt.Sprintf("%s → %s  (%s)  %s  in %s",
-			groesseText(eintrag.QuelleBytes), groesseText(eintrag.ErgebnisBytes),
+			kern.GroesseText(eintrag.QuelleBytes), kern.GroesseText(eintrag.ErgebnisBytes),
 			aenderungText(eintrag.QuelleBytes, eintrag.ErgebnisBytes, true),
-			vmafText(eintrag.VMAF, eintrag.VMAFMittel), uhrText(ergebnis.Dauer))
+			kern.VMAFText(eintrag.VMAF, eintrag.VMAFMittel), uhrText(ergebnis.Dauer))
 	case StatusUmgepackt:
 		return fmt.Sprintf("%s → %s  umgepackt (lohnt nicht)  in %s",
-			groesseText(eintrag.QuelleBytes), groesseText(eintrag.ErgebnisBytes), uhrText(ergebnis.Dauer))
+			kern.GroesseText(eintrag.QuelleBytes), kern.GroesseText(eintrag.ErgebnisBytes), uhrText(ergebnis.Dauer))
 	case StatusUebersprungen:
 		return "uebersprungen: " + eintrag.Meldung
 	default:
@@ -522,7 +524,7 @@ func kurzErgebnis(ergebnis DateiErgebnis) string {
 // analyseAusgeben laesst Auto-CQ die uebergebenen Dateien vermessen und zeigt
 // das Ergebnis, ohne etwas umzuwandeln. Nuetzlich, um vor einem langen Lauf
 // zu sehen, was herauskommen wird.
-func analyseAusgeben(ctx context.Context, pfade []string, e Einstellungen) error {
+func analyseAusgeben(ctx context.Context, pfade []string, e kern.Einstellungen) error {
 	// Gemessen wird immer eine Datei nach der anderen — mit allen Kernen,
 	// auch wenn für das Umwandeln parallelDateien eingestellt ist.
 	e.ParallelDateien = 1
@@ -549,11 +551,11 @@ func analyseAusgeben(ctx context.Context, pfade []string, e Einstellungen) error
 	ArbeitsresteEntfernen(e.ArbeitsOrdner)
 
 	anz.Zeile("\nAuto-CQ misst %d Datei(en). Ziel-VMAF %s, Anker CRF %d und %d.",
-		len(dateien), vmafZielText(e), e.AnkerNiedrig, e.AnkerHoch)
+		len(dateien), kern.VMAFZielText(e), e.AnkerNiedrig, e.AnkerHoch)
 
 	for nummer, pfad := range dateien {
 		err := eineDateiAnalysieren(ctx, anz, nummer+1, len(dateien), pfad, e)
-		if errors.Is(err, ErrAbgebrochen) || ctx.Err() != nil {
+		if errors.Is(err, kern.ErrAbgebrochen) || ctx.Err() != nil {
 			anz.Zeile("\nABGEBROCHEN.")
 			return nil
 		}
@@ -564,15 +566,15 @@ func analyseAusgeben(ctx context.Context, pfade []string, e Einstellungen) error
 	return nil
 }
 
-func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int, pfad string, e Einstellungen) error {
+func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int, pfad string, e kern.Einstellungen) error {
 	anz.Datei(nummer, gesamt, filepath.Base(pfad))
 
-	info, err := KopfdatenLesen(e.FFprobePfad, pfad)
+	info, err := kern.KopfdatenLesen(e.FFprobePfad, pfad)
 	if err != nil {
 		return err
 	}
 	anz.Zeile("  %s  |  %s mit %s Bildern/s  |  %s Film",
-		groesseText(info.GroesseBytes), aufloesungText(info, e.MaxAufloesung), komma(info.FPS, 0),
+		kern.GroesseText(info.GroesseBytes), kern.AufloesungText(info, e.MaxAufloesung), kern.Komma(info.FPS, 0),
 		uhrText(time.Duration(info.DauerSek)*time.Second))
 
 	// Wie im echten Lauf (KandidatPruefen): Was nur umgepackt wird oder
@@ -582,22 +584,22 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 	case k.Fehler != nil:
 		return k.Fehler
 	case k.NurUmpacken() && k.LiegtRichtig:
-		anz.Zeile("  Bleibt, wie es ist: %s - liegt schon richtig", umpackGrund(k, e))
+		anz.Zeile("  Bleibt, wie es ist: %s - liegt schon richtig", kern.UmpackGrund(k, e))
 		return nil
 	case k.NurUmpacken():
-		anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", umpackGrund(k, e))
+		anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", kern.UmpackGrund(k, e))
 		return nil
 	case !k.Lohnt():
 		anz.Zeile("  Wuerde UEBERSPRUNGEN: %s", k.Grund)
 		return nil
 	case k.ImmerUmwandeln:
-		e.immerUmwandeln = true
-		if istWechsel(info, e) {
-			e = wechselWerte(e)
+		e.ImmerUmwandeln = true
+		if kern.IstWechsel(info, e) {
+			e = kern.WechselWerte(e)
 		}
-		anz.Zeile("  %s.", immerUmwandelnText(info, e))
+		anz.Zeile("  %s.", kern.ImmerUmwandelnText(info, e))
 		if k.OhneMessung {
-			anz.Zeile("  Wuerde umgewandelt: %s", autoCQText(festerCRF(e)))
+			anz.Zeile("  Wuerde umgewandelt: %s", kern.AutoCQText(kern.FesterCRF(e)))
 			return nil
 		}
 	}
@@ -609,30 +611,30 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 	defer os.RemoveAll(arbeitsplatz)
 
 	anz.Schritt(1, 1, "Qualitaet messen")
-	ergebnis, err := CRFFinden(ctx, pfad, info, arbeitsplatz, e, anz.Messung)
+	ergebnis, err := kern.CRFFinden(ctx, pfad, info, arbeitsplatz, e, anz.Messung)
 	if err != nil {
 		return err
 	}
-	anz.SchrittFertig(autoCQText(ergebnis))
+	anz.SchrittFertig(kern.AutoCQText(ergebnis))
 	if ergebnis.Hinweis != "" && (ergebnis.Gedeckelt || !ergebnis.ZielErreichbar || ergebnis.DeckelNichtEinhaltbar || ergebnis.AnteilQuelle <= 0) {
 		anz.Zeile("  Hinweis: %s", ergebnis.Hinweis)
 	}
-	if anschlag := crfAnschlagText(ergebnis, e); anschlag != "" {
+	if anschlag := kern.CRFAnschlagText(ergebnis, e); anschlag != "" {
 		anz.Zeile("  %s", anschlag)
 	}
-	if e.immerUmwandeln {
+	if e.ImmerUmwandeln {
 		anz.Zeile("  Wuerde umgewandelt, auch ohne Ersparnis")
 		return nil
 	}
 	// Dieselbe Entscheidung, die ein echter Lauf vor dem Umwandeln trifft —
 	// knapp an der Schwelle also mit Grössenprobe.
-	erwartet, ok, err := ersparnisVorhersagen(ctx, anz, 1, 1, pfad, info, ergebnis, arbeitsplatz, e)
+	erwartet, ok, err := kern.ErsparnisVorhersagen(ctx, anz, 1, 1, pfad, info, ergebnis, arbeitsplatz, e)
 	if err != nil {
 		return err
 	}
 	if ok {
 		if erwartet < e.MindestErsparnisProzent {
-			anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", lohntNichtText(erwartet, e.MindestErsparnisProzent))
+			anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", kern.LohntNichtText(erwartet, e.MindestErsparnisProzent))
 		} else {
 			anz.Zeile("  Wuerde umgewandelt: voraussichtlich %.0f %% kleiner", erwartet)
 		}
@@ -658,7 +660,7 @@ func standardINIPfad() string {
 //
 // Bewusst getrennt: wer Dateien uebergibt, bekommt GENAU diese verarbeitet —
 // die Automatik laeuft dann nicht zusaetzlich mit.
-func pfadeBestimmen(argumente []string, automatik bool, e Einstellungen, iniPfad string) ([]string, error) {
+func pfadeBestimmen(argumente []string, automatik bool, e kern.Einstellungen, iniPfad string) ([]string, error) {
 	if len(argumente) > 0 {
 		if automatik {
 			return nil, fmt.Errorf("entweder Dateien uebergeben ODER -automatik, nicht beides")
@@ -677,7 +679,7 @@ func pfadeBestimmen(argumente []string, automatik bool, e Einstellungen, iniPfad
 // WerkzeugePruefen stellt sicher, dass ffmpeg und ffprobe da sind und ffmpeg
 // wirklich kann, was gebraucht wird. Ohne libvmaf gibt es kein Auto-CQ —
 // das faellt lieber sofort auf als nach der ersten Stunde Rechenzeit.
-func WerkzeugePruefen(e Einstellungen) error {
+func WerkzeugePruefen(e kern.Einstellungen) error {
 	for name, pfad := range map[string]string{"ffmpeg": e.FFmpegPfad, "ffprobe": e.FFprobePfad} {
 		if _, err := os.Stat(pfad); err != nil {
 			return fmt.Errorf("%s nicht gefunden: %s\n       Pfad in der INI pruefen.", name, pfad)
@@ -715,7 +717,7 @@ func fehlendeBausteine(ffmpegPfad string) ([]string, error) {
 	if !strings.Contains(string(encoder), "libsvtav1") {
 		fehlend = append(fehlend, "libsvtav1 (der AV1-Encoder)")
 	}
-	if !strings.Contains(string(encoder), encoderX265) {
+	if !strings.Contains(string(encoder), kern.EncoderX265) {
 		fehlend = append(fehlend, "libx265 (der H.265-Encoder)")
 	}
 	return fehlend, nil
@@ -723,7 +725,7 @@ func fehlendeBausteine(ffmpegPfad string) ([]string, error) {
 
 // berichtAusgeben prueft alle gefundenen Dateien und zeigt das Ergebnis,
 // ohne irgendetwas zu veraendern.
-func berichtAusgeben(pfade []string, e Einstellungen) error {
+func berichtAusgeben(pfade []string, e kern.Einstellungen) error {
 	fmt.Println("\nSuche Videodateien ...")
 	dateien, err := VideoDateienSuchen(pfade, e)
 	if err != nil {
@@ -735,7 +737,7 @@ func berichtAusgeben(pfade []string, e Einstellungen) error {
 	}
 	fmt.Printf("%d Videodateien gefunden. Lese Kopfdaten ...\n\n", len(dateien))
 
-	kandidaten := make([]Kandidat, 0, len(dateien))
+	kandidaten := make([]kern.Kandidat, 0, len(dateien))
 	fortschritt := NeuerFortschritt(len(dateien))
 	for _, pfad := range dateien {
 		fortschritt.Schritt()
@@ -749,8 +751,8 @@ func berichtAusgeben(pfade []string, e Einstellungen) error {
 	return nil
 }
 
-func zeigeLohnende(kandidaten []Kandidat) {
-	lohnende := make([]Kandidat, 0, len(kandidaten))
+func zeigeLohnende(kandidaten []kern.Kandidat) {
+	lohnende := make([]kern.Kandidat, 0, len(kandidaten))
 	for _, k := range kandidaten {
 		if k.Lohnt() {
 			lohnende = append(lohnende, k)
@@ -788,10 +790,10 @@ func zeigeLohnende(kandidaten []Kandidat) {
 	fmt.Println()
 }
 
-func zeigeUebersprungene(kandidaten []Kandidat) {
-	umpacken := make(map[Uebersprungen]int)
-	liegtRichtig := make(map[Uebersprungen]int)
-	uebersprungen := make(map[Uebersprungen]int)
+func zeigeUebersprungene(kandidaten []kern.Kandidat) {
+	umpacken := make(map[kern.Uebersprungen]int)
+	liegtRichtig := make(map[kern.Uebersprungen]int)
+	uebersprungen := make(map[kern.Uebersprungen]int)
 	for _, k := range kandidaten {
 		switch {
 		case k.Lohnt():
@@ -808,7 +810,7 @@ func zeigeUebersprungene(kandidaten []Kandidat) {
 	gruendeZeigen("UEBERSPRUNGEN", uebersprungen)
 }
 
-func gruendeZeigen(ueberschrift string, nachGrund map[Uebersprungen]int) {
+func gruendeZeigen(ueberschrift string, nachGrund map[kern.Uebersprungen]int) {
 	if len(nachGrund) == 0 {
 		return
 	}
@@ -820,7 +822,7 @@ func gruendeZeigen(ueberschrift string, nachGrund map[Uebersprungen]int) {
 	fmt.Println()
 }
 
-func zeigeZusammenfassung(kandidaten []Kandidat, erfahrung Erfahrung) {
+func zeigeZusammenfassung(kandidaten []kern.Kandidat, erfahrung Erfahrung) {
 	var gesamtMB, sparMB, spielzeitSek, bilder float64
 	lohnende := 0
 	for _, k := range kandidaten {
@@ -844,7 +846,7 @@ func zeigeZusammenfassung(kandidaten []Kandidat, erfahrung Erfahrung) {
 		herkunft = fmt.Sprintf("gemessen an den letzten %d fertigen Dateien", erfahrung.Dateien)
 	}
 	fmt.Printf("Rechenzeit:     geschaetzt %s durchgehend\n", dauerText(erfahrung.DauerFuerBilder(bilder)))
-	fmt.Printf("                (%s Bilder je Sekunde, %s)\n", komma(erfahrung.BilderProSek, 0), herkunft)
+	fmt.Printf("                (%s Bilder je Sekunde, %s)\n", kern.Komma(erfahrung.BilderProSek, 0), herkunft)
 	fmt.Println()
 	fmt.Println("Beide Zahlen sind SCHAETZUNGEN, keine Zusagen. Die Ersparnis stammt aus")
 	fmt.Println("der Quellbitrate - den echten Wert kennt erst Auto-CQ nach dem Messen.")

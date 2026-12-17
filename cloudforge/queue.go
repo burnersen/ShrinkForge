@@ -27,6 +27,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // Was in einem Lauf aus einer Datei geworden ist.
@@ -332,6 +334,6 @@ func median(werte []float64) float64 {
 }
 
 // StandardZustandPfad liegt neben der INI.
-func StandardZustandPfad(e Einstellungen) string {
+func StandardZustandPfad(e kern.Einstellungen) string {
 	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge-zustand.json")
 }

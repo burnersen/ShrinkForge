@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Auto-CQ: findet für jede Datei den CRF-Wert, der das Qualitätsziel gerade
 // noch hält und dabei so wenig Platz wie möglich braucht.
@@ -81,7 +81,7 @@ type AutoCQErgebnis struct {
 	// sonst ist ErwarteterVMAF dieses untere Perzentil.
 	Perzentil int
 
-	// OhneMessung: fester CRF für zu kurze Clips (seit 0.26.0, festerCRF),
+	// OhneMessung: fester CRF für zu kurze Clips (seit 0.26.0, FesterCRF),
 	// es gibt keine VMAF-Werte.
 	OhneMessung bool
 }
@@ -122,7 +122,7 @@ func vmafZiel(e Einstellungen) float64 {
 	return e.ZielVMAF
 }
 
-// crfAnschlagText meldet, wenn die Suche an eine Grenze ihres Bereichs stiess
+// CRFAnschlagText meldet, wenn die Suche an eine Grenze ihres Bereichs stiess
 // (seit 0.19.0, Nutzerwunsch) — leer, wenn nicht. Zeigt es sich oft, lohnt es,
 // den Bereich in der INI anzupassen:
 //   - crfMax: Das Ziel hätte vielleicht einen noch höheren CRF erlaubt, die
@@ -131,7 +131,7 @@ func vmafZiel(e Einstellungen) float64 {
 //   - ankerNiedrig: Tiefer als bis zum besseren Anker sucht Auto-CQ nie (siehe
 //     plateauWeg). Verfehlt schon er das Ziel, ist er die eigentliche untere
 //     Grenze — auch wenn crfMin darunter liegt.
-func crfAnschlagText(a AutoCQErgebnis, e Einstellungen) string {
+func CRFAnschlagText(a AutoCQErgebnis, e Einstellungen) string {
 	switch {
 	case a.CRF >= e.CRFMax:
 		return fmt.Sprintf("CRF-Anschlag oben: gewaehlt CRF %d = crfMax - mit hoeherem crfMax waere die Datei evtl. noch kleiner geworden.", a.CRF)
@@ -139,7 +139,7 @@ func crfAnschlagText(a AutoCQErgebnis, e Einstellungen) string {
 		return fmt.Sprintf("CRF-Anschlag unten: gewaehlt CRF %d = crfMin.", a.CRF)
 	case !a.ZielErreichbar:
 		return fmt.Sprintf("CRF-Anschlag unten: schon ankerNiedrig (CRF %d) verfehlt das Ziel %s - tiefer sucht Auto-CQ nicht.",
-			e.AnkerNiedrig, vmafZielText(e))
+			e.AnkerNiedrig, VMAFZielText(e))
 	}
 	return ""
 }
@@ -513,8 +513,8 @@ func (s *crfSuche) plateauWeg(niedrig, hoch Messung) (AutoCQErgebnis, error) {
 	hinweis := fmt.Sprintf(
 		"Ziel %s ist mit diesem Material nicht erreichbar (bestenfalls %s bei CRF %d). "+
 			"Gewaehlt CRF %d mit %s — spart %.0f %% gegenueber dem besten Wert.",
-		vmafZielText(s.e), vmafText(niedrig.Wert, niedrig.Mittel), niedrig.CRF,
-		beste.CRF, vmafText(beste.Wert, beste.Mittel), ProzentKleiner(niedrig.Bytes, beste.Bytes))
+		VMAFZielText(s.e), VMAFText(niedrig.Wert, niedrig.Mittel), niedrig.CRF,
+		beste.CRF, VMAFText(beste.Wert, beste.Mittel), ProzentKleiner(niedrig.Bytes, beste.Bytes))
 
 	return AutoCQErgebnis{
 		CRF:            beste.CRF,
@@ -547,7 +547,7 @@ func (s *crfSuche) plateauRand(boden float64, niedrig, hoch Messung) (Messung, e
 
 func (s *crfSuche) hinweisZurWahl(gewaehlt Messung) string {
 	return fmt.Sprintf("CRF %d trifft %s (Ziel %s), aus %d Messungen.",
-		gewaehlt.CRF, vmafText(gewaehlt.Wert, gewaehlt.Mittel), vmafZielText(s.e), len(s.messungen))
+		gewaehlt.CRF, VMAFText(gewaehlt.Wert, gewaehlt.Mittel), VMAFZielText(s.e), len(s.messungen))
 }
 
 // interpolieren rechnet aus zwei Messpunkten den CRF-Wert für das Ziel hoch.

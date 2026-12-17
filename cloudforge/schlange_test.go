@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // testAblaeufe baut einen Ablauf je Platz. Die Dateien gibt es nicht — jede
@@ -44,7 +46,7 @@ func TestDateienAbarbeitenJedeDateiGenauEinmal(t *testing.T) {
 				}
 				defer gleichzeitig.Add(-1)
 				gesehen[pfad]++
-				if ergebnis.Eintrag.Meldung != string(NichtMehrDa) {
+				if ergebnis.Eintrag.Meldung != string(kern.NichtMehrDa) {
 					t.Errorf("%s: 'nicht mehr da' erwartet, bekommen %q", pfad, ergebnis.Eintrag.Meldung)
 				}
 				return true

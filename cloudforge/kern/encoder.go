@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Alle ffmpeg-Aufrufe an einer Stelle: Ausschnitte schneiden, kodieren,
 // Qualität messen.
@@ -200,8 +200,8 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	// Alle Spuren mitnehmen, aber an einer fehlenden Sorte nicht scheitern.
 	// Anhänge (Schriften für gestaltete Untertitel in MKV) gehören dazu —
 	// ohne sie zeigt ein Player die Untertitel in einer falschen Schrift.
-	// MP4 kann keine aufnehmen; dorthin kommen nur Dateien ohne (mp4Hindernis).
-	mp4 := istMP4(auftrag.Ziel)
+	// MP4 kann keine aufnehmen; dorthin kommen nur Dateien ohne (MP4Hindernis).
+	mp4 := IstMP4(auftrag.Ziel)
 	args = append(args, "-map", alleFilmspuren)
 	// Ton (seit 0.27.0, ton.go): AAC Stereo, AAC 5.1, danach die Originale.
 	if auftrag.Tonspuren == nil {
@@ -385,7 +385,7 @@ func VMAFMessen(ctx context.Context, probe, referenz string, breite, hoehe int, 
 	befehl.Stdout = &ausgabe
 	befehl.Stderr = &ausgabe
 
-	if err := befehl.Run(); err != nil {
+	if err := laufen(befehl); err != nil {
 		if ctx.Err() != nil {
 			return VMAFWerte{}, ErrAbgebrochen
 		}
@@ -546,7 +546,7 @@ func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtS
 	befehl.Stderr = &meldungen
 
 	if !mitFortschritt {
-		err := befehl.Run()
+		err := laufen(befehl)
 		return meldungen.String(), ffmpegFehlerDeuten(ctx, err, meldungen.String())
 	}
 
@@ -554,7 +554,7 @@ func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtS
 	if err != nil {
 		return "", fmt.Errorf("ffmpeg-Ausgabe nicht lesbar: %w", err)
 	}
-	if err := befehl.Start(); err != nil {
+	if err := starten(befehl); err != nil {
 		return "", fmt.Errorf("ffmpeg laesst sich nicht starten: %w", err)
 	}
 
@@ -569,7 +569,7 @@ func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtS
 		melde(Stand{
 			Anteil:       anteil,
 			Tempo:        stand.tempo,
-			Rest:         restzeitSchaetzen(time.Since(beginn), anteil),
+			Rest:         RestzeitSchaetzen(time.Since(beginn), anteil),
 			Position:     stand.zeitSek,
 			Bild:         stand.bild,
 			BilderProSek: stand.bilderProSek,
@@ -655,17 +655,17 @@ func (f *ffmpegFortschritt) zeileLesen(zeile string) bool {
 // 99,8 %. Beides geht ohne root und reicht den Exit-Code von ffmpeg durch
 // (die Programme ersetzen sich der Reihe nach selbst, die Prozessnummer
 // bleibt). Gegen andere Sitzungen hilft das allein nicht, siehe
-// sitzungZurueckstellen (vorrang_linux.go).
+// SitzungZurueckstellen (vorrang_linux.go).
 //
 // Fehlt eines der Hilfsprogramme (nur auf dem Entwicklungsrechner), wird es
 // ausgelassen.
 func schonenderBefehl(ctx context.Context, programm string, args ...string) *exec.Cmd {
 	kette := schonendeKette(exec.LookPath)
 	if len(kette) == 0 {
-		return exec.CommandContext(ctx, programm, args...)
+		return neuerBefehl(ctx, true, programm, args...)
 	}
 	voll := append(append(kette[1:], programm), args...)
-	return exec.CommandContext(ctx, kette[0], voll...)
+	return neuerBefehl(ctx, true, kette[0], voll...)
 }
 
 // schonendeKette baut "nice -n 19 chrt --idle 0 ionice -c 3" aus den

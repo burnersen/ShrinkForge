@@ -19,21 +19,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-)
 
-// Die fünf Schritte, die in der Anzeige erscheinen.
-const (
-	schritteGesamt = 5
-	schrittHolen   = 1
-	schrittMessen  = 2
-	schrittWandeln = 3
-	schrittPruefen = 4
-	schrittAblegen = 5
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // Ablauf führt eine Datei durch alle Schritte.
 type Ablauf struct {
-	Einstellungen Einstellungen
+	Einstellungen kern.Einstellungen
 	Zustand       *Zustand
 	Anzeige       *Anzeige
 
@@ -69,47 +61,6 @@ type DateiErgebnis struct {
 	OriginalPfad string // wo das Original jetzt liegt, leer wenn gelöscht
 }
 
-// autoCQText fasst die Wahl von Auto-CQ für die Anzeige zusammen.
-func autoCQText(a AutoCQErgebnis) string {
-	if a.OhneMessung {
-		return fmt.Sprintf("entfaellt (zu kurz zum Messen), fester CRF %d", a.CRF)
-	}
-	text := fmt.Sprintf("gewaehlt CRF %d, erwartet %s", a.CRF, vmafText(a.ErwarteterWert(), a.ErwarteterMittelwert()))
-	if a.AnteilQuelle > 0 {
-		text += fmt.Sprintf(", ~%.0f %% der Quelle", a.AnteilQuelle*100)
-	}
-	if a.Gedeckelt {
-		text += ", gedeckelt"
-	}
-	return text
-}
-
-// vmafText nennt einen VMAF-Wert. Wurde am Perzentil gemessen, steht der
-// Mittelwert dahinter — so bleibt er mit den Läufen bis 0.18.0 vergleichbar.
-func vmafText(wert, mittel float64) string {
-	if wert <= 0 {
-		return "ohne VMAF-Messung" // zu kurzer Clip, fester CRF (seit 0.26.0)
-	}
-	text := "VMAF " + komma(wert, 1)
-	if mittel > 0 && komma(mittel, 1) != komma(wert, 1) {
-		text += " (Mittel " + komma(mittel, 1) + ")"
-	}
-	return text
-}
-
-// lohntNichtText erklärt, warum eine Datei nach der Qualitätsmessung nicht
-// umgewandelt, sondern nur umgepackt wird.
-func lohntNichtText(erwartetProzent, verlangtProzent float64) string {
-	if erwartetProzent < 0 {
-		return fmt.Sprintf("wuerde voraussichtlich %.0f%% GROESSER (Quelle schon stark komprimiert)",
-			-erwartetProzent)
-	}
-	// Eine Nachkommastelle: Gerundet stand am 29.09.2026 "nur 15% kleiner,
-	// verlangt sind 15%" da, obwohl es knapp darunter war.
-	return fmt.Sprintf("voraussichtlich nur %s%% kleiner, verlangt sind %.0f%% (Quelle schon stark komprimiert)",
-		komma(erwartetProzent, 1), verlangtProzent)
-}
-
 // umpackBytesProSek schätzt, wie schnell eine Datei durchläuft, die nur
 // umgepackt wird: Das Holen aus der pCloud bestimmt das Tempo (gemessen am
 // 25./26.09.2026: 19 bis 24 MB/s), das Umpacken selbst ist nur Kopieren.
@@ -118,8 +69,8 @@ const umpackBytesProSek = 20e6
 // fehlerEintrag hält fest, woran eine Datei gescheitert ist. Ein Abbruch durch
 // den Nutzer bekommt immer dieselbe Meldung, damit er erkannt wird (Abgebrochen).
 func fehlerEintrag(quelleBytes int64, meldung string, err error) Eintrag {
-	if errors.Is(err, ErrAbgebrochen) {
-		meldung = ErrAbgebrochen.Error()
+	if errors.Is(err, kern.ErrAbgebrochen) {
+		meldung = kern.ErrAbgebrochen.Error()
 	} else if err != nil {
 		meldung = meldung + ": " + err.Error()
 	}
@@ -137,7 +88,7 @@ func (a *Ablauf) erfahrung() Erfahrung {
 // Abgebrochen sagt, ob die Datei wegen eines Abbruchs durch den Nutzer
 // nicht fertig wurde. So etwas wird nicht als Fehler vermerkt.
 func (d DateiErgebnis) Abgebrochen() bool {
-	return d.Eintrag.Status == StatusFehler && d.Eintrag.Meldung == ErrAbgebrochen.Error()
+	return d.Eintrag.Status == StatusFehler && d.Eintrag.Meldung == kern.ErrAbgebrochen.Error()
 }
 
 // EineDatei arbeitet eine Quelldatei vollständig ab.
@@ -173,29 +124,11 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 	// Bild bleibt, und die Datei liegt schon richtig: nichts holen, nichts
 	// rechnen (seit 0.25.0, entscheidung.go).
 	if kandidat.NurUmpacken() && kandidat.LiegtRichtig {
-		return fertig(liegenLassen(info, umpackGrund(kandidat, e)))
+		return fertig(liegenLassen(info, kern.UmpackGrund(kandidat, e)))
 	}
-	if kandidat.ImmerUmwandeln {
-		// Weder Zielformat noch H.264: umwandeln, auch wenn es kaum kleiner
-		// wird. Beim Wechsel AV1 <-> H.265 mit strengeren Zielen und dem
-		// Deckel wechselMaxProzent (seit 0.26.0).
-		e.immerUmwandeln = true
-		if istWechsel(info, e) {
-			e = wechselWerte(e)
-		}
-		if !e.av1NachHEVC {
-			anz.Zeile("  %s.", immerUmwandelnText(info, e))
-		}
-	}
-	if !kandidat.NurUmpacken() {
-		// Bildrate, 10 Bit für HDR, HDR10-Angaben: gilt für Messproben und
-		// den finalen Encode gleichermassen (seit 0.24.0, codec.go).
-		e = einstellungenFuerDatei(e, info, HDRAngabenLesen(e.FFprobePfad, quellPfad, info))
-		if info.DolbyVision {
-			anz.Zeile("  Dolby Vision Profil %d: wird als %s umgewandelt, die Dolby-Vision-Zusatzdaten entfallen.",
-				info.DolbyVisionProfil, hdrName(info))
-		}
-	}
+	// Umwandeln ohne Mindestersparnis, Bildrate, 10 Bit für HDR und die
+	// HDR10-Angaben stellt der Kern ein (kern/ablauf.go).
+	e = kern.Vorbereiten(kandidat, e, quellPfad, anz)
 
 	bilder := info.DauerSek * info.FPS
 	erfahrung := a.erfahrung()
@@ -211,7 +144,7 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 		maxAufloesung = 0               // Umpacken lässt das Bild, wie es ist
 	}
 	anz.Zeile("  %s  |  %s mit %s Bildern/s  |  %s Film  |  %s",
-		groesseText(info.GroesseBytes), aufloesungText(info, maxAufloesung), komma(info.FPS, 0),
+		kern.GroesseText(info.GroesseBytes), kern.AufloesungText(info, maxAufloesung), kern.Komma(info.FPS, 0),
 		uhrText(time.Duration(info.DauerSek)*time.Second), vorhaben)
 	anz.DateiInfo(info.GroesseBytes, geschaetzt)
 
@@ -240,171 +173,95 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 	defer os.RemoveAll(arbeitsplatz)
 
 	// 1. Holen. Ab hier wird nur noch lokal gearbeitet.
-	anz.Schritt(schrittHolen, schritteGesamt, "Datei holen")
+	anz.Schritt(kern.SchrittHolen, kern.SchritteGesamt, "Datei holen")
 	lokaleQuelle := filepath.Join(arbeitsplatz, filepath.Base(quellPfad))
 	woher, err := a.holen(ctx, vorab, quellPfad, lokaleQuelle)
 	if err != nil {
 		return fehler("Datei holen fehlgeschlagen", err)
 	}
-	anz.SchrittFertig(groesseText(info.GroesseBytes) + woher)
+	anz.SchrittFertig(kern.GroesseText(info.GroesseBytes) + woher)
 
-	umpacken := umpackAuftrag{quellPfad: quellPfad, lokaleQuelle: lokaleQuelle,
-		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn}
-
-	// 2. Auto-CQ: den passenden CRF für genau diese Datei suchen — entfällt,
-	//    wenn schon vorher feststeht, dass nur umgepackt wird.
-	anz.Schritt(schrittMessen, schritteGesamt, "Qualitaet messen")
-	if kandidat.NurUmpacken() {
-		anz.SchrittFertig("entfaellt")
-		umpacken.grund = umpackGrund(kandidat, e)
-		return a.umpackenUndAblegen(ctx, umpacken)
-	}
-	var autoCQ AutoCQErgebnis
-	if kandidat.OhneMessung {
-		autoCQ = festerCRF(e)
-	} else if autoCQ, err = CRFFinden(ctx, lokaleQuelle, info, arbeitsplatz, e, anz.Messung); err != nil {
-		return fehler("Qualitaetsmessung fehlgeschlagen", err)
-	}
-	anz.SchrittFertig(autoCQText(autoCQ))
-	if autoCQ.Gedeckelt || !autoCQ.ZielErreichbar || autoCQ.DeckelNichtEinhaltbar {
-		anz.Zeile("  Hinweis: %s", autoCQ.Hinweis)
-	}
-	if anschlag := crfAnschlagText(autoCQ, e); anschlag != "" {
-		anz.Zeile("  %s", anschlag)
-	}
-
-	// Lohnt es sich? Aus den Messproben hochgerechnet — BEVOR eine halbe
-	// Stunde gerechnet wird. Am 25.09.2026 lief eine dünne Quelle 20 Minuten,
-	// bis die Anzeige zeigte, dass sie grösser wird. Dann nur umpacken. Knapp
-	// an der Schwelle entscheidet seit 0.13.0 die genauere Grössenprobe.
-	// Wird immer umgewandelt (AV1, MPEG-2 …), gilt keine Mindestersparnis;
-	// die Grössenprobe spart dort nur Zeit ein (gemessen: 1 Minute je Datei).
-	if !e.immerUmwandeln {
-		erwartet, ok, err := ersparnisVorhersagen(ctx, anz, schrittMessen, schritteGesamt,
-			lokaleQuelle, info, autoCQ, arbeitsplatz, e)
-		if err != nil {
-			return fehler("Groessenprobe", err)
+	// 2. bis 4. Messen, umwandeln oder umpacken, prüfen: der Kern. Während
+	// umgewandelt wird, schon die nächste Datei holen — mit dem Lauf-ctx:
+	// die Notbremse des Kerns gilt nur dieser Datei.
+	ergebnis, err := kern.Verarbeiten(ctx, kern.Auftrag{
+		Quelle:        lokaleQuelle,
+		Arbeitsplatz:  arbeitsplatz,
+		Kandidat:      kandidat,
+		Einstellungen: e,
+		Melder:        anz,
+		VorDemWandeln: func() { a.naechsteVorabHolen(ctx, info.GroesseBytes) },
+	})
+	if err != nil {
+		var fehlschlag *kern.Fehlschlag
+		if errors.As(err, &fehlschlag) {
+			return fehler(fehlschlag.Teil, fehlschlag.Err)
 		}
-		if ok && erwartet < e.MindestErsparnisProzent {
-			umpacken.grund = "lohnt nicht umzuwandeln: " + lohntNichtText(erwartet, e.MindestErsparnisProzent)
-			return a.bildBehalten(ctx, umpacken)
-		}
+		return fehler("", err)
+	}
+	return a.abschliessen(ctx, ergebnis, geholteDatei{quellPfad: quellPfad, lokaleQuelle: lokaleQuelle,
+		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn, bilder: bilder}, e)
+}
+
+// geholteDatei beschreibt eine Datei, die im Arbeitsplatz liegt.
+type geholteDatei struct {
+	quellPfad    string // in der Cloud
+	lokaleQuelle string // die geholte Kopie im Arbeitsplatz
+	arbeitsplatz string
+	info         kern.VideoInfo
+	beginn       time.Time
+	bilder       float64
+}
+
+// abschliessen macht aus dem, was der Kern hinterlässt, das Ende der Datei:
+// liegen lassen, das Original behalten oder das Ergebnis ablegen und danach
+// erst das Original wegräumen. e sind die Einstellungen aus kern.Vorbereiten.
+func (a *Ablauf) abschliessen(ctx context.Context, k kern.Ergebnis, d geholteDatei, e kern.Einstellungen) DateiErgebnis {
+	fertig := func(eintrag Eintrag) DateiErgebnis {
+		return DateiErgebnis{Eintrag: eintrag, Dauer: time.Since(d.beginn)}
+	}
+	fehler := func(meldung string, err error) DateiErgebnis {
+		return fertig(fehlerEintrag(d.info.GroesseBytes, meldung, err))
 	}
 
-	// 3. Die ganze Datei umwandeln. Die Notbremse verhindert, dass ein
-	//    einzelnes Schwergewicht die Warteschlange tagelang blockiert. Laufen
-	//    mehrere Dateien gleichzeitig, braucht jede entsprechend länger —
-	//    die Notbremse wächst deshalb mit (seit 0.19.0).
-	notbremse := time.Duration(e.MaxStundenProDatei*max(1, e.ParallelDateien)) * time.Hour
-	encodeCtx, aufgeben := context.WithTimeout(ctx, notbremse)
-	defer aufgeben()
-
-	// Während umgewandelt wird, schon die nächste Datei holen — mit dem
-	// Lauf-ctx, nicht mit encodeCtx: die Notbremse gilt nur dieser Datei.
-	a.naechsteVorabHolen(ctx, info.GroesseBytes)
-
-	endung := a.endungWaehlen(info, false)
-	zielPfad := ZielPfadFuer(quellPfad, endung, e)
-	if !istMP4(zielPfad) && e.Codec == CodecHEVC {
-		anz.Zeile("  Hinweis: H.265 in MKV spielt das Apple TV nur mit Infuse, nicht per AirPlay oder im Browser.")
+	var zielPfad string
+	switch k.Ausgang {
+	case kern.LiegtRichtig:
+		// Das Bild bleibt, und die Datei liegt schon richtig (seit 0.25.0).
+		return fertig(liegenLassen(d.info, k.Grund))
+	case kern.NichtAngefasst:
+		return fertig(Eintrag{Status: StatusUebersprungen, QuelleBytes: d.info.GroesseBytes, Meldung: k.Grund})
+	case kern.Umgepackt:
+		zielPfad = UmpackPfadFuer(d.quellPfad, d.info.VideoCodec, k.Endung, e)
+	case kern.Umgewandelt:
+		zielPfad = ZielPfadFuer(d.quellPfad, k.Endung, e)
+	default:
+		return fehler(fmt.Sprintf("unbekannter Ausgang %d", k.Ausgang), nil)
 	}
-
-	anz.Schritt(schrittWandeln, schritteGesamt, "Umwandeln")
-	lokalesErgebnis := filepath.Join(arbeitsplatz, "ergebnis"+endung)
-	auftrag := EncodeAuftrag{
-		Quelle:              lokaleQuelle,
-		Ziel:                lokalesErgebnis,
-		CRF:                 autoCQ.CRF,
-		UntertitelCodecs:    info.UntertitelCodecs,
-		UntertitelSprachen:  info.UntertitelSprachen,
-		UntertitelErzwungen: info.UntertitelErzwungen,
-		Tonspuren:           info.Tonspuren,
-		QuellBildCodec:      info.VideoCodec,
-		Verkleinern:         verkleinernFilter(info, e),
-		Farbangaben:         farbArgumente(info),
-		MitFilmKorn:         true, // nur hier, nie in den Proben (filmKorn=0 = aus)
-	}
-	if err := Kodieren(encodeCtx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
-		return fehler("Umwandeln fehlgeschlagen", err)
-	}
-	ergebnisBytes := DateiGroesse(lokalesErgebnis)
-	anz.SchrittFertig(fmt.Sprintf("%s statt %s", groesseText(ergebnisBytes), groesseText(info.GroesseBytes)))
-
-	// Hat sich die Mühe gelohnt? Bei zu wenig Ersparnis wird das Umgewandelte
-	// verworfen und stattdessen umgepackt — wie NVENCForge, wenn sein Ergebnis
-	// nicht kleiner wurde. Die Quelle liegt ja noch hier, das geht schnell.
-	// Das steht VOR der Prüfkette: die würde ein grösseres Ergebnis sonst als
-	// Fehler werten, statt es durch das Umpacken zu ersetzen.
-	gespartProzent := ProzentKleiner(info.GroesseBytes, ergebnisBytes)
-	if gespartProzent < e.MindestErsparnisProzent && !e.immerUmwandeln {
-		os.Remove(lokalesErgebnis)
-		umpacken.grund = fmt.Sprintf("lohnt nicht umzuwandeln: umgewandelt nur %.1f%% kleiner, verlangt sind %.0f%%",
-			gespartProzent, e.MindestErsparnisProzent)
-		return a.bildBehalten(ctx, umpacken)
-	}
-
-	// 4. Prüfkette. Erst wenn sie vollständig besteht, geht es weiter.
-	anz.Schritt(schrittPruefen, schritteGesamt, "Pruefen")
-	pruefung := ErgebnisPruefen(ctx, info, lokaleQuelle, lokalesErgebnis, e, anz.Stand)
-	if ctx.Err() != nil {
-		return fehler("", ErrAbgebrochen)
-	}
-	// Fehlen im Umgewandelten Bilder, wird es verworfen und die Datei nur
-	// verlustfrei umgepackt (seit 0.23.1, Nutzerwunsch 04.12.2026: lieber nicht
-	// umwandeln als kaputt). So gilt sie danach als erledigt und wird nicht
-	// bei jedem Lauf erneut stundenlang umgewandelt.
-	// Beim Wechsel (AV1 <-> H.265) hilft das nicht: das Bild bliebe im
-	// Format, das nicht gewollt ist. Dann ist es ein Fehler, und das Original
-	// bleibt für den nächsten Lauf (seit 0.26.0).
-	if !pruefung.Bestanden && pruefung.BilderFehlen && istWechsel(info, e) {
-		return fehler("beim Umwandeln fehlten Bilder ("+pruefung.ErsterFehler()+
-			") - das Original bleibt und wird beim naechsten Lauf erneut versucht", nil)
-	}
-	if !pruefung.Bestanden && pruefung.BilderFehlen {
-		os.Remove(lokalesErgebnis)
-		umpacken.grund = "beim Umwandeln wuerden Bilder fehlen (" + pruefung.ErsterFehler() + "), das Bild bleibt deshalb wie im Original"
-		return a.bildBehalten(ctx, umpacken)
-	}
-	if !pruefung.Bestanden {
-		return fehler("Pruefung nicht bestanden - "+pruefung.ErsterFehler(), nil)
-	}
-	anz.SchrittFertig("alles in Ordnung")
 
 	// 5. Ablegen, danach erst das Original.
-	meldung, originalPfad, err := a.ablegen(ctx, lokalesErgebnis, zielPfad, quellPfad, ergebnisBytes, lokaleQuelle, info, arbeitsplatz)
+	meldung, originalPfad, err := a.ablegen(ctx, k.Datei, zielPfad, d.quellPfad, k.Bytes, d.lokaleQuelle, d.info, d.arbeitsplatz)
 	if err != nil {
 		return fehler("Ablegen fehlgeschlagen", err)
 	}
-	ergebnis := fertig(Eintrag{
-		Status:        StatusErledigt,
-		QuelleBytes:   info.GroesseBytes,
-		ErgebnisBytes: ergebnisBytes,
-		CRF:           autoCQ.CRF,
-		VMAF:          autoCQ.ErwarteterWert(),
-		VMAFMittel:    autoCQ.ErwarteterMittelwert(),
+	eintrag := Eintrag{
+		Status:        StatusUmgepackt,
+		QuelleBytes:   d.info.GroesseBytes,
+		ErgebnisBytes: k.Bytes,
 		Meldung:       meldung,
-		Bilder:        int64(math.Round(bilder)),
-		RechenSek:     time.Since(beginn).Seconds(),
-	})
+		RechenSek:     time.Since(d.beginn).Seconds(),
+	}
+	if k.Ausgang == kern.Umgewandelt {
+		eintrag.Status = StatusErledigt
+		eintrag.CRF = k.AutoCQ.CRF
+		eintrag.VMAF = k.AutoCQ.ErwarteterWert()
+		eintrag.VMAFMittel = k.AutoCQ.ErwarteterMittelwert()
+		eintrag.Bilder = int64(math.Round(d.bilder))
+	}
+	ergebnis := fertig(eintrag)
 	ergebnis.ErgebnisPfad = zielPfad
 	ergebnis.OriginalPfad = originalPfad
 	return ergebnis
-}
-
-// endungWaehlen entscheidet, ob das Ergebnis MKV oder MP4 wird
-// (ergebnisEndung). Wird es trotz container=mp4 MKV, steht der Grund im
-// Fenster und im Protokoll — sonst wundert sich der Nutzer über die MKV.
-func (a *Ablauf) endungWaehlen(info VideoInfo, umpacken bool) string {
-	endung, mkvGrund := ergebnisEndung(info, a.Einstellungen, umpacken)
-	if mkvGrund != "" {
-		a.Anzeige.Zeile("  Wird MKV statt MP4 - Grund: %s.", mkvGrund)
-	}
-	// Was mit Ton und Untertiteln geschieht, wo es vom Kopieren abweicht
-	// (seit 0.24.0, ton.go) — Fenster und Protokoll.
-	for _, hinweis := range spurenHinweise(info, endung == endungMP4, a.Einstellungen.TonSprache) {
-		a.Anzeige.Zeile("  %s.", hinweis)
-	}
-	return endung
 }
 
 // ablegen bringt ein fertiges Ergebnis in den output-Ordner — unter
@@ -413,11 +270,11 @@ func (a *Ablauf) endungWaehlen(info VideoInfo, umpacken bool) string {
 // liegt dann schon sicher am Ziel, meldung sagt es. Bei einer MP4 kommen
 // Bild-Untertitel der Quelle vorher als Dateien daneben (beilagen.go).
 func (a *Ablauf) ablegen(ctx context.Context, lokalesErgebnis, zielPfad, quellPfad string, ergebnisBytes int64,
-	lokaleQuelle string, info VideoInfo, arbeitsplatz string) (meldung, originalPfad string, err error) {
+	lokaleQuelle string, info kern.VideoInfo, arbeitsplatz string) (meldung, originalPfad string, err error) {
 	anz := a.Anzeige
-	anz.Schritt(schrittAblegen, schritteGesamt, "Ergebnis ablegen")
-	if istMP4(zielPfad) {
-		beilagen, err := beilagenSchreiben(ctx, lokaleQuelle, arbeitsplatz, beilagenPlan(info), a.Einstellungen)
+	anz.Schritt(kern.SchrittAblegen, kern.SchritteGesamt, "Ergebnis ablegen")
+	if kern.IstMP4(zielPfad) {
+		beilagen, err := kern.BeilagenSchreiben(ctx, lokaleQuelle, arbeitsplatz, info, a.Einstellungen)
 		if err == nil {
 			err = beilagenAblegen(ctx, beilagen, zielPfad)
 		}
@@ -428,7 +285,7 @@ func (a *Ablauf) ablegen(ctx context.Context, lokalesErgebnis, zielPfad, quellPf
 	if err := Kopieren(ctx, lokalesErgebnis, zielPfad, anz.Stand); err != nil {
 		return "", "", err
 	}
-	if angekommen := DateiGroesse(zielPfad); angekommen != ergebnisBytes {
+	if angekommen := kern.DateiGroesse(zielPfad); angekommen != ergebnisBytes {
 		os.Remove(zielPfad)
 		return "", "", fmt.Errorf("am Ziel kamen %d statt %d Bytes an - Ergebnis verworfen", angekommen, ergebnisBytes)
 	}
@@ -443,123 +300,19 @@ func (a *Ablauf) ablegen(ctx context.Context, lokalesErgebnis, zielPfad, quellPf
 	return meldung, neuerOrt, nil
 }
 
-// bildBehalten: Umwandeln lohnt nicht, das Bild bleibt. Liegt die Datei
-// schon im richtigen Behälter, bleibt sie, wo sie ist (seit 0.25.0) — sonst
-// wird umgepackt. Bei Dolby Vision und av1nachhevc lehnt umpackenUndAblegen
-// ab und nennt den Grund.
-func (a *Ablauf) bildBehalten(ctx context.Context, u umpackAuftrag) DateiErgebnis {
-	if !u.info.DolbyVision && !a.Einstellungen.av1NachHEVC && behaelterPasst(u.info, a.Einstellungen) {
-		return DateiErgebnis{Eintrag: liegenLassen(u.info, u.grund), Dauer: time.Since(u.beginn)}
-	}
-	return a.umpackenUndAblegen(ctx, u)
-}
-
-// grossAnfang schreibt den ersten Buchstaben gross ("lohnt nicht" -> "Lohnt nicht").
-func grossAnfang(text string) string {
-	if text == "" {
-		return text
-	}
-	return strings.ToUpper(text[:1]) + text[1:]
-}
-
-// umpackAuftrag beschreibt eine schon geholte Datei, die nur umgepackt wird.
-type umpackAuftrag struct {
-	quellPfad    string // in der Cloud
-	lokaleQuelle string // die geholte Kopie im Arbeitsplatz
-	arbeitsplatz string
-	info         VideoInfo
-	grund        string // warum das Bild bleibt ("lohnt nicht umzuwandeln: ...")
-	beginn       time.Time
-}
-
-// umpackenUndAblegen packt die geholte Datei verlustfrei um (MKV oder MP4), prüft
-// das Ergebnis, legt es in den output-Ordner und räumt das Original weg — wie
-// NVENCForge, wenn sich das Umwandeln nicht lohnt (Nutzerwunsch 26.09.2026).
-// Das Bild bleibt Bit für Bit gleich, nur der Behälter wechselt. Danach gilt
-// die Datei über ihr Ergebnis als erledigt und wird nie wieder gemessen.
-func (a *Ablauf) umpackenUndAblegen(ctx context.Context, u umpackAuftrag) DateiErgebnis {
-	e, anz := a.Einstellungen, a.Anzeige
-	fertig := func(eintrag Eintrag) DateiErgebnis {
-		return DateiErgebnis{Eintrag: eintrag, Dauer: time.Since(u.beginn)}
-	}
-	fehler := func(meldung string, err error) DateiErgebnis {
-		return fertig(fehlerEintrag(u.info.GroesseBytes, meldung, err))
-	}
-
-	// Nur umpacken behielte das Bild, wie es ist. Bei Dolby Vision und bei
-	// av1nachhevc ist genau das nicht gewollt: dann bleibt das Original.
-	if u.info.DolbyVision || e.av1NachHEVC {
-		warum := "Dolby Vision bliebe erhalten"
-		if e.av1NachHEVC {
-			warum = "das Bild bliebe AV1"
+// beilagenAblegen kopiert die Beilagen neben zielPfad, vor dem Ergebnis
+// selbst: Liegt das Ergebnis da, ist die Datei erledigt.
+func beilagenAblegen(ctx context.Context, plan []kern.Beilage, zielPfad string) error {
+	basis := strings.TrimSuffix(zielPfad, filepath.Ext(zielPfad))
+	for _, b := range plan {
+		ziel := basis + b.Zusatz
+		if err := Kopieren(ctx, b.Lokal, ziel, nil); err != nil {
+			return fmt.Errorf("Untertitel-Datei %s: %w", filepath.Base(ziel), err)
 		}
-		return fertig(Eintrag{
-			Status:      StatusUebersprungen,
-			QuelleBytes: u.info.GroesseBytes,
-			Meldung:     u.grund + " - und nur umpacken hilft nicht (" + warum + ") - Original bleibt",
-		})
+		if kern.DateiGroesse(ziel) != kern.DateiGroesse(b.Lokal) {
+			os.Remove(ziel)
+			return fmt.Errorf("Untertitel-Datei %s kam unvollstaendig an", filepath.Base(ziel))
+		}
 	}
-
-	// Versteckter Vorlauf (ohne Neukodieren geschnittene MP4) lässt sich nicht
-	// verlustfrei nach MKV bringen — dann bleibt das Original, wie vor 0.11.0.
-	// Für MP4 als Ziel gilt dasselbe: ob ffmpeg das Ausblenden dort sauber
-	// mitnimmt, ist nicht geprüft.
-	versteckt, err := VorlaufVersteckt(e.FFprobePfad, u.lokaleQuelle)
-	if err != nil {
-		return fehler("Vor dem Umpacken", err)
-	}
-	if versteckt {
-		return fertig(Eintrag{
-			Status:      StatusUebersprungen,
-			QuelleBytes: u.info.GroesseBytes,
-			Meldung: u.grund + " - und verlustfrei umpacken geht nicht: " +
-				"die Datei beginnt mit verstecktem Vorlauf (ohne Neukodieren geschnitten) - Original bleibt",
-		})
-	}
-	endung := a.endungWaehlen(u.info, true)
-	anz.Zeile("  %s - das Bild bleibt, wird verlustfrei nach %s umgepackt.", grossAnfang(u.grund), containerName(endung))
-
-	// Auch hier schon die nächste Datei holen; läuft das schon, bleibt es dabei.
-	a.naechsteVorabHolen(ctx, u.info.GroesseBytes)
-
-	// 3. Umpacken: Bild unverändert, Ton und Untertitel wie beim Umwandeln.
-	anz.Schritt(schrittWandeln, schritteGesamt, "Umpacken")
-	lokalesErgebnis := filepath.Join(u.arbeitsplatz, "umgepackt"+endung)
-	auftrag := EncodeAuftrag{Quelle: u.lokaleQuelle, Ziel: lokalesErgebnis,
-		UntertitelCodecs: u.info.UntertitelCodecs, UntertitelSprachen: u.info.UntertitelSprachen,
-		UntertitelErzwungen: u.info.UntertitelErzwungen,
-		Tonspuren:           u.info.Tonspuren, QuellBildCodec: u.info.VideoCodec, Umpacken: true}
-	if err := Kodieren(ctx, auftrag, e, u.info.DauerSek, anz.Stand); err != nil {
-		return fehler("Umpacken fehlgeschlagen", err)
-	}
-	ergebnisBytes := DateiGroesse(lokalesErgebnis)
-	anz.SchrittFertig(fmt.Sprintf("%s statt %s", groesseText(ergebnisBytes), groesseText(u.info.GroesseBytes)))
-
-	// 4. Dieselbe Prüfkette wie beim Umwandeln, nur ohne "kleiner geworden".
-	anz.Schritt(schrittPruefen, schritteGesamt, "Pruefen")
-	pruefung := UmpackErgebnisPruefen(ctx, u.info, lokalesErgebnis, e, anz.Stand)
-	if ctx.Err() != nil {
-		return fehler("", ErrAbgebrochen)
-	}
-	if !pruefung.Bestanden {
-		return fehler("Pruefung nicht bestanden - "+pruefung.ErsterFehler(), nil)
-	}
-	anz.SchrittFertig("alles in Ordnung")
-
-	// 5. Ablegen, danach erst das Original.
-	zielPfad := UmpackPfadFuer(u.quellPfad, u.info.VideoCodec, endung, e)
-	meldung, originalPfad, err := a.ablegen(ctx, lokalesErgebnis, zielPfad, u.quellPfad, ergebnisBytes, u.lokaleQuelle, u.info, u.arbeitsplatz)
-	if err != nil {
-		return fehler("Ablegen fehlgeschlagen", err)
-	}
-	ergebnis := fertig(Eintrag{
-		Status:        StatusUmgepackt,
-		QuelleBytes:   u.info.GroesseBytes,
-		ErgebnisBytes: ergebnisBytes,
-		Meldung:       meldung,
-		RechenSek:     time.Since(u.beginn).Seconds(),
-	})
-	ergebnis.ErgebnisPfad = zielPfad
-	ergebnis.OriginalPfad = originalPfad
-	return ergebnis
+	return nil
 }

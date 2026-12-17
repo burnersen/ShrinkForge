@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Die Prüfkette. Erst wenn hier alles besteht, darf das Original angefasst
 // werden. Lieber eine Datei zu viel als fehlgeschlagen melden, als ein
@@ -12,7 +12,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -113,7 +112,7 @@ func kettePruefen(ctx context.Context, quelle VideoInfo, lokaleQuelle, ergebnisP
 	pruefe("Datei vorhanden", true, fmt.Sprintf("%.0f MB", float64(groesse)/1024/1024))
 
 	// 2. Kleiner als die Quelle? Sonst war die ganze Mühe umsonst.
-	if mussKleinerSein && !e.immerUmwandeln {
+	if mussKleinerSein && !e.ImmerUmwandeln {
 		kleiner := ProzentKleiner(quelle.GroesseBytes, groesse)
 		if kleiner <= 0 {
 			pruefe("Kleiner geworden", false,
@@ -133,7 +132,7 @@ func kettePruefen(ctx context.Context, quelle VideoInfo, lokaleQuelle, ergebnisP
 
 	// Bildformat (seit 0.24.0): umgewandelt das eingestellte, umgepackt das
 	// der Quelle. H.265 in MP4 braucht die Apple-Kennung hvc1.
-	mp4 := istMP4(ergebnisPfad)
+	mp4 := IstMP4(ergebnisPfad)
 	sollCodec := quelle.VideoCodec
 	if mussKleinerSein {
 		sollCodec = e.Codec
@@ -258,7 +257,7 @@ const bilderZeitlimit = 15 * time.Minute
 func BilderZaehlen(ctx context.Context, ffprobePfad, pfad string) (int, error) {
 	ctx, abbrechen := context.WithTimeout(ctx, bilderZeitlimit)
 	defer abbrechen()
-	befehl := exec.CommandContext(ctx, ffprobePfad,
+	befehl := kindBefehl(ctx, ffprobePfad,
 		"-v", "error",
 		"-select_streams", ersteFilmspurAuswahl,
 		"-show_entries", "packet=flags",

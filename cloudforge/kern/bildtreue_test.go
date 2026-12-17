@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Tests zu 0.23.0: keine verlorenen Bilder bei variabler Bildrate, die
 // Bildanzahl in der Prüfkette, Halbbilder und Dolby Vision.
@@ -18,7 +18,7 @@ import (
 )
 
 func TestEncodeArgumenteZeitbasisDerQuelle(t *testing.T) {
-	e := standardWerte()
+	e := Standard()
 	for _, ziel := range []string{"z.mkv", "z.mp4"} {
 		umwandeln := EncodeArgumente(EncodeAuftrag{Quelle: "q.mkv", Ziel: ziel, CRF: 30}, e)
 		if wertNach(umwandeln, "-enc_time_base:v") != zeitbasisDerQuelle {
@@ -103,7 +103,7 @@ func TestVariableBildrateBehaeltAlleBilder(t *testing.T) {
 	if ausgabe, err := erzeugen.CombinedOutput(); err != nil {
 		t.Fatalf("Testvideo nicht erzeugbar: %v (%s)", err, ausgabe)
 	}
-	e := standardWerte()
+	e := Standard()
 	e.FFmpegPfad, e.FFprobePfad = ffmpeg, ffprobe
 	e.Preset = 12
 	info, err := KopfdatenLesen(ffprobe, quelle)
@@ -120,7 +120,7 @@ func TestVariableBildrateBehaeltAlleBilder(t *testing.T) {
 	for _, fall := range []struct {
 		codec, endung string
 		crf           int
-	}{{CodecAV1, endungMKV, 55}, {CodecAV1, endungMP4, 55}, {CodecHEVC, endungMKV, 40}, {CodecHEVC, endungMP4, 40}} {
+	}{{CodecAV1, EndungMKV, 55}, {CodecAV1, EndungMP4, 55}, {CodecHEVC, EndungMKV, 40}, {CodecHEVC, EndungMP4, 40}} {
 		e.Codec = fall.codec
 		endung := fall.codec + fall.endung
 		ergebnis := filepath.Join(ordner, "ergebnis-"+fall.codec+fall.endung)

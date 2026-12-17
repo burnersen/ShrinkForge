@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 import (
 	"os"
@@ -47,7 +47,7 @@ func TestWerkzeugVersionenMitEchtemFFmpeg(t *testing.T) {
 	if ffmpeg == "" {
 		t.Skip("CLOUDFORGE_TEST_FFMPEG nicht gesetzt")
 	}
-	e := standardWerte()
+	e := Standard()
 	e.FFmpegPfad = ffmpeg
 	text := WerkzeugVersionen(e)
 	if strings.Contains(text, versionUnbekannt) {

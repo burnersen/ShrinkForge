@@ -9,13 +9,15 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const gibibyte = 1 << 30
 
 // platzFuer stellt die Reserve so ein, dass zwischen 3 und 4 GiB frei
 // bleiben — egal, wie viel die Platte des Testrechners wirklich hat.
-func platzFuer(t *testing.T) (string, Einstellungen) {
+func platzFuer(t *testing.T) (string, kern.Einstellungen) {
 	t.Helper()
 	ordner := t.TempDir()
 	frei, err := FreierPlatzBytes(ordner)
@@ -94,7 +96,7 @@ func TestPlatzbuchAbbruchBeimWarten(t *testing.T) {
 
 	ctx, abbrechen := context.WithCancel(context.Background())
 	abbrechen()
-	if _, err := buch.Vormerken(ctx, ordner, 2*gibibyte, e, nil); !errors.Is(err, ErrAbgebrochen) {
+	if _, err := buch.Vormerken(ctx, ordner, 2*gibibyte, e, nil); !errors.Is(err, kern.ErrAbgebrochen) {
 		t.Errorf("Abbruch erwartet, bekommen %v", err)
 	}
 }

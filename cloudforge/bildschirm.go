@@ -23,6 +23,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // Farben wie bei NVENCForge (dort über pterm): Balken hellgrün auf grau,
@@ -84,12 +86,12 @@ func (p *platz) neuerSchritt() {
 	if p.standDa && istUmwandeln(p.stand) {
 		p.umwandelnVorbei = true
 	}
-	p.stand, p.standDa = Stand{}, false
+	p.stand, p.standDa = kern.Stand{}, false
 	p.laufendeMessung = 0
 	p.prognoseBytes = 0
 }
 
-func (p *platz) standMerken(s Stand) {
+func (p *platz) standMerken(s kern.Stand) {
 	p.stand, p.standDa = s, true
 	if s.Bytes > 0 && s.Anteil >= 0.01 {
 		p.prognoseBytes = glaettePrognose(p.prognoseBytes, float64(s.Bytes)/s.Anteil, s.Anteil)
@@ -108,7 +110,7 @@ func (a *Anzeige) dateiZeile(zeile string) {
 
 // istUmwandeln erkennt einen Stand von ffmpeg — nur der kennt Filmposition
 // und Bilder je Sekunde. Kopieren meldet beides nie.
-func istUmwandeln(s Stand) bool {
+func istUmwandeln(s kern.Stand) bool {
 	return s.Position > 0 || s.BilderProSek > 0
 }
 
@@ -405,9 +407,9 @@ func (a *Anzeige) platzFortschritt(breite int, jetzt time.Time) []string {
 				marke("Laufzeit", beschriftung), zeitText(laufzeit),
 				marke("Rest", beschriftungEnd), farbeGelb+restText(s.Rest)+farbeAus),
 			fmt.Sprintf("  %s %-8s   %s %-8s   %s %s",
-				marke("Bilder/s", beschriftung), komma(s.BilderProSek, 1),
+				marke("Bilder/s", beschriftung), kern.Komma(s.BilderProSek, 1),
 				marke("Bitrate", beschriftung), bitrateText(s.BitrateKbps),
-				marke("Tempo", beschriftungEnd), farbeGruen+komma(s.Tempo, 2)+"x"+farbeAus),
+				marke("Tempo", beschriftungEnd), farbeGruen+kern.Komma(s.Tempo, 2)+"x"+farbeAus),
 			fmt.Sprintf("  %s %-8s   %s",
 				marke("Bild", beschriftung), strconv.FormatInt(s.Bild, 10), a.platz.groessenText()),
 		)
@@ -538,7 +540,7 @@ func balkenText(anteil float64, laenge int, farbe string) string {
 }
 
 func prozentText(anteil float64) string {
-	return fmt.Sprintf("%5s %%", komma(begrenzt(anteil)*100, 1))
+	return fmt.Sprintf("%5s %%", kern.Komma(begrenzt(anteil)*100, 1))
 }
 
 func marke(text string, breite int) string {
@@ -567,7 +569,7 @@ func bitrateText(kbps float64) string {
 	case kbps <= 0:
 		return "-"
 	case kbps >= 1000:
-		return komma(kbps/1000, 1) + " Mbit"
+		return kern.Komma(kbps/1000, 1) + " Mbit"
 	default:
 		return fmt.Sprintf("%.0f kbit", kbps)
 	}

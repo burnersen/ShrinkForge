@@ -19,11 +19,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // nachOrdnernAufteilen trennt die gefundenen Dateien in offene und schon
 // erledigte.
-func nachOrdnernAufteilen(dateien []string, e Einstellungen) (offen, erledigt []string) {
+func nachOrdnernAufteilen(dateien []string, e kern.Einstellungen) (offen, erledigt []string) {
 	for _, pfad := range dateien {
 		if VorhandenesErgebnis(pfad, e) != "" {
 			erledigt = append(erledigt, pfad)
@@ -36,7 +38,7 @@ func nachOrdnernAufteilen(dateien []string, e Einstellungen) (offen, erledigt []
 
 // erledigteZeigen sagt, warum es nichts zu tun gibt — mit Namen und Ergebnis,
 // damit sich niemand wundert, was aus seiner hineingezogenen Datei wurde.
-func erledigteZeigen(anz *Anzeige, erledigt []string, e Einstellungen) {
+func erledigteZeigen(anz *Anzeige, erledigt []string, e kern.Einstellungen) {
 	anz.Zeile("\n%d Datei(en) gefunden - alle schon umgewandelt, das Ergebnis liegt im Ordner %s:",
 		len(erledigt), e.AusgabeOrdnerName)
 	const hoechstens = 5
@@ -81,9 +83,9 @@ func (l *laufBilanz) dazu(pfad string, ergebnis DateiErgebnis) {
 // nach H.265), "4 MB mehr belegt" statt "-4 MB gespart".
 func gespartText(bytes int64) string {
 	if bytes < 0 {
-		return groesseText(-bytes) + " mehr belegt"
+		return kern.GroesseText(-bytes) + " mehr belegt"
 	}
-	return groesseText(bytes) + " gespart"
+	return kern.GroesseText(bytes) + " gespart"
 }
 
 // zeigen gibt die Bilanz des Laufs aus.

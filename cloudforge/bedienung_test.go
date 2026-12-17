@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // So kommt ein Pfad an, wenn man eine Datei oder einen Ordner in ein
@@ -121,10 +123,10 @@ func TestArbeitsresteEntfernenLaesstFremdesStehen(t *testing.T) {
 func TestKopierenMitMeldungKopiertVollstaendig(t *testing.T) {
 	quelle := bytes.Repeat([]byte("CloudForge"), 1_000_000) // 10 MB, mehr als ein Puffer
 	var ziel bytes.Buffer
-	var letzter Stand
+	var letzter kern.Stand
 
 	err := kopierenMitMeldung(context.Background(), &ziel, bytes.NewReader(quelle),
-		int64(len(quelle)), func(s Stand) { letzter = s }, new(atomic.Int64))
+		int64(len(quelle)), func(s kern.Stand) { letzter = s }, new(atomic.Int64))
 	if err != nil {
 		t.Fatalf("unerwarteter Fehler: %v", err)
 	}
@@ -142,7 +144,7 @@ func TestKopierenMitMeldungHoertBeimAbbruchAuf(t *testing.T) {
 
 	var ziel bytes.Buffer
 	err := kopierenMitMeldung(ctx, &ziel, strings.NewReader("Inhalt"), 6, nil, new(atomic.Int64))
-	if err != ErrAbgebrochen {
+	if err != kern.ErrAbgebrochen {
 		t.Errorf("ErrAbgebrochen erwartet, bekommen: %v", err)
 	}
 	if ziel.Len() != 0 {
@@ -159,7 +161,7 @@ func TestKopierenHinterlaesstBeimAbbruchNichts(t *testing.T) {
 	ctx, abbrechen := context.WithCancel(context.Background())
 	abbrechen()
 
-	if err := Kopieren(ctx, quelle, ziel, nil); err != ErrAbgebrochen {
+	if err := Kopieren(ctx, quelle, ziel, nil); err != kern.ErrAbgebrochen {
 		t.Fatalf("ErrAbgebrochen erwartet, bekommen: %v", err)
 	}
 	for _, pfad := range []string{ziel, ziel + unfertigEndung} {
@@ -219,7 +221,7 @@ func TestStillstandWaechterLaesstLangsameUebertragungLaufen(t *testing.T) {
 // Was die Arbeit selbst meldet — Fehler oder Abbruch —, kommt unverändert an.
 // Kopieren liefert einen Abbruch deshalb weiter als genau ErrAbgebrochen.
 func TestStillstandWaechterReichtErgebnisDurch(t *testing.T) {
-	for _, erwartet := range []error{nil, ErrAbgebrochen, errors.New("Platte voll")} {
+	for _, erwartet := range []error{nil, kern.ErrAbgebrochen, errors.New("Platte voll")} {
 		err := mitStillstandWaechter(context.Background(), time.Minute, time.Second,
 			func(context.Context, *atomic.Int64) error { return erwartet })
 		if err != erwartet {
@@ -229,7 +231,7 @@ func TestStillstandWaechterReichtErgebnisDurch(t *testing.T) {
 }
 
 func TestDateiErgebnisAbgebrochen(t *testing.T) {
-	abgebrochen := DateiErgebnis{Eintrag: Eintrag{Status: StatusFehler, Meldung: ErrAbgebrochen.Error()}}
+	abgebrochen := DateiErgebnis{Eintrag: Eintrag{Status: StatusFehler, Meldung: kern.ErrAbgebrochen.Error()}}
 	echterFehler := DateiErgebnis{Eintrag: Eintrag{Status: StatusFehler, Meldung: "Pruefung nicht bestanden"}}
 	fertig := DateiErgebnis{Eintrag: Eintrag{Status: StatusErledigt}}
 

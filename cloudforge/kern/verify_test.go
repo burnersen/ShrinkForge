@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 import (
 	"context"
@@ -115,7 +115,7 @@ func TestVollpruefungSchalter(t *testing.T) {
 	// Die "Quelle" doppelt so gross ausgeben, damit "Kleiner geworden" besteht.
 	quelle.GroesseBytes = DateiGroesse(video) * 2
 
-	e := standardWerte()
+	e := Standard()
 	e.FFprobePfad = ffprobe
 	e.FFmpegPfad = filepath.Join(t.TempDir(), "gibt-es-nicht")
 

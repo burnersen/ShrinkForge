@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 func TestSichtbarKuerzenZaehltFarbcodesNicht(t *testing.T) {
@@ -61,7 +63,7 @@ func imUmwandeln(p *platz, jetzt time.Time, nummer int, name string) {
 	}
 	p.quelleBytes = 5840 * mebibyte
 	p.dateiSchaetzung = 55 * time.Minute
-	p.standMerken(Stand{
+	p.standMerken(kern.Stand{
 		Anteil: 0.453, Position: 1487, Bild: 74350, BilderProSek: 74.8,
 		BitrateKbps: 5100, Tempo: 2.47, Rest: 12 * time.Minute, Bytes: 1300 * mebibyte,
 	})
@@ -211,7 +213,7 @@ func TestUebersichtBeimKopieren(t *testing.T) {
 	jetzt := time.Now()
 	a := testUebersicht(jetzt)
 	a.neuerSchritt()
-	a.standMerken(Stand{Anteil: 0.5, Rest: 2 * time.Minute, Text: "2,92 GB von 5,84 GB"})
+	a.standMerken(kern.Stand{Anteil: 0.5, Rest: 2 * time.Minute, Text: "2,92 GB von 5,84 GB"})
 
 	text := strings.Join(a.uebersichtZeilen(80, 24, jetzt), "\n")
 	for _, teil := range []string{"50,0 %", "Menge", "2,92 GB von 5,84 GB"} {

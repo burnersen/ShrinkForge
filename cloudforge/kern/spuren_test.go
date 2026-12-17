@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 import (
 	"slices"
@@ -55,7 +55,7 @@ func wertNach(args []string, angabe string) string {
 // SVT-AV1 scheiterte), Ton immer 1:1, Anhänge wie Schriften kommen mit. Das
 // gilt fürs Umwandeln und fürs Umpacken gleich.
 func TestEncodeArgumenteSpuren(t *testing.T) {
-	e := standardWerte()
+	e := Standard()
 	faelle := map[string]EncodeAuftrag{
 		"umwandeln": {Quelle: "q.mp4", Ziel: "z.mkv", CRF: 30, UntertitelCodecs: []string{"mov_text"}},
 		"umpacken":  {Quelle: "q.mp4", Ziel: "z.mkv", Umpacken: true, UntertitelCodecs: []string{"mov_text"}},
