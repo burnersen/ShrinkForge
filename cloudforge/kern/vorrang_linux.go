@@ -4,7 +4,7 @@
 
 //go:build linux
 
-package main
+package kern
 
 // Vorrang für den Menschen am Rechner (seit 0.23.2, Nutzerwunsch 04.12.2026:
 // "ich als User habe immer Vorrang, ausser ich mache nix").
@@ -19,19 +19,21 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
 const autogroupDatei = "/proc/self/autogroup"
 
-// sitzungZurueckstellen stellt die eigene Sitzung (Autogroup) auf niedrigste
+// SitzungZurueckstellen stellt die eigene Sitzung (Autogroup) auf niedrigste
 // Priorität. zurueck stellt den vorherigen Wert wieder her — wichtig, wenn
 // CloudForge in einer SSH-Sitzung von Hand gestartet wurde: Die soll danach
 // nicht dauerhaft gebremst bleiben. Gibt es keine Autogroups (Kernel ohne
 // sie, abgeschaltet), passiert nichts.
-func sitzungZurueckstellen() (zurueck func()) {
+func SitzungZurueckstellen() (zurueck func()) {
 	inhalt, err := os.ReadFile(autogroupDatei)
 	if err != nil {
 		return func() {}
@@ -72,3 +74,31 @@ func autogroupNice(inhalt string) (int, bool) {
 	}
 	return wert, true
 }
+
+// EigeneSitzung lässt b in einer eigenen Sitzung laufen, deren Autogroup
+// schon vor dem Start des Programms auf niedrigstem Vorrang steht (seit
+// 0.28.0). Für Programme, die den Kern einbinden und selbst Vorrang behalten
+// müssen, also nicht SitzungZurueckstellen rufen dürfen: CryptBridge-v2
+// streamt, während es umwandelt. Mit nice und chrt allein bekäme ffmpeg in
+// der Sitzung des Programms nur weniger als das Programm selbst, gegen
+// andere Sitzungen aber die Hälfte (siehe oben). Die Sitzung stellt eine
+// kleine Shell zurück, bevor sie sich durch das Programm ersetzt; Prozess-
+// nummer und Exit-Code bleiben die des Programms. Ohne /bin/sh bleibt b,
+// wie es ist.
+func EigeneSitzung(b *exec.Cmd) {
+	if _, err := os.Stat(sitzungsShell); err != nil {
+		return
+	}
+	b.Args = append([]string{"sh", "-c", eigeneSitzungSkript, "sh", b.Path}, b.Args[1:]...)
+	b.Path = sitzungsShell
+	if b.SysProcAttr == nil {
+		b.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	b.SysProcAttr.Setsid = true
+}
+
+const sitzungsShell = "/bin/sh"
+
+// eigeneSitzungSkript stellt die eigene Autogroup zurück, wo es sie gibt,
+// und ersetzt sich dann durch das Programm mit seinen Argumenten.
+var eigeneSitzungSkript = "{ echo " + strconv.Itoa(niedrigsterVorrang) + " > " + autogroupDatei + "; } 2>/dev/null; exec \"$@\""

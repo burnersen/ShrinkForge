@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 func TestUmpackSuffix(t *testing.T) {
@@ -23,7 +25,7 @@ func TestUmpackSuffix(t *testing.T) {
 		}
 	}
 	e := standardWerte()
-	if p := UmpackPfadFuer(filepath.Join("Daten", "film.mp4"), "h264", endungMKV, e); p != filepath.Join("Daten", "output", "film.h264.mkv") {
+	if p := UmpackPfadFuer(filepath.Join("Daten", "film.mp4"), "h264", kern.EndungMKV, e); p != filepath.Join("Daten", "output", "film.h264.mkv") {
 		t.Errorf("falscher Umpack-Pfad: %s", p)
 	}
 }
@@ -135,29 +137,6 @@ func TestErledigtNachOrdnern(t *testing.T) {
 	}
 }
 
-func TestUmpackenKopiertDasBild(t *testing.T) {
-	e := standardWerte()
-	e.VarianceBoost, e.Tune0 = true, true // dürfen beim Umpacken keine Rolle spielen
-	auftrag := EncodeAuftrag{Quelle: "q.mp4", Ziel: "z.mkv", Umpacken: true,
-		UntertitelCodecs: []string{"subrip"}}
-	args := EncodeArgumente(auftrag, e)
-
-	stelle := slices.Index(args, "-c:v")
-	if stelle < 0 || args[stelle+1] != "copy" {
-		t.Errorf("-c:v copy erwartet: %v", args)
-	}
-	for _, darfNicht := range []string{"-crf", "-svtav1-params", "-preset", videoCodec} {
-		if slices.Contains(args, darfNicht) {
-			t.Errorf("%s gehört nicht zum Umpacken: %v", darfNicht, args)
-		}
-	}
-	for _, muss := range []string{"0:a?", "0:s:0", "0:t?", "-map_chapters", "-c:s:0"} {
-		if !slices.Contains(args, muss) {
-			t.Errorf("%s fehlt — Ton, Untertitel und Kapitel müssen mit: %v", muss, args)
-		}
-	}
-}
-
 func TestLaufBilanzZaehlt(t *testing.T) {
 	var lauf laufBilanz
 	lauf.dazu("a.mp4", DateiErgebnis{Eintrag: Eintrag{Status: StatusErledigt, QuelleBytes: 6e9, ErgebnisBytes: 2e9}, Dauer: 40 * time.Minute})
@@ -180,51 +159,17 @@ func TestLaufBilanzZaehlt(t *testing.T) {
 }
 
 func TestNurUmpackenGruende(t *testing.T) {
-	faelle := map[Uebersprungen]bool{
-		SchonZielBild: true, SchonGeprueft: true, SchonSchlank: true, KleineAufloesung: true, Halbbilder: true,
-		ZuKurz: true, DolbyVision: false, ErgebnisDa: false, ImOriginalOrdner: false, NichtMehrDa: false,
-		NichtUebersprungen: false,
+	faelle := map[kern.Uebersprungen]bool{
+		kern.SchonZielBild: true, kern.SchonGeprueft: true, kern.SchonSchlank: true, kern.KleineAufloesung: true, kern.Halbbilder: true,
+		kern.ZuKurz: true, kern.DolbyVision: false, kern.ErgebnisDa: false, kern.ImOriginalOrdner: false, kern.NichtMehrDa: false,
+		kern.NichtUebersprungen: false,
 	}
 	for grund, erwartet := range faelle {
-		if bekommen := (Kandidat{Grund: grund}).NurUmpacken(); bekommen != erwartet {
+		if bekommen := (kern.Kandidat{Grund: grund}).NurUmpacken(); bekommen != erwartet {
 			t.Errorf("%q: NurUmpacken %v erwartet", grund, erwartet)
 		}
 	}
-	if (Kandidat{Grund: SchonSchlank, Fehler: os.ErrNotExist}).NurUmpacken() {
+	if (kern.Kandidat{Grund: kern.SchonSchlank, Fehler: os.ErrNotExist}).NurUmpacken() {
 		t.Error("mit Lesefehler wird nichts umgepackt")
-	}
-}
-
-// Unter 720p heisst: BEIDE Kanten liegen unter denen von 1280x720. Breitbild
-// mit voller 720p-Breite und Hochkant-720p zählen nicht als klein.
-func TestUnter720p(t *testing.T) {
-	faelle := []struct {
-		breite, hoehe int
-		klein         bool
-	}{
-		{720, 404, true}, {720, 540, true}, {960, 540, true}, {720, 576, true},
-		{404, 720, true}, // Hochkant, kleiner als 720p
-		{1280, 720, false}, {1280, 536, false}, {720, 1280, false},
-		{1920, 1080, false}, {3840, 2160, false},
-		{0, 0, false}, {720, 0, false}, // Masse unbekannt: nicht als klein werten
-	}
-	for _, f := range faelle {
-		if bekommen := unter720p(f.breite, f.hoehe); bekommen != f.klein {
-			t.Errorf("%dx%d: unter720p = %v, erwartet %v", f.breite, f.hoehe, bekommen, f.klein)
-		}
-	}
-}
-
-func TestVorlaufInFlags(t *testing.T) {
-	faelle := map[string]bool{
-		"K__\n___\n___\n":      false, // normal: Schlüsselbild, dann gewöhnliche Bilder
-		"KD_\n_D_\n_D_\nK__\n": true,  // versteckter Vorlauf (gemessen 26.09.2026)
-		"":                     false,
-		"K_C\n___\n":           false, // beschädigt ist nicht verworfen
-	}
-	for ausgabe, erwartet := range faelle {
-		if bekommen := vorlaufInFlags(ausgabe); bekommen != erwartet {
-			t.Errorf("%q: %v erwartet, bekommen %v", ausgabe, erwartet, bekommen)
-		}
 	}
 }

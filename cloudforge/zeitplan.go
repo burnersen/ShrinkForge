@@ -22,6 +22,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const (
@@ -72,7 +74,7 @@ WantedBy=timers.target
 }
 
 // ZeitplanSchalten richtet den Zeitplan ein oder entfernt ihn.
-func ZeitplanSchalten(an bool, iniPfad string, e Einstellungen) error {
+func ZeitplanSchalten(an bool, iniPfad string, e kern.Einstellungen) error {
 	konfig, err := os.UserConfigDir()
 	if err != nil {
 		return fmt.Errorf("Konfigurationsordner nicht ermittelbar: %w", err)

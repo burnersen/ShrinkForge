@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Auswertung der Kopfdaten einer Videodatei per ffprobe. Es werden nur die
 // Kopfdaten gelesen, nicht der Inhalt — das ist auch über einen Cloud-Ordner
@@ -156,7 +156,7 @@ func KopfdatenLesen(ffprobePfad, dateiPfad string) (VideoInfo, error) {
 	ctx, abbrechen := context.WithTimeout(context.Background(), kopfdatenZeitlimit)
 	defer abbrechen()
 
-	befehl := exec.CommandContext(ctx, ffprobePfad,
+	befehl := kindBefehl(ctx, ffprobePfad,
 		"-v", "error",
 		"-print_format", "json",
 		"-show_format",
@@ -200,7 +200,7 @@ func VorlaufVersteckt(ffprobePfad, dateiPfad string) (bool, error) {
 	ctx, abbrechen := context.WithTimeout(context.Background(), kopfdatenZeitlimit)
 	defer abbrechen()
 
-	befehl := exec.CommandContext(ctx, ffprobePfad,
+	befehl := kindBefehl(ctx, ffprobePfad,
 		"-v", "error",
 		"-select_streams", ersteFilmspurAuswahl,
 		"-show_entries", "packet=flags",

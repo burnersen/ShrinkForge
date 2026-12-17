@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // Hinweis ist ein Ende ohne Fehler: der Nutzer hat etwas anders bedient als
@@ -129,7 +131,7 @@ func keineDateienHinweis() error {
 // laufSperren wartet, bis kein anderes CloudForge mehr rechnet, und sagt
 // dabei, warum gewartet wird. Solange es wartet, hat es Vorfahrt: ein
 // Hintergrundlauf des Zeitplans macht nach seiner aktuellen Datei Platz.
-func laufSperren(ctx context.Context, e Einstellungen, anz *Anzeige) (func(), error) {
+func laufSperren(ctx context.Context, e kern.Einstellungen, anz *Anzeige) (func(), error) {
 	abmelden := func() {}
 	freigeben, err := SperreHolen(ctx, sperrPfad(e), func() {
 		abmelden = VorfahrtAnmelden(vorfahrtPfad(e))
@@ -147,30 +149,18 @@ func laufSperren(ctx context.Context, e Einstellungen, anz *Anzeige) (func(), er
 // Lauf im Fenster und im Protokoll: der Nutzer probiert die Schalter selbst
 // aus, und SVT-AV1 schreibt sie nicht in die Datei — so lässt sich später
 // jede Datei ihrer Einstellung zuordnen.
-func einstellungenText(e Einstellungen) string {
-	if e.Codec == CodecHEVC {
+func einstellungenText(e kern.Einstellungen) string {
+	if e.Codec == kern.CodecHEVC {
 		return fmt.Sprintf("Ziel-VMAF %s, H.265 mit %s Preset %s, %d Bit, Schluesselbild alle %d s, %s gleichzeitig, Ergebnis als %s",
-			vmafZielText(e), hevcEncoderName(e), e.HEVCPreset, e.Bittiefe, e.KeyframeSek,
+			kern.VMAFZielText(e), kern.HEVCEncoderName(e), e.HEVCPreset, e.Bittiefe, e.KeyframeSek,
 			dateienText(max(e.ParallelDateien, 1)), strings.ToUpper(e.Container))
 	}
 	return fmt.Sprintf("Ziel-VMAF %s, AV1 Preset %d, %d Bit, Variance Boost %s, tune 0 %s, Filmkorn %s, Schluesselbild alle %d s, %s gleichzeitig, Ergebnis als %s",
-		vmafZielText(e), e.Preset, e.Bittiefe, varianceBoostText(e), anAus(e.Tune0),
+		kern.VMAFZielText(e), e.Preset, e.Bittiefe, varianceBoostText(e), anAus(e.Tune0),
 		filmKornText(e), e.KeyframeSek, dateienText(max(e.ParallelDateien, 1)), strings.ToUpper(e.Container))
 }
 
-// vmafZielText nennt das Ziel zusammen mit dem Wert, an dem gemessen wird
-// (seit 0.19.0) — "92,0" allein liesse sich nicht mit den Läufen davor
-// vergleichen, die am Mittelwert gemessen haben. Beim Perzentil steht das
-// Sicherheitsnetz für den Mittelwert dabei (seit 0.19.1, siehe massgeblich).
-func vmafZielText(e Einstellungen) string {
-	if e.VMAFPerzentil > 0 {
-		return fmt.Sprintf("%s (%d-%%-Perzentil, Mittel mindestens %s)",
-			komma(e.ZielVMAFPerzentil, 1), e.VMAFPerzentil, komma(e.ZielVMAF, 1))
-	}
-	return komma(e.ZielVMAF, 1) + " (Mittelwert)"
-}
-
-func filmKornText(e Einstellungen) string {
+func filmKornText(e kern.Einstellungen) string {
 	if e.FilmKorn <= 0 {
 		return "aus"
 	}
@@ -185,7 +175,7 @@ func dateienText(anzahl int) string {
 }
 
 // varianceBoostText nennt die Feinregler nur, wenn sie auch wirken.
-func varianceBoostText(e Einstellungen) string {
+func varianceBoostText(e kern.Einstellungen) string {
 	if !e.VarianceBoost {
 		return "aus"
 	}
@@ -200,7 +190,7 @@ func anAus(an bool) string {
 }
 
 // laufHinweiseZeigen sagt vor einem Lauf, worauf man achten muss.
-func laufHinweiseZeigen(e Einstellungen, erfahrung Erfahrung) {
+func laufHinweiseZeigen(e kern.Einstellungen, erfahrung Erfahrung) {
 	fmt.Printf("%s.\nOriginale: %s, %d Kerne.\n", einstellungenText(e), e.OriginalBehandlung, e.Kerne)
 	fmt.Println()
 	fmt.Println("  " + stundeFilmText(erfahrung))
@@ -256,10 +246,10 @@ func fertigMelden(anz *Anzeige, lauf laufBilanz, hintergrund bool) {
 	if !hintergrund && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return
 	}
-	text := fmt.Sprintf("%d Datei(en) umgewandelt, %s gespart.", lauf.umgewandelt, groesseText(lauf.gespartBytes))
+	text := fmt.Sprintf("%d Datei(en) umgewandelt, %s gespart.", lauf.umgewandelt, kern.GroesseText(lauf.gespartBytes))
 	if lauf.umgepackt > 0 {
 		text = fmt.Sprintf("%d umgewandelt, %d umgepackt, %s gespart.",
-			lauf.umgewandelt, lauf.umgepackt, groesseText(lauf.gespartBytes))
+			lauf.umgewandelt, lauf.umgepackt, kern.GroesseText(lauf.gespartBytes))
 	}
 	befehl := exec.Command("notify-send", "--icon=video-x-generic", "CloudForge ist fertig", text)
 	befehl.Env = sitzungsUmgebung()

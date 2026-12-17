@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 import (
 	"context"
@@ -50,7 +50,7 @@ var duenneQuelle = quellKurve(
 	1.18, 0.935)
 
 func deckelSuche(probe probeMessung, deckel float64) *crfSuche {
-	e := standardWerte()
+	e := Standard()
 	// Fest, nicht die Werkswerte: die Erwartungen unten sind für Ziel 97 und
 	// Anker 16/26 gerechnet (mit dem Werkswert 96 seit 0.11.3 fiel
 	// TestDeckelAusOderQuelleUnbekannt; seit 0.15.0 sind die Werksanker 22/32).
@@ -316,14 +316,14 @@ func TestErwarteteErsparnis(t *testing.T) {
 }
 
 func TestLohntNichtText(t *testing.T) {
-	if text := lohntNichtText(-18, 30); !strings.Contains(text, "18% GROESSER") {
+	if text := LohntNichtText(-18, 30); !strings.Contains(text, "18% GROESSER") {
 		t.Errorf("Vergroesserung muss deutlich gesagt werden: %q", text)
 	}
-	if text := lohntNichtText(12, 30); !strings.Contains(text, "nur 12,0% kleiner") || !strings.Contains(text, "30%") {
+	if text := LohntNichtText(12, 30); !strings.Contains(text, "nur 12,0% kleiner") || !strings.Contains(text, "30%") {
 		t.Errorf("unerwarteter Text: %q", text)
 	}
 	// Knapp unter der Schwelle darf nicht wie die Schwelle selbst aussehen.
-	if text := lohntNichtText(14.6, 15); !strings.Contains(text, "nur 14,6% kleiner") {
+	if text := LohntNichtText(14.6, 15); !strings.Contains(text, "nur 14,6% kleiner") {
 		t.Errorf("Nachkommastelle fehlt: %q", text)
 	}
 }

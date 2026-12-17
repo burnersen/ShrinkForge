@@ -22,30 +22,12 @@ package main
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
-
-// Stand beschreibt, wie weit ein langer Vorgang gerade ist.
-type Stand struct {
-	Anteil float64       // 0 bis 1
-	Tempo  float64       // Vielfaches der Echtzeit, 0 = unbekannt
-	Rest   time.Duration // geschätzte Restzeit, 0 = unbekannt
-	Text   string        // Zusatz, etwa "1,2 von 3,6 GB"
-
-	// Nur beim Umwandeln bekannt, sonst 0.
-	Position     float64 // erreichte Stelle im Film in Sekunden
-	Bild         int64   // Nummer des zuletzt fertigen Bildes
-	BilderProSek float64
-	BitrateKbps  float64
-	Bytes        int64 // bisher geschriebene Bytes des Ergebnisses
-}
-
-// Rueckmeldung nimmt den Stand eines Vorgangs entgegen. nil ist erlaubt und
-// heisst: niemand will es wissen.
-type Rueckmeldung func(Stand)
 
 const (
 	balkenBreite    = 20
@@ -109,7 +91,7 @@ type platz struct {
 	dateiName       string // leer = dieser Platz hat gerade keine Datei
 	dateiBeginn     time.Time
 	dateiZeilen     []string // Info-Zeile und fertige Schritte der laufenden Datei
-	stand           Stand
+	stand           kern.Stand
 	standDa         bool
 	umwandelnVorbei bool    // die Datei ist schon hinter dem Umwandeln
 	laufendeMessung int     // CRF der gerade laufenden Messung, 0 = keine
@@ -246,7 +228,7 @@ func (a *Anzeige) Schritt(nummer, gesamt int, name string) {
 }
 
 // Stand meldet, wie weit der laufende Schritt ist. Passt als Rueckmeldung.
-func (a *Anzeige) Stand(s Stand) {
+func (a *Anzeige) Stand(s kern.Stand) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -303,10 +285,10 @@ func (a *Anzeige) Messung(crf int, vmaf, mittel float64) {
 		return
 	}
 
-	a.messungen = append(a.messungen, fmt.Sprintf("CRF %d = %s", crf, komma(vmaf, 1)))
-	zeile := fmt.Sprintf("      CRF %d ergibt VMAF %s", crf, komma(vmaf, 2))
+	a.messungen = append(a.messungen, fmt.Sprintf("CRF %d = %s", crf, kern.Komma(vmaf, 1)))
+	zeile := fmt.Sprintf("      CRF %d ergibt VMAF %s", crf, kern.Komma(vmaf, 2))
 	if mittel != vmaf {
-		zeile += fmt.Sprintf(" (Mittel %s)", komma(mittel, 2))
+		zeile += fmt.Sprintf(" (Mittel %s)", kern.Komma(mittel, 2))
 	}
 	a.protokolliere(zeile)
 	switch {
@@ -397,7 +379,7 @@ func (a *Anzeige) zeileSchliessen() {
 }
 
 // standText baut die Fortschrittszeile: Balken, Prozent, Restzeit, Tempo.
-func standText(s Stand) string {
+func standText(s kern.Stand) string {
 	anteil := begrenzt(s.Anteil)
 	voll := int(math.Round(anteil * balkenBreite))
 
@@ -409,21 +391,12 @@ func standText(s Stand) string {
 		teile = append(teile, "noch "+uhrText(s.Rest))
 	}
 	if s.Tempo > 0 {
-		teile = append(teile, "Tempo "+komma(s.Tempo, 2)+"x")
+		teile = append(teile, "Tempo "+kern.Komma(s.Tempo, 2)+"x")
 	}
 	if s.Text != "" {
 		teile = append(teile, s.Text)
 	}
 	return strings.Join(teile, "  ")
-}
-
-// restzeitSchaetzen rechnet aus dem bisherigen Tempo hoch. Ganz am Anfang
-// wäre die Zahl reiner Zufall, deshalb erst ab 1 %.
-func restzeitSchaetzen(verstrichen time.Duration, anteil float64) time.Duration {
-	if anteil < 0.01 || anteil >= 1 {
-		return 0
-	}
-	return time.Duration(float64(verstrichen) * (1 - anteil) / anteil)
 }
 
 // uhrText gibt eine Dauer so aus, wie man sie sagen würde.
@@ -438,20 +411,6 @@ func uhrText(d time.Duration) string {
 		minuten := int(d.Minutes()) - stunden*60
 		return fmt.Sprintf("%d Std %d Min", stunden, minuten)
 	}
-}
-
-// groesseText gibt eine Dateigrösse in MB oder GB aus.
-func groesseText(bytes int64) string {
-	const gb = 1024 * 1024 * 1024
-	if bytes >= gb {
-		return komma(float64(bytes)/gb, 2) + " GB"
-	}
-	return fmt.Sprintf("%d MB", bytes/1024/1024)
-}
-
-// komma schreibt eine Zahl mit deutschem Dezimalkomma.
-func komma(wert float64, stellen int) string {
-	return strings.Replace(strconv.FormatFloat(wert, 'f', stellen, 64), ".", ",", 1)
 }
 
 func begrenzt(anteil float64) float64 {

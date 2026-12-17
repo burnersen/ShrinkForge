@@ -4,8 +4,14 @@
 
 //go:build !linux
 
-package main
+package kern
+
+import "os/exec"
 
 // Autogroups gibt es nur unter Linux (vorrang_linux.go). Diese Fassung dient
 // nur dazu, dass sich der Quelltext auf dem Entwicklungsrechner übersetzen lässt.
-func sitzungZurueckstellen() (zurueck func()) { return func() {} }
+func SitzungZurueckstellen() (zurueck func()) { return func() {} }
+
+// EigeneSitzung gibt es nur unter Linux (vorrang_linux.go); unter Windows
+// läuft jedes Kind ohnehin mit niedrigster Priorität (befehl_windows.go).
+func EigeneSitzung(*exec.Cmd) {}

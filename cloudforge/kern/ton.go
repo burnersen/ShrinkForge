@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Ton und Untertitel des Ergebnisses (seit 0.24.0, Nutzerwunsch 04.12.2026;
 // seit 0.27.0 neu geordnet, Nutzerwunsch 11.12.2026).

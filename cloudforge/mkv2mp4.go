@@ -26,6 +26,8 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const (
@@ -44,7 +46,7 @@ type mkv2mp4Bilanz struct {
 // mkv2mp4Starten nimmt den aktuellen Ordner. Weitere Angaben lehnt es ab,
 // statt sie still zu übergehen: Wer einen Ordner nennt, erwartet, dass dort
 // gearbeitet wird.
-func mkv2mp4Starten(argumente []string, e Einstellungen) error {
+func mkv2mp4Starten(argumente []string, e kern.Einstellungen) error {
 	if len(argumente) > 0 {
 		return Hinweis("mkv2mp4 arbeitet immer im aktuellen Ordner - erst mit cd dorthin wechseln, " +
 			"dann mkv2mp4 ohne weitere Angaben aufrufen")
@@ -62,7 +64,7 @@ func mkv2mp4Starten(argumente []string, e Einstellungen) error {
 
 // Mkv2mp4 arbeitet alle MKV im Ordner ab — nach einer Rückfrage, weil die
 // Originale danach gelöscht werden.
-func Mkv2mp4(ctx context.Context, ordner string, e Einstellungen) error {
+func Mkv2mp4(ctx context.Context, ordner string, e kern.Einstellungen) error {
 	dateien, err := mkvDateienSuchen(ordner)
 	if err != nil {
 		return err
@@ -121,7 +123,7 @@ func mkvDateienSuchen(ordner string) ([]string, error) {
 	}
 	var dateien []string
 	for _, eintrag := range eintraege {
-		if eintrag.Type().IsRegular() && strings.EqualFold(filepath.Ext(eintrag.Name()), endungMKV) {
+		if eintrag.Type().IsRegular() && strings.EqualFold(filepath.Ext(eintrag.Name()), kern.EndungMKV) {
 			dateien = append(dateien, filepath.Join(ordner, eintrag.Name()))
 		}
 	}
@@ -137,9 +139,9 @@ func mkvDateienSuchen(ordner string) ([]string, error) {
 func mp4NameFuer(mkvPfad, videoCodec string) string {
 	name := strings.TrimSuffix(filepath.Base(mkvPfad), filepath.Ext(mkvPfad))
 	if ohne := kennungenEntfernen(name); ohne != name {
-		return ohne + umpackSuffix(videoCodec) + endungMP4
+		return ohne + umpackSuffix(videoCodec) + kern.EndungMP4
 	}
-	return name + endungMP4
+	return name + kern.EndungMP4
 }
 
 // mkv2mp4Ankuendigung sagt vor dem Start, was passieren wird.
@@ -147,10 +149,10 @@ func mkv2mp4Ankuendigung(dateien []string, ausgabe string) string {
 	var text strings.Builder
 	var summe int64
 	for nummer, pfad := range dateien {
-		groesse := DateiGroesse(pfad)
+		groesse := kern.DateiGroesse(pfad)
 		summe += groesse
 		if nummer < mkv2mp4ListeHoechstens {
-			fmt.Fprintf(&text, "  %s  (%s)\n", filepath.Base(pfad), groesseText(groesse))
+			fmt.Fprintf(&text, "  %s  (%s)\n", filepath.Base(pfad), kern.GroesseText(groesse))
 		}
 	}
 	if rest := len(dateien) - mkv2mp4ListeHoechstens; rest > 0 {
@@ -163,7 +165,7 @@ func mkv2mp4Ankuendigung(dateien []string, ausgabe string) string {
 		"Ziel liegt. Was MP4 nicht verlustfrei aufnimmt (DTS-Ton, Bild-Untertitel,\n"+
 		"Schriften), bleibt als MKV liegen.\n\n"+
 		"Starten? j = ja, alles andere = nein: ",
-		len(dateien), groesseText(summe), text.String(), ausgabe)
+		len(dateien), kern.GroesseText(summe), text.String(), ausgabe)
 }
 
 // mkv2mp4Zugestimmt liest die Antwort. Nur ein ausdrückliches Ja startet:
@@ -185,13 +187,13 @@ func mkv2mp4Zugestimmt(eingabe io.Reader) bool {
 // dem Cloud-Ordner: Holen und Ablegen haben einen Stillstand-Wächter, und
 // faststart schreibt die Datei ein zweites Mal um — das soll auf der eigenen
 // Platte geschehen, nicht in der pCloud.
-func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e Einstellungen) (grund string, err error) {
-	info, err := KopfdatenLesen(e.FFprobePfad, pfad)
+func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e kern.Einstellungen) (grund string, err error) {
+	info, err := kern.KopfdatenLesen(e.FFprobePfad, pfad)
 	if err != nil {
 		return "", err
 	}
 	// Streng verlustfrei: mkv2mp4 löscht das Original (container.go).
-	if mkvGrund := mp4Hindernis(info, true, true); mkvGrund != "" {
+	if mkvGrund := kern.MP4Hindernis(info, true, true); mkvGrund != "" {
 		return "bleibt MKV - " + mkvGrund, nil
 	}
 	ziel := filepath.Join(ausgabe, mp4NameFuer(pfad, info.VideoCodec))
@@ -210,27 +212,27 @@ func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e Eins
 	defer os.RemoveAll(arbeitsplatz)
 
 	anz.Schritt(1, mkv2mp4Schritte, "Datei holen")
-	lokaleQuelle := filepath.Join(arbeitsplatz, "quelle"+endungMKV)
+	lokaleQuelle := filepath.Join(arbeitsplatz, "quelle"+kern.EndungMKV)
 	if err := Kopieren(ctx, pfad, lokaleQuelle, anz.Stand); err != nil {
 		return "", fmt.Errorf("Datei holen: %w", err)
 	}
-	anz.SchrittFertig(groesseText(info.GroesseBytes))
+	anz.SchrittFertig(kern.GroesseText(info.GroesseBytes))
 
 	anz.Schritt(2, mkv2mp4Schritte, "Umpacken")
-	lokalesErgebnis := filepath.Join(arbeitsplatz, "umgepackt"+endungMP4)
-	auftrag := EncodeAuftrag{Quelle: lokaleQuelle, Ziel: lokalesErgebnis, Umpacken: true,
+	lokalesErgebnis := filepath.Join(arbeitsplatz, "umgepackt"+kern.EndungMP4)
+	auftrag := kern.EncodeAuftrag{Quelle: lokaleQuelle, Ziel: lokalesErgebnis, Umpacken: true,
 		UntertitelCodecs: info.UntertitelCodecs, UntertitelSprachen: info.UntertitelSprachen,
 		UntertitelErzwungen: info.UntertitelErzwungen, Tonspuren: info.Tonspuren, QuellBildCodec: info.VideoCodec}
-	if err := Kodieren(ctx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
+	if err := kern.Kodieren(ctx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
 		return "", err
 	}
-	ergebnisBytes := DateiGroesse(lokalesErgebnis)
-	anz.SchrittFertig(fmt.Sprintf("%s statt %s", groesseText(ergebnisBytes), groesseText(info.GroesseBytes)))
+	ergebnisBytes := kern.DateiGroesse(lokalesErgebnis)
+	anz.SchrittFertig(fmt.Sprintf("%s statt %s", kern.GroesseText(ergebnisBytes), kern.GroesseText(info.GroesseBytes)))
 
 	anz.Schritt(3, mkv2mp4Schritte, "Pruefen")
-	if pruefung := UmpackErgebnisPruefen(ctx, info, lokalesErgebnis, e, anz.Stand); !pruefung.Bestanden {
+	if pruefung := kern.UmpackErgebnisPruefen(ctx, info, lokalesErgebnis, e, anz.Stand); !pruefung.Bestanden {
 		if ctx.Err() != nil {
-			return "", ErrAbgebrochen
+			return "", kern.ErrAbgebrochen
 		}
 		return "", fmt.Errorf("Pruefung nicht bestanden - %s", pruefung.ErsterFehler())
 	}
@@ -241,7 +243,7 @@ func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e Eins
 	if err := Kopieren(ctx, lokalesErgebnis, ziel, anz.Stand); err != nil {
 		return "", fmt.Errorf("Ablegen: %w", err)
 	}
-	if angekommen := DateiGroesse(ziel); angekommen != ergebnisBytes {
+	if angekommen := kern.DateiGroesse(ziel); angekommen != ergebnisBytes {
 		os.Remove(ziel)
 		return "", fmt.Errorf("am Ziel kamen %d statt %d Bytes an - MP4 verworfen", angekommen, ergebnisBytes)
 	}

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Wie das Bild des Ergebnisses aussieht: seine Grösse (maxAufloesung, seit
 // 0.17.0) und seine Farbangaben — beides wie in NVENCForge.
@@ -13,9 +13,9 @@ import (
 	"strings"
 )
 
-// erlaubteMaxAufloesungen: kurze Kante des Ergebnisses, wie maxResolution in
+// ErlaubteMaxAufloesungen: kurze Kante des Ergebnisses, wie maxResolution in
 // NVENCForge. 0 heisst: die Grösse der Quelle bleibt.
-var erlaubteMaxAufloesungen = map[int]bool{0: true, 720: true, 1080: true, 1440: true, 2160: true}
+var ErlaubteMaxAufloesungen = map[int]bool{0: true, 720: true, 1080: true, 1440: true, 2160: true}
 
 // ergebnisMasse sagt, wie gross das Ergebnis wird. Ist maxAufloesung gesetzt,
 // muss es in ein 16:9-Feld passen — bei 1080 höchstens 1920 × 1080, hochkant
@@ -54,10 +54,10 @@ func ergebnisMasseFuer(info VideoInfo, e Einstellungen) (breite, hoehe int, verk
 	return ergebnisMasse(info.Breite, info.Hoehe, e.MaxAufloesung)
 }
 
-// aufloesungText nennt die Auflösung für die Anzeige, beim Verkleinern mit
+// AufloesungText nennt die Auflösung für die Anzeige, beim Verkleinern mit
 // Ziel: "2160p → 1080p". Wer nur umpackt, gibt 0 mit — das Bild bleibt dann,
 // wie es ist.
-func aufloesungText(info VideoInfo, maxAufloesung int) string {
+func AufloesungText(info VideoInfo, maxAufloesung int) string {
 	text := fmt.Sprintf("%dp", info.Hoehe)
 	if _, hoehe, verkleinert := ergebnisMasse(info.Breite, info.Hoehe, maxAufloesung); verkleinert {
 		text += fmt.Sprintf(" → %dp", hoehe)

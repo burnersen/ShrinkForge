@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const (
@@ -46,7 +48,7 @@ type Protokoll struct {
 }
 
 // ProtokollOrdner liegt neben der INI.
-func ProtokollOrdner(e Einstellungen) string {
+func ProtokollOrdner(e kern.Einstellungen) string {
 	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "protokoll")
 }
 

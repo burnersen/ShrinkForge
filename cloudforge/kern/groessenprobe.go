@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Grössenprobe (seit 0.13.0): Bevor umgewandelt wird, soll feststehen, ob
 // sich das lohnt. Die Vorhersage aus den Qualitäts-Messstellen trifft meist,
@@ -120,7 +120,7 @@ func nurBalken(melde Rueckmeldung) Rueckmeldung {
 	}
 }
 
-// ersparnisVorhersagen sagt voraus, wie viel kleiner die ganze Datei wird —
+// ErsparnisVorhersagen sagt voraus, wie viel kleiner die ganze Datei wird —
 // VOR dem Umwandeln. Grundlage sind die Qualitäts-Messstellen; liegt deren
 // Vorhersage knapp an der Schwelle, entscheidet die genauere Grössenprobe.
 // Die Probe läuft als eigener Schritt (schritt von gesamt) mit Balken.
@@ -129,7 +129,7 @@ func nurBalken(melde Rueckmeldung) Rueckmeldung {
 // geprüft wie vor 0.8.0. Ein Fehler kommt nur beim Abbruch zurück — scheitert
 // die Probe selbst, gilt die erste Vorhersage, denn die Prüfung nach dem
 // Umwandeln sichert weiterhin ab.
-func ersparnisVorhersagen(ctx context.Context, anz *Anzeige, schritt, gesamt int, quelle string,
+func ErsparnisVorhersagen(ctx context.Context, anz Melder, schritt, gesamt int, quelle string,
 	info VideoInfo, autoCQ AutoCQErgebnis, arbeitsplatz string, e Einstellungen) (prozent float64, ok bool, err error) {
 
 	erwartet, ok := erwarteteErsparnisProzent(info, autoCQ.AnteilQuelle)

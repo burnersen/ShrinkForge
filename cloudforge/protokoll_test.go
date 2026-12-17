@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 func TestProtokollSchreibtMitUhrzeit(t *testing.T) {
@@ -91,15 +93,15 @@ func TestAnzeigeSchreibtInsProtokoll(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Wie in einer Logdatei: keine Übersicht, kein Terminal.
-	kern := &anzeigeKern{}
-	a := &Anzeige{anzeigeKern: kern, platz: &platz{}}
-	kern.plaetze = []*platz{a.platz}
+	ak := &anzeigeKern{}
+	a := &Anzeige{anzeigeKern: ak, platz: &platz{}}
+	ak.plaetze = []*platz{a.platz}
 	a.ProtokollSetzen(p)
 
 	a.Datei(1, 2, "Film.mp4")
 	a.Schritt(3, 5, "Umwandeln")
 	for _, anteil := range []float64{0.05, 0.12, 0.13, 0.55, 1} {
-		a.Stand(Stand{Anteil: anteil})
+		a.Stand(kern.Stand{Anteil: anteil})
 	}
 	a.SchrittFertig("1,2 GB statt 2,4 GB")
 	a.Messung(20, 98.21, 98.21)

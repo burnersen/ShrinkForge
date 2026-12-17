@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 func dateiAnlegen(t *testing.T, pfad string) {
@@ -150,13 +152,13 @@ func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
 	}
 	// Der Name sagt, was drin ist: Die Testdatei heisst .av1, enthaelt aber H.264.
 	ziel := filepath.Join(ausgabe, "film.h264.mp4")
-	if DateiGroesse(ziel) == 0 {
+	if kern.DateiGroesse(ziel) == 0 {
 		t.Error("MP4 fehlt in output")
 	}
 	if _, err := os.Stat(gut); !os.IsNotExist(err) {
 		t.Error("das Original muss nach erfolgreichem Umpacken weg sein")
 	}
-	if info, err := KopfdatenLesen(ffprobe, ziel); err != nil || len(info.Tonspuren) != 1 {
+	if info, err := kern.KopfdatenLesen(ffprobe, ziel); err != nil || len(info.Tonspuren) != 1 {
 		t.Errorf("MP4 unbrauchbar: %v, Ton %v", err, info.Tonspuren)
 	}
 
@@ -165,7 +167,7 @@ func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
 	if grund, err := mkvUmpacken(ctx, anz, ac3, ausgabe, e); grund != "" || err != nil {
 		t.Errorf("AC-3 muss in die MP4: Grund %q, Fehler %v", grund, err)
 	}
-	if info, err := KopfdatenLesen(ffprobe, filepath.Join(ausgabe, "ac3.mp4")); err != nil ||
+	if info, err := kern.KopfdatenLesen(ffprobe, filepath.Join(ausgabe, "ac3.mp4")); err != nil ||
 		len(info.Tonspuren) != 2 || info.Tonspuren[0].Codec != "aac" || info.Tonspuren[1].Codec != "ac3" {
 		t.Errorf("AC-3-MP4: %v, Ton %v", err, info.Tonspuren)
 	}
@@ -175,7 +177,7 @@ func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
 	if grund, err := mkvUmpacken(ctx, anz, opus, ausgabe, e); grund == "" || err != nil {
 		t.Errorf("Opus muss als MKV liegen bleiben: Grund %q, Fehler %v", grund, err)
 	}
-	if DateiGroesse(opus) == 0 {
+	if kern.DateiGroesse(opus) == 0 {
 		t.Error("Opus-Original darf nicht geloescht werden")
 	}
 
@@ -183,7 +185,7 @@ func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
 	if grund, err := mkvUmpacken(ctx, anz, mpeg2, ausgabe, e); grund == "" || err != nil {
 		t.Errorf("MPEG-2-Bild muss liegen bleiben: Grund %q, Fehler %v", grund, err)
 	}
-	if DateiGroesse(mpeg2) == 0 {
+	if kern.DateiGroesse(mpeg2) == 0 {
 		t.Error("MPEG-2-Original darf nicht geloescht werden")
 	}
 
@@ -192,7 +194,7 @@ func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
 	if grund, err := mkvUmpacken(ctx, anz, doppelt, ausgabe, e); grund == "" || err != nil {
 		t.Errorf("vorhandene MP4: Grund %q, Fehler %v", grund, err)
 	}
-	if DateiGroesse(doppelt) == 0 || DateiGroesse(filepath.Join(ausgabe, "doppelt.mp4")) != 1 {
+	if kern.DateiGroesse(doppelt) == 0 || kern.DateiGroesse(filepath.Join(ausgabe, "doppelt.mp4")) != 1 {
 		t.Error("vorhandene MP4 ueberschrieben oder Original geloescht")
 	}
 

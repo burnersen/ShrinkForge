@@ -22,6 +22,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // errVorabUnbrauchbar heisst: die Kopie gilt nicht, die Datei wird ganz
@@ -47,7 +49,7 @@ type VorabKopie struct {
 	fehler    error         // erst nach <-fertig lesen
 
 	mu    sync.Mutex
-	stand Stand // letzter gemeldeter Stand, für die Anzeige beim Warten
+	stand kern.Stand // letzter gemeldeter Stand, für die Anzeige beim Warten
 }
 
 // VorabHolenStarten beginnt, quellPfad im Hintergrund in den Arbeitsordner zu
@@ -57,7 +59,7 @@ type VorabKopie struct {
 //
 // ctx muss der Lauf sein, nicht die einzelne Datei: läuft bei der aktuellen
 // Datei die Notbremse ab, soll die Kopie der nächsten trotzdem weiterlaufen.
-func VorabHolenStarten(ctx context.Context, quellPfad string, laufendeBytes int64, e Einstellungen) (*VorabKopie, string) {
+func VorabHolenStarten(ctx context.Context, quellPfad string, laufendeBytes int64, e kern.Einstellungen) (*VorabKopie, string) {
 	quelle, err := os.Stat(quellPfad)
 	if err != nil {
 		return nil, "Quelle nicht lesbar"
@@ -87,13 +89,13 @@ func VorabHolenStarten(ctx context.Context, quellPfad string, laufendeBytes int6
 	return v, ""
 }
 
-func (v *VorabKopie) standMerken(s Stand) {
+func (v *VorabKopie) standMerken(s kern.Stand) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.stand = s
 }
 
-func (v *VorabKopie) letzterStand() Stand {
+func (v *VorabKopie) letzterStand() kern.Stand {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.stand
@@ -103,7 +105,7 @@ func (v *VorabKopie) letzterStand() Stand {
 // (Umbenennen, beides liegt im Arbeitsordner). Solange noch kopiert wird,
 // meldet es den Stand. Gilt die Kopie nicht, kommt errVorabUnbrauchbar mit
 // dem Grund zurück; bei einem Abbruch ErrAbgebrochen.
-func (v *VorabKopie) Uebernehmen(ctx context.Context, zielPfad string, melde Rueckmeldung) error {
+func (v *VorabKopie) Uebernehmen(ctx context.Context, zielPfad string, melde kern.Rueckmeldung) error {
 	if err := v.abwarten(ctx, melde); err != nil {
 		return err
 	}
@@ -128,21 +130,21 @@ func (v *VorabKopie) Uebernehmen(ctx context.Context, zielPfad string, melde Rue
 // abwarten wartet auf das Ende der Kopie. Ein Abbruch hat immer Vorrang:
 // endete die Kopie gerade WEGEN des Abbruchs, ist das kein Grund, die Datei
 // danach noch einmal frisch zu holen.
-func (v *VorabKopie) abwarten(ctx context.Context, melde Rueckmeldung) error {
+func (v *VorabKopie) abwarten(ctx context.Context, melde kern.Rueckmeldung) error {
 	takt := time.NewTicker(kopierMeldeTakt)
 	defer takt.Stop()
 	for {
 		if ctx.Err() != nil {
-			return ErrAbgebrochen
+			return kern.ErrAbgebrochen
 		}
 		select {
 		case <-v.fertig:
 			if ctx.Err() != nil {
-				return ErrAbgebrochen
+				return kern.ErrAbgebrochen
 			}
 			return nil
 		case <-ctx.Done():
-			return ErrAbgebrochen
+			return kern.ErrAbgebrochen
 		case <-takt.C:
 			if melde != nil {
 				melde(v.letzterStand())

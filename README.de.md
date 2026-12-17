@@ -245,18 +245,19 @@ Die Tests mit echtem ffmpeg laufen nur, wenn `CLOUDFORGE_TEST_FFMPEG` und `CLOUD
 | Datei | Aufgabe |
 |---|---|
 | `main.go` | Aufrufe, Ablauf eines Laufs, Hilfe |
+| `kern/` | Der Kern des Umwandelns, ein eigenes Paket, das auch [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) nutzt, damit er an einer Stelle gepflegt wird: Einstellungen (`einstellungen.go`), die Entscheidung je Datei (`kandidat.go`, `entscheidung.go`) und der Weg einer Datei, die auf der lokalen Platte liegt: messen, umwandeln oder umpacken, prüfen (`ablauf.go`) |
 | `namen/` | Die Regeln der Ergebnisnamen (ein eigenes Paket, das auch [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) nutzt, damit sie an einer Stelle gepflegt werden) |
 | `schlange.go` | Warteschlange der Dateien, auch für mehrere gleichzeitig |
-| `versionen.go` | Fassungen von ffmpeg, SVT-AV1 und libvmaf fürs Protokoll |
-| `verarbeiten.go` | Der Weg einer Datei von der Cloud bis zurück in die Cloud – die fünf Schritte |
-| `autocq.go`, `deckel.go` | Auto-CQ (CRF-Suche nach VMAF-Ziel) und Kosten-Deckel |
-| `encoder.go` | Alle ffmpeg-Aufrufe an einer Stelle |
-| `codec.go`, `ton.go` | H.265 oder AV1, HDR10-Angaben, Tonspuren (AAC Stereo zuerst) und Untertitel |
-| `beilagen.go` | Bild-Untertitel als Datei neben der MP4 |
-| `av1nachhevc.go`, `mkv2mp4.go`, `container.go` | Die Befehle `av1nachhevc` und `mkv2mp4`, Ausgabe festlegen |
-| `verify.go` | Die Prüfkette |
+| `kern/versionen.go` | Fassungen von ffmpeg, SVT-AV1 und libvmaf fürs Protokoll |
+| `verarbeiten.go` | Der Weg einer Datei von der Cloud bis zurück in die Cloud – holen, der Kern (`kern.Verarbeiten`), Ergebnis ablegen, erst dann das Original |
+| `kern/autocq.go`, `kern/deckel.go`, `kern/groessenprobe.go` | Auto-CQ (CRF-Suche nach VMAF-Ziel), Kosten-Deckel und Grössenprobe |
+| `kern/encoder.go`, `kern/befehl*.go`, `kern/vorrang_*.go` | Alle ffmpeg-Aufrufe an einer Stelle, jeder Kindprozess mit niedrigster Priorität |
+| `kern/codec.go`, `kern/ton.go`, `kern/container.go` | H.265 oder AV1, HDR10-Angaben, Tonspuren (AAC Stereo zuerst), Untertitel, MKV oder MP4 |
+| `kern/beilagen.go` | Bild-Untertitel als Datei neben der MP4 |
+| `av1nachhevc.go`, `mkv2mp4.go`, `ausgabe.go` | Die Befehle `av1nachhevc` und `mkv2mp4`, Ausgabe festlegen |
+| `kern/verify.go` | Die Prüfkette |
 | `cloud.go`, `vorab.go` | Dateien zwischen Cloud und lokaler Platte bewegen, nächste Datei vorab holen |
-| `scan.go`, `streams.go` | Dateisuche, Vorauswahl, Auswertung der Kopfdaten per ffprobe |
+| `scan.go`, `kern/streams.go` | Dateisuche, Vorauswahl, Auswertung der Kopfdaten per ffprobe |
 | `anzeige.go`, `bildschirm*.go`, `fortschritt.go` | Fortschritt und Übersicht im Terminal |
 | `bilanz.go`, `queue.go`, `protokoll.go` | Bilanz, Gedächtnis zwischen den Läufen, Tagesprotokoll |
 | `config.go` | Die Einstellungsdatei mit ihren Erklärungen |

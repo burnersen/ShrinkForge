@@ -11,10 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 // vorabUmgebung legt eine "Cloud"-Datei und einen leeren Arbeitsordner an.
-func vorabUmgebung(t *testing.T, groesse int) (quelle string, e Einstellungen) {
+func vorabUmgebung(t *testing.T, groesse int) (quelle string, e kern.Einstellungen) {
 	t.Helper()
 	wurzel := t.TempDir()
 	quelle = filepath.Join(wurzel, "cloud", "film.mp4")
@@ -103,7 +105,7 @@ func TestVorabAbbruchWirdAlsAbbruchGemeldet(t *testing.T) {
 	<-vorab.fertig // die Kopie ist zu Ende (abgebrochen oder gerade noch fertig) — der Abbruch zählt trotzdem
 
 	err := vorab.Uebernehmen(ctx, filepath.Join(t.TempDir(), "film.mp4"), nil)
-	if !errors.Is(err, ErrAbgebrochen) {
+	if !errors.Is(err, kern.ErrAbgebrochen) {
 		t.Errorf("ErrAbgebrochen erwartet, bekommen: %v", err)
 	}
 	vorab.Verwerfen()

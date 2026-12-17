@@ -24,6 +24,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
 const (
@@ -54,7 +56,7 @@ var ErrStillstand = errors.New("beim Kopieren kommt nichts mehr an")
 //
 // Bewusst kein os.Rename: zwischen dem Cloud-Ordner und der lokalen Platte
 // liegen verschiedene Dateisysteme, ein Umbenennen scheitert dort.
-func Kopieren(ctx context.Context, quellPfad, zielPfad string, melde Rueckmeldung) error {
+func Kopieren(ctx context.Context, quellPfad, zielPfad string, melde kern.Rueckmeldung) error {
 	return mitStillstandWaechter(ctx, stillstandGrenze, stillstandTakt,
 		func(arbeitsCtx context.Context, fortschritt *atomic.Int64) error {
 			return kopierenOhneWaechter(arbeitsCtx, quellPfad, zielPfad, melde, fortschritt)
@@ -100,7 +102,7 @@ func mitStillstandWaechter(ctx context.Context, grenze, takt time.Duration,
 
 // kopierenOhneWaechter ist das eigentliche Kopieren; fortschritt zählt die
 // geschriebenen Bytes für den Wächter.
-func kopierenOhneWaechter(ctx context.Context, quellPfad, zielPfad string, melde Rueckmeldung, fortschritt *atomic.Int64) error {
+func kopierenOhneWaechter(ctx context.Context, quellPfad, zielPfad string, melde kern.Rueckmeldung, fortschritt *atomic.Int64) error {
 	quelle, err := os.Open(quellPfad)
 	if err != nil {
 		return fmt.Errorf("Quelle nicht lesbar: %w", err)
@@ -128,8 +130,8 @@ func kopierenOhneWaechter(ctx context.Context, quellPfad, zielPfad string, melde
 
 	if kopierFehler != nil {
 		os.Remove(tarnPfad)
-		if kopierFehler == ErrAbgebrochen {
-			return ErrAbgebrochen
+		if kopierFehler == kern.ErrAbgebrochen {
+			return kern.ErrAbgebrochen
 		}
 		return fmt.Errorf("Kopieren abgebrochen: %w", kopierFehler)
 	}
@@ -139,7 +141,7 @@ func kopierenOhneWaechter(ctx context.Context, quellPfad, zielPfad string, melde
 	}
 
 	// Gegenprobe: ist wirklich alles angekommen?
-	if angekommen := DateiGroesse(tarnPfad); angekommen != quellZustand.Size() {
+	if angekommen := kern.DateiGroesse(tarnPfad); angekommen != quellZustand.Size() {
 		os.Remove(tarnPfad)
 		return fmt.Errorf("unvollstaendig uebertragen: %d von %d Bytes",
 			angekommen, quellZustand.Size())
@@ -156,7 +158,7 @@ func kopierenOhneWaechter(ctx context.Context, quellPfad, zielPfad string, melde
 // jedem Block nach, ob abgebrochen wurde. fortschritt zählt mit, was schon
 // geschrieben ist.
 func kopierenMitMeldung(ctx context.Context, ziel io.Writer, quelle io.Reader, gesamt int64,
-	melde Rueckmeldung, fortschritt *atomic.Int64) error {
+	melde kern.Rueckmeldung, fortschritt *atomic.Int64) error {
 	puffer := make([]byte, kopierPuffer)
 	beginn := time.Now()
 	var kopiert int64
@@ -164,14 +166,14 @@ func kopierenMitMeldung(ctx context.Context, ziel io.Writer, quelle io.Reader, g
 
 	for {
 		if ctx.Err() != nil {
-			return ErrAbgebrochen
+			return kern.ErrAbgebrochen
 		}
 
 		gelesen, leseFehler := quelle.Read(puffer)
 		// Hat der Wächter während eines hängenden Lesens aufgegeben, wird
 		// nichts mehr geschrieben und nichts mehr gemeldet.
 		if ctx.Err() != nil {
-			return ErrAbgebrochen
+			return kern.ErrAbgebrochen
 		}
 		if gelesen > 0 {
 			if _, err := ziel.Write(puffer[:gelesen]); err != nil {
@@ -183,17 +185,17 @@ func kopierenMitMeldung(ctx context.Context, ziel io.Writer, quelle io.Reader, g
 			if melde != nil && gesamt > 0 && time.Since(zuletztGemeldet) >= kopierMeldeTakt {
 				zuletztGemeldet = time.Now()
 				anteil := float64(kopiert) / float64(gesamt)
-				melde(Stand{
+				melde(kern.Stand{
 					Anteil: anteil,
-					Rest:   restzeitSchaetzen(time.Since(beginn), anteil),
-					Text:   fmt.Sprintf("%s von %s", groesseText(kopiert), groesseText(gesamt)),
+					Rest:   kern.RestzeitSchaetzen(time.Since(beginn), anteil),
+					Text:   fmt.Sprintf("%s von %s", kern.GroesseText(kopiert), kern.GroesseText(gesamt)),
 				})
 			}
 		}
 
 		if leseFehler == io.EOF {
 			if melde != nil {
-				melde(Stand{Anteil: 1})
+				melde(kern.Stand{Anteil: 1})
 			}
 			return nil
 		}
@@ -265,7 +267,7 @@ func ArbeitsresteEntfernen(ordner string) int {
 // Für eine Datei braucht es ungefähr das Doppelte der Quellgröße: die
 // heruntergeladene Datei, das entstehende Ergebnis und die Zwischendateien
 // von Auto-CQ. Liegt die Datei schon vorab geholt da, nur noch die Hälfte.
-func PlatzPruefen(arbeitsOrdner string, gebrauchtBytes int64, e Einstellungen) error {
+func PlatzPruefen(arbeitsOrdner string, gebrauchtBytes int64, e kern.Einstellungen) error {
 	frei, err := FreierPlatzBytes(arbeitsOrdner)
 	if err != nil {
 		return err
@@ -302,7 +304,7 @@ func NeuesPlatzbuch() *Platzbuch {
 // Reicht der Platz schon ohne fremde Vormerkungen nicht, ist das ein Fehler
 // wie bisher — Warten hilft dann nicht. warten wird einmal aufgerufen, bevor
 // das erste Mal gewartet wird (für eine Meldung).
-func (b *Platzbuch) Vormerken(ctx context.Context, ordner string, bytes int64, e Einstellungen, warten func()) (freigeben func(), err error) {
+func (b *Platzbuch) Vormerken(ctx context.Context, ordner string, bytes int64, e kern.Einstellungen, warten func()) (freigeben func(), err error) {
 	gemeldet := false
 	for {
 		b.mu.Lock()
@@ -325,7 +327,7 @@ func (b *Platzbuch) Vormerken(ctx context.Context, ordner string, bytes int64, e
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ErrAbgebrochen
+			return nil, kern.ErrAbgebrochen
 		case <-naechsteFreigabe:
 		}
 	}
@@ -346,7 +348,7 @@ func gigabyte(bytes int64) float64 {
 // OriginalWegraeumen führt aus, was in der INI steht: verschieben, löschen
 // oder liegen lassen. Liefert, was getan wurde, und wo das Original jetzt
 // liegt (leer, wenn es gelöscht wurde).
-func OriginalWegraeumen(quellPfad string, e Einstellungen) (was, neuerOrt string, err error) {
+func OriginalWegraeumen(quellPfad string, e kern.Einstellungen) (was, neuerOrt string, err error) {
 	switch e.OriginalBehandlung {
 	case OriginalBehalten:
 		return "Original bleibt liegen", quellPfad, nil

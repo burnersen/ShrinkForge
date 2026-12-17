@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Welche Fassungen von ffmpeg, SVT-AV1 und libvmaf gerade rechnen — steht seit
 // 0.19.0 (Nutzerwunsch) zu Beginn jedes Laufs im Protokoll. Ein anderes
@@ -15,7 +15,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -41,7 +40,7 @@ func WerkzeugVersionen(e Einstellungen) string {
 }
 
 func ffmpegVersion(ctx context.Context, ffmpeg string) string {
-	ausgabe, err := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-version").Output()
+	ausgabe, err := kindBefehl(ctx, ffmpeg, "-hide_banner", "-version").Output()
 	if err != nil {
 		return versionUnbekannt
 	}
@@ -52,7 +51,7 @@ func ffmpegVersion(ctx context.Context, ffmpeg string) string {
 // Fassung dabei selbst. SVT_LOG=3 sorgt dafür, dass es das auch tut, wenn
 // jemand die Meldungen von SVT abgestellt hat.
 func svtVersion(ctx context.Context, ffmpeg string) string {
-	befehl := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-hide_banner",
+	befehl := kindBefehl(ctx, ffmpeg, "-nostdin", "-hide_banner",
 		"-f", "lavfi", "-i", "color=c=black:s=64x64:r=25:d=0.04",
 		"-frames:v", "1", "-c:v", videoCodec, "-preset", "12", "-f", "null", "-")
 	befehl.Env = append(os.Environ(), "SVT_LOG=3")
@@ -74,7 +73,7 @@ func libvmafVersion(ctx context.Context, ffmpeg string) string {
 	defer os.RemoveAll(ordner)
 
 	const bild = "color=c=gray:s=64x64:r=25:d=0.04"
-	befehl := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error",
+	befehl := kindBefehl(ctx, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error",
 		"-f", "lavfi", "-i", bild, "-f", "lavfi", "-i", bild,
 		"-lavfi", "[0:v][1:v]libvmaf=log_fmt=json:log_path="+vmafProtokollName,
 		"-f", "null", "-")

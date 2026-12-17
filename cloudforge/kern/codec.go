@@ -2,7 +2,7 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-package main
+package kern
 
 // Bildformat des Ergebnisses: H.265 (HEVC) oder AV1 (seit 0.24.0,
 // Nutzerwunsch 04.12.2026). Anlass: Das Apple TV 4K spielt kein AV1, per
@@ -10,7 +10,7 @@ package main
 // im Browser (Safari).
 //
 // Auf der CPU kodiert libx265, mit NVIDIA-Grafikkarte hevc_nvenc
-// (hevcEncoderWaehlen). Auto-CQ, Prüfkette und Ablauf sind für beide Codecs
+// (HEVCEncoderWaehlen). Auto-CQ, Prüfkette und Ablauf sind für beide Codecs
 // dieselben, nur die Encoder-Argumente und die CRF-Skala unterscheiden sich.
 
 import (
@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -32,14 +31,14 @@ const (
 
 // Werte des INI-Schlüssels hevcEncoder.
 const (
-	hevcEncoderAuto  = "auto"
-	hevcEncoderX265  = "x265"
-	hevcEncoderNVENC = "nvenc"
+	HEVCEncoderAuto  = "auto"
+	HEVCEncoderX265  = "x265"
+	HEVCEncoderNVENC = "nvenc"
 )
 
 // Die ffmpeg-Namen der Encoder.
 const (
-	encoderX265  = "libx265"
+	EncoderX265  = "libx265"
 	encoderNVENC = "hevc_nvenc"
 )
 
@@ -47,11 +46,11 @@ const (
 var hevcPresets = []string{"ultrafast", "superfast", "veryfast", "faster", "fast",
 	"medium", "slow", "slower", "veryslow", "placebo"}
 
-// hevcPresetText erklärt hevcPreset in der INI. Die Zahlen sind am
+// HEVCPresetText erklärt hevcPreset in der INI. Die Zahlen sind am
 // 04.12.2026 auf 4 Kernen (Xeon 2,3 GHz) gemessen, 1080p mit 30 Bildern/s,
 // 10 Bit, 4 x 9 s Messausschnitte, jeweils beim CRF für VMAF etwa 96,9.
 // SVT-AV1 preset 9 schaffte dort 2,15-fache Echtzeit bei 11,5 MB.
-const hevcPresetText = "x265-Preset fuer hevc: schneller = groesser bei gleicher Qualitaet.\n" +
+const HEVCPresetText = "x265-Preset fuer hevc: schneller = groesser bei gleicher Qualitaet.\n" +
 	"# Gemessen 04.12.2026 auf 4 Kernen, 1080p30, 10 Bit, bei gleichem VMAF:\n" +
 	"#   medium    0,65x Echtzeit, Datei 100 %\n" +
 	"#   faster    1,0x  Echtzeit, Datei 107 %\n" +
@@ -62,7 +61,7 @@ const hevcPresetText = "x265-Preset fuer hevc: schneller = groesser bei gleicher
 	"# Erlaubt: ultrafast, superfast, veryfast, faster, fast, medium, slow,\n" +
 	"# slower, veryslow, placebo."
 
-func codecLesen(e *Einstellungen, wert string) error {
+func CodecLesen(e *Einstellungen, wert string) error {
 	switch strings.ToLower(wert) {
 	case CodecHEVC, "h265", "h.265", "x265":
 		e.Codec = CodecHEVC
@@ -74,7 +73,7 @@ func codecLesen(e *Einstellungen, wert string) error {
 	return nil
 }
 
-func hevcPresetLesen(e *Einstellungen, wert string) error {
+func HEVCPresetLesen(e *Einstellungen, wert string) error {
 	wert = strings.ToLower(wert)
 	for _, p := range hevcPresets {
 		if p == wert {
@@ -85,21 +84,21 @@ func hevcPresetLesen(e *Einstellungen, wert string) error {
 	return fmt.Errorf("unbekannter Wert %q (erlaubt: %s)", wert, strings.Join(hevcPresets, ", "))
 }
 
-func hevcEncoderLesen(e *Einstellungen, wert string) error {
+func HEVCEncoderLesen(e *Einstellungen, wert string) error {
 	switch strings.ToLower(wert) {
-	case hevcEncoderAuto, hevcEncoderX265, hevcEncoderNVENC:
+	case HEVCEncoderAuto, HEVCEncoderX265, HEVCEncoderNVENC:
 		e.HEVCEncoder = strings.ToLower(wert)
 		return nil
 	}
 	return fmt.Errorf("unbekannter Wert %q (erlaubt: %s, %s oder %s)",
-		wert, hevcEncoderAuto, hevcEncoderX265, hevcEncoderNVENC)
+		wert, HEVCEncoderAuto, HEVCEncoderX265, HEVCEncoderNVENC)
 }
 
-// codecWerteAnwenden: Auto-CQ, Anzeige und Protokoll rechnen mit
+// CodecWerteAnwenden: Auto-CQ, Anzeige und Protokoll rechnen mit
 // AnkerNiedrig, AnkerHoch, CRFMin und CRFMax. Mit codec=hevc gelten dort die
 // HEVC-Werte. Nur im Speicher: die AV1-Werte bleiben in av1Werte, und die
-// INI schreibt sie von dort (av1Anker). Ein zweiter Aufruf ändert nichts.
-func codecWerteAnwenden(e *Einstellungen) {
+// INI schreibt sie von dort (AV1Anker). Ein zweiter Aufruf ändert nichts.
+func CodecWerteAnwenden(e *Einstellungen) {
 	if e.Codec != CodecHEVC || e.av1Werte != nil {
 		return
 	}
@@ -108,52 +107,52 @@ func codecWerteAnwenden(e *Einstellungen) {
 	e.CRFMin, e.CRFMax = e.HEVCCRFMin, e.HEVCCRFMax
 }
 
-// av1Anker: AnkerNiedrig, AnkerHoch, CRFMin und CRFMax für AV1, auch wenn
+// AV1Anker: AnkerNiedrig, AnkerHoch, CRFMin und CRFMax für AV1, auch wenn
 // gerade die HEVC-Werte gelten. Die INI schreibt immer diese.
-func (e Einstellungen) av1Anker() [4]int {
+func (e Einstellungen) AV1Anker() [4]int {
 	if e.av1Werte != nil {
 		return *e.av1Werte
 	}
 	return [4]int{e.AnkerNiedrig, e.AnkerHoch, e.CRFMin, e.CRFMax}
 }
 
-// codecName ist das Bildformat für Meldungen.
-func codecName(codec string) string {
+// CodecName ist das Bildformat für Meldungen.
+func CodecName(codec string) string {
 	if codec == CodecHEVC {
 		return "H.265"
 	}
 	return "AV1"
 }
 
-// hevcEncoderName nennt den Encoder für Anzeige und Protokoll.
-func hevcEncoderName(e Einstellungen) string {
-	if e.hevcEncoderAktiv == encoderNVENC {
+// HEVCEncoderName nennt den Encoder für Anzeige und Protokoll.
+func HEVCEncoderName(e Einstellungen) string {
+	if e.HEVCEncoderAktiv == encoderNVENC {
 		return "NVENC (Grafikkarte)"
 	}
 	return "x265 (CPU)"
 }
 
-// hevcEncoderWaehlen entscheidet einmal je Lauf, womit H.265 kodiert wird.
+// HEVCEncoderWaehlen entscheidet einmal je Lauf, womit H.265 kodiert wird.
 // NVENC nur, wenn ffmpeg es kennt UND ein Probebild klappt: Die Builds von
 // BtbN listen hevc_nvenc auch auf Rechnern ganz ohne Grafikkarte.
-func hevcEncoderWaehlen(e Einstellungen) string {
+func HEVCEncoderWaehlen(e Einstellungen) string {
 	switch e.HEVCEncoder {
-	case hevcEncoderX265:
-		return encoderX265
-	case hevcEncoderNVENC:
+	case HEVCEncoderX265:
+		return EncoderX265
+	case HEVCEncoderNVENC:
 		return encoderNVENC
 	}
 	ctx, aufhoeren := context.WithTimeout(context.Background(), 20*time.Second)
 	defer aufhoeren()
-	liste, err := exec.CommandContext(ctx, e.FFmpegPfad, "-hide_banner", "-encoders").Output()
+	liste, err := kindBefehl(ctx, e.FFmpegPfad, "-hide_banner", "-encoders").Output()
 	if err != nil || !strings.Contains(string(liste), encoderNVENC) {
-		return encoderX265
+		return EncoderX265
 	}
-	probe := exec.CommandContext(ctx, e.FFmpegPfad, "-nostdin", "-hide_banner", "-loglevel", "error",
+	probe := kindBefehl(ctx, e.FFmpegPfad, "-nostdin", "-hide_banner", "-loglevel", "error",
 		"-f", "lavfi", "-i", "color=c=black:s=256x256:r=25:d=0.2",
 		"-frames:v", "1", "-c:v", encoderNVENC, "-f", "null", "-")
 	if probe.Run() != nil {
-		return encoderX265
+		return EncoderX265
 	}
 	return encoderNVENC
 }
@@ -178,7 +177,7 @@ func hevcArgumente(crf int, e Einstellungen) []string {
 		profil = "main10"
 	}
 	var args []string
-	if e.hevcEncoderAktiv == encoderNVENC {
+	if e.HEVCEncoderAktiv == encoderNVENC {
 		pixel := "yuv420p"
 		if zehnBit {
 			pixel = "p010le"
@@ -192,7 +191,7 @@ func hevcArgumente(crf int, e Einstellungen) []string {
 		}
 	} else {
 		args = []string{
-			"-c:v", encoderX265,
+			"-c:v", EncoderX265,
 			"-preset", e.HEVCPreset,
 			"-crf", strconv.Itoa(crf),
 			"-pix_fmt", zielPixelFormat(e),
@@ -205,7 +204,7 @@ func hevcArgumente(crf int, e Einstellungen) []string {
 	}
 	// Dolby Vision wird nicht weitergeschrieben: Das Ergebnis ist HDR10
 	// (Nutzerentscheidung 04.12.2026, nur Profil 7 und 8, siehe scan.go).
-	if e.hevcEncoderAktiv != encoderNVENC {
+	if e.HEVCEncoderAktiv != encoderNVENC {
 		args = append(args, "-dolbyvision", "0")
 	}
 	return args
@@ -255,17 +254,17 @@ func einstellungenFuerDatei(e Einstellungen, info VideoInfo, hdr hdrAngaben) Ein
 	return e
 }
 
-// HDRAngabenLesen holt Mastering-Display und Lichtstärke (MaxCLL) aus dem
+// hdrAngabenLesen holt Mastering-Display und Lichtstärke (MaxCLL) aus dem
 // ersten Bild einer HDR10-Quelle. Fehlen sie, bleibt das Ergebnis trotzdem
 // als HDR10 gekennzeichnet, nur ohne diese Angaben.
-func HDRAngabenLesen(ffprobePfad, pfad string, info VideoInfo) hdrAngaben {
+func hdrAngabenLesen(ffprobePfad, pfad string, info VideoInfo) hdrAngaben {
 	if !strings.EqualFold(info.FarbKurve, "smpte2084") {
 		return hdrAngaben{}
 	}
 	angaben := hdrAngaben{hdr10: true}
 	ctx, aufhoeren := context.WithTimeout(context.Background(), kopfdatenZeitlimit)
 	defer aufhoeren()
-	ausgabe, err := exec.CommandContext(ctx, ffprobePfad, "-v", "error",
+	ausgabe, err := kindBefehl(ctx, ffprobePfad, "-v", "error",
 		"-select_streams", ersteFilmspurAuswahl, "-read_intervals", "%+#1",
 		"-show_frames", "-show_entries", "frame=side_data_list",
 		"-print_format", "json", pfad).Output()
@@ -358,36 +357,4 @@ func hdrName(info VideoInfo) string {
 // (Nutzerentscheidung 04.12.2026).
 func dolbyVisionUmwandelbar(profil int) bool {
 	return profil == 7 || profil == 8
-}
-
-// codecZiel ermittelt aus dem aktuellen Wert und dem Wunsch ("hevc", "av1"
-// oder "umschalten") den neuen Wert.
-func codecZiel(aktuell, wunsch string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(wunsch)) {
-	case CodecHEVC, "h265", "h.265":
-		return CodecHEVC, nil
-	case CodecAV1:
-		return CodecAV1, nil
-	case containerUmschalten:
-		if aktuell == CodecHEVC {
-			return CodecAV1, nil
-		}
-		return CodecHEVC, nil
-	}
-	return "", Hinweis(fmt.Sprintf("-codec kennt nur %q, %q oder %q, nicht %q",
-		CodecHEVC, CodecAV1, containerUmschalten, wunsch))
-}
-
-// CodecSchalten legt das Bildformat in der INI fest.
-func CodecSchalten(iniPfad string, e Einstellungen, wunsch string) error {
-	neu, err := codecZiel(e.Codec, wunsch)
-	if err != nil {
-		return err
-	}
-	if err := IniWertSetzen(iniPfad, "codec", neu); err != nil {
-		return err
-	}
-	fmt.Println()
-	fmt.Println(ausgabeText(neu, e.Container))
-	return nil
 }
