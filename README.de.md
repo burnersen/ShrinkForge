@@ -245,6 +245,7 @@ Die Tests mit echtem ffmpeg laufen nur, wenn `CLOUDFORGE_TEST_FFMPEG` und `CLOUD
 | Datei | Aufgabe |
 |---|---|
 | `main.go` | Aufrufe, Ablauf eines Laufs, Hilfe |
+| `namen/` | Die Regeln der Ergebnisnamen (ein eigenes Paket, das auch [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) nutzt, damit sie an einer Stelle gepflegt werden) |
 | `schlange.go` | Warteschlange der Dateien, auch für mehrere gleichzeitig |
 | `versionen.go` | Fassungen von ffmpeg, SVT-AV1 und libvmaf fürs Protokoll |
 | `verarbeiten.go` | Der Weg einer Datei von der Cloud bis zurück in die Cloud – die fünf Schritte |

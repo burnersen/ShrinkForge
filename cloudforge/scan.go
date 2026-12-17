@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/burnersen/cloudForge/cloudforge/namen"
 )
 
 // videoEndungen sind die Formate, die das Programm annimmt. Der Nutzer zieht
@@ -36,11 +38,8 @@ func zielSuffixFuer(e Einstellungen) string {
 }
 
 // ergebnisSuffixe kennzeichnen alles, was CloudForge selbst erzeugt
-// (seit 0.11.0, wie NVENCForge). Bis 0.24.0 wurde eine Datei mit einer dieser
-// Kennungen nie wieder angefasst; seit 0.25.0 entscheidet der Inhalt
-// (entscheidung.go) — die Kennungen dienen nur noch dem Namen des Ergebnisses
-// und ".h264" als Zeichen "schon geprüft".
-var ergebnisSuffixe = []string{".av1", ".h264", ".h265", ".remux"}
+// (namen.Kennungen).
+var ergebnisSuffixe = namen.Kennungen
 
 // umpackSuffix benennt ein umgepacktes Ergebnis nach dem Codec, den es
 // unverändert behält — genau wie NVENCForge (remuxSuffix).
@@ -242,22 +241,8 @@ func ergebnisName(quellPfad string) string {
 	return rohName(quellPfad)
 }
 
-// kennungenEntfernen nimmt alle Kennungen aus ergebnisSuffixe vom Ende eines
-// Namens, gross oder klein geschrieben ("Film.AV1.h265" -> "Film").
-func kennungenEntfernen(name string) string {
-	for {
-		gekuerzt := false
-		for _, suffix := range ergebnisSuffixe {
-			if len(name) > len(suffix) && strings.HasSuffix(strings.ToLower(name), suffix) {
-				name = name[:len(name)-len(suffix)]
-				gekuerzt = true
-			}
-		}
-		if !gekuerzt {
-			return name
-		}
-	}
-}
+// kennungenEntfernen: siehe namen.KennungenEntfernen.
+func kennungenEntfernen(name string) string { return namen.KennungenEntfernen(name) }
 
 // ZielPfadFuer liefert den Ort des Ergebnisses: ein Unterordner neben der
 // Quelldatei, so wie beim Windows-Pendant. endung ist ".mkv" oder ".mp4"
