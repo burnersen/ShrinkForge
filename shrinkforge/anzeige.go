@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -354,7 +354,7 @@ func (a *Anzeige) Titel(text string) {
 // er stehen: Jede würde ihn sonst im Viertelsekundentakt an sich reissen.
 func (a *Anzeige) titel(text string) {
 	if a.amTerminal && !a.mehrerePlaetze() {
-		fmt.Printf("\033]0;CloudForge - %s\007", text)
+		fmt.Printf("\033]0;ShrinkForge - %s\007", text)
 	}
 }
 

@@ -1,11 +1,13 @@
 # Gebaute Programme. Sie entstehen beim Bauen und im Release-Workflow und
 # werden nie eingecheckt - das fertige Paket hängt am jeweiligen Release.
-CloudForge-Installer/cloudforge-x86_64
-CloudForge-Installer/cloudforge-aarch64
+ShrinkForge-Installer/shrinkforge-x86_64
+ShrinkForge-Installer/shrinkforge-aarch64
+ShrinkForge-Installer.tar.gz
 CloudForge-Installer.tar.gz
+CloudForge-Installer/
 # Ein "go build" ohne -o legt das Programm direkt neben den Quelltext.
-cloudforge/cloudforge
-cloudforge-linux
+shrinkforge/shrinkforge
+shrinkforge-linux
 *.exe
 # Mit "go test -c" gebaute Testprogramme für den Linux-Server.
 *.test

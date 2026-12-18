@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -36,7 +36,7 @@ const (
 )
 
 // Hänger-Schutz (seit 0.14.0): Fliesst beim Kopieren so lange kein einziges
-// Byte, gibt CloudForge die Datei auf, statt ewig zu warten. Hängt der
+// Byte, gibt ShrinkForge die Datei auf, statt ewig zu warten. Hängt der
 // pCloud-Ordner, kehrt ein Lesen oder Schreiben sonst womöglich nie zurück —
 // der Lauf stünde still, hielte die Sperre, und jeder Zeitplan-Lauf endete
 // unbemerkt, tagelang. Normal liefert pCloud 19 bis 24 MB/s (gemessen
@@ -235,7 +235,7 @@ func Verschieben(quellPfad, zielPfad string) error {
 // hat: Arbeitsordner einzelner Dateien und halbfertige Kopien.
 //
 // Darf NUR aufgerufen werden, während die Sperre gehalten wird — sonst
-// könnte es einem gerade laufenden CloudForge die Dateien wegnehmen.
+// könnte es einem gerade laufenden ShrinkForge die Dateien wegnehmen.
 // Es entfernt ausschliesslich, was nach eigenem Namensmuster aussieht, und
 // nie den Ordner als Ganzes: steht in der INI ein falscher Arbeitsordner,
 // bleibt fremder Inhalt unberührt.

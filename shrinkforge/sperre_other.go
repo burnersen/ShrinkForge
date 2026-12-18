@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -9,7 +9,7 @@ package main
 import "context"
 
 // Die Sperre gibt es in dieser Fassung nur, damit sich der Quelltext auf dem
-// Entwicklungsrechner übersetzen lässt. Im Betrieb läuft CloudForge
+// Entwicklungsrechner übersetzen lässt. Im Betrieb läuft ShrinkForge
 // ausschliesslich unter Linux, und dort greift sperre_linux.go.
 
 func SperreHolen(ctx context.Context, pfad string, beimWarten func()) (func(), error) {

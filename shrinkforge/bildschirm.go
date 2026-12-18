@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -523,7 +523,7 @@ func (p *platz) groessenText() string {
 }
 
 func kopfZeile(breite int, rechts string) string {
-	links := " " + farbeFett + "CloudForge " + appVersion + farbeAus
+	links := " " + farbeFett + "ShrinkForge " + appVersion + farbeAus
 	luecke := max(breite-2-sichtbareLaenge(links)-len(rechts), 2)
 	return links + strings.Repeat(" ", luecke) + rechts
 }

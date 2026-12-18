@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -59,7 +59,7 @@ func TestErgebnisPfadeSindBereinigt(t *testing.T) {
 }
 
 // Ein Ergebnis zählt unter dem neuen, bereinigten Namen — und unter dem alten,
-// den CloudForge bis 0.13.0 vergab. Sonst würde nach dem Update alles, was
+// den ShrinkForge bis 0.13.0 vergab. Sonst würde nach dem Update alles, was
 // schon fertig im output-Ordner liegt, ein zweites Mal umgewandelt.
 func TestVorhandenesErgebnisKenntNeueUndAlteNamen(t *testing.T) {
 	e := standardWerte()

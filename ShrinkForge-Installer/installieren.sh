@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# CloudForge (https://github.com/burnersen/cloudForge)
+# ShrinkForge (https://github.com/burnersen/ShrinkForge)
 # Copyright (C) 2026 burnersen
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# CloudForge einrichten
+# ShrinkForge einrichten
 #
-# Richtet CloudForge fuer den angemeldeten Benutzer ein - ohne sudo und ohne
-# etwas am System zu veraendern. Alles landet in ~/cloudforge.
+# Richtet ShrinkForge fuer den angemeldeten Benutzer ein - ohne sudo und ohne
+# etwas am System zu veraendern. Alles landet in ~/shrinkforge.
 #
 # Mehrfach ausfuehren schadet nicht: Einstellungen bleiben erhalten, ein
 # schon geladenes ffmpeg wird wiederverwendet, das bisherige Programm wird
-# als cloudforge.vorher gesichert.
+# als shrinkforge.vorher gesichert.
 #
 # Aufruf:   bash installieren.sh
 
 set -uo pipefail
 
-ZIEL="$HOME/cloudforge"
+ZIEL="$HOME/shrinkforge"
 WERKZEUGE="$ZIEL/tools"
 QUELLE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -44,20 +44,20 @@ fehler() {
 # ---------------------------------------------------------------------------
 
 echo
-echo "CloudForge wird eingerichtet"
+echo "ShrinkForge wird eingerichtet"
 echo "============================"
 
 if [ "$(id -u)" -eq 0 ]; then
     fehler "Bitte NICHT mit sudo oder als root starten." \
-           "CloudForge gehoert zum normalen Benutzer. Einfach so aufrufen:" \
+           "ShrinkForge gehoert zum normalen Benutzer. Einfach so aufrufen:" \
            "  bash installieren.sh"
 fi
 
-[ "$(uname -s)" = "Linux" ] || fehler "CloudForge laeuft nur unter Linux."
+[ "$(uname -s)" = "Linux" ] || fehler "ShrinkForge laeuft nur unter Linux."
 
 case "$(uname -m)" in
-    x86_64 | amd64)  PROGRAMM="cloudforge-x86_64";  BTBN_SYSTEM="linux64" ;;
-    aarch64 | arm64) PROGRAMM="cloudforge-aarch64"; BTBN_SYSTEM="linuxarm64" ;;
+    x86_64 | amd64)  PROGRAMM="shrinkforge-x86_64";  BTBN_SYSTEM="linux64" ;;
+    aarch64 | arm64) PROGRAMM="shrinkforge-aarch64"; BTBN_SYSTEM="linuxarm64" ;;
     *) fehler "Dieser Rechnertyp ($(uname -m)) wird nicht unterstuetzt." \
               "Moeglich sind x86_64 (normale PCs und Server) und aarch64 (ARM)." ;;
 esac
@@ -83,27 +83,59 @@ ok "$LADER, tar und xz sind da"
 
 # ---------------------------------------------------------------------------
 
-schritt "Kopiere CloudForge nach $ZIEL"
+# Umzug von CloudForge (seit 0.32.0): Bis 0.31.x hiess das Programm
+# CloudForge und lag in ~/cloudforge. Einmal alles mitnehmen: Einstellungen,
+# Werkzeuge, Protokoll, Stand. Der Zeitplan wird unter neuem Namen wieder
+# eingeschaltet, wenn er an war.
+ALT="$HOME/cloudforge"
+ZEITPLAN_WAR_AN=""
+if [ -d "$ALT" ] && [ ! -e "$ZIEL" ]; then
+    schritt "Ziehe CloudForge nach $ZIEL um (ShrinkForge ist der neue Name)"
+    if systemctl --user is-enabled cloudforge-zeitplan.timer >/dev/null 2>&1; then
+        ZEITPLAN_WAR_AN="ja"
+    fi
+    systemctl --user disable --now cloudforge-zeitplan.timer >/dev/null 2>&1 || true
+    rm -f "$HOME/.config/systemd/user/cloudforge-zeitplan.timer" \
+          "$HOME/.config/systemd/user/cloudforge-zeitplan.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    mv "$ALT" "$ZIEL" || fehler "$ALT liess sich nicht nach $ZIEL verschieben."
+    if [ -f "$ZIEL/cloudforge.ini" ]; then
+        # Pfade, die noch auf den alten Ordner zeigen, zeigen jetzt auf den neuen.
+        sed "s#$ALT/#$ZIEL/#g; s#$ALT\$#$ZIEL#g" "$ZIEL/cloudforge.ini" > "$ZIEL/shrinkforge.ini" \
+            && rm -f "$ZIEL/cloudforge.ini" \
+            || fehler "Die Einstellungen liessen sich nicht uebernehmen."
+    fi
+    [ -f "$ZIEL/cloudforge" ] && mv -f "$ZIEL/cloudforge" "$ZIEL/shrinkforge.vorher"
+    rm -f "$ZIEL/cloudforge.vorher" "$ZIEL/cloudforge-fenster.sh" "$ZIEL/cloudforge.lock" "$ZIEL/cloudforge.vorfahrt"
+    for ordner in "$HOME/.local/share/applications" "$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")" \
+                  "$HOME/Desktop" "$HOME/Schreibtisch" "$HOME/Arbeitsfläche"; do
+        rm -f "$ordner"/cloudforge-*.desktop "$ordner/CloudForge-Anleitung.txt" 2>/dev/null
+    done
+    rm -f "$HOME/.local/bin/cloudforge"
+    ok "alles liegt jetzt in $ZIEL, die alten Symbole sind weg"
+fi
+
+schritt "Kopiere ShrinkForge nach $ZIEL"
 
 mkdir -p "$ZIEL" "$WERKZEUGE" "$ZIEL/arbeit" \
     || fehler "Der Ordner $ZIEL laesst sich nicht anlegen."
 
-if [ -f "$ZIEL/cloudforge" ]; then
-    cp -p "$ZIEL/cloudforge" "$ZIEL/cloudforge.vorher" \
+if [ -f "$ZIEL/shrinkforge" ]; then
+    cp -p "$ZIEL/shrinkforge" "$ZIEL/shrinkforge.vorher" \
         || fehler "Die bisherige Fassung liess sich nicht sichern."
-    ok "bisherige Fassung gesichert als cloudforge.vorher"
+    ok "bisherige Fassung gesichert als shrinkforge.vorher"
 fi
 
-# Erst daneben ablegen, dann umbenennen: so klappt es auch, wenn CloudForge
+# Erst daneben ablegen, dann umbenennen: so klappt es auch, wenn ShrinkForge
 # gerade laeuft (eine laufende Programmdatei laesst sich nicht ueberschreiben).
-cp "$QUELLE/$PROGRAMM" "$ZIEL/cloudforge.neu" \
-    && chmod 755 "$ZIEL/cloudforge.neu" \
-    && mv -f "$ZIEL/cloudforge.neu" "$ZIEL/cloudforge" \
+cp "$QUELLE/$PROGRAMM" "$ZIEL/shrinkforge.neu" \
+    && chmod 755 "$ZIEL/shrinkforge.neu" \
+    && mv -f "$ZIEL/shrinkforge.neu" "$ZIEL/shrinkforge" \
     || fehler "Das Programm liess sich nicht nach $ZIEL kopieren."
 
-"$ZIEL/cloudforge" -hilfe >/dev/null 2>&1 \
+"$ZIEL/shrinkforge" -hilfe >/dev/null 2>&1 \
     || fehler "Das Programm startet auf diesem Rechner nicht."
-ok "$("$ZIEL/cloudforge" -hilfe | head -1)"
+ok "$("$ZIEL/shrinkforge" -hilfe | head -1)"
 
 # ---------------------------------------------------------------------------
 
@@ -175,7 +207,7 @@ else
     [ -x "$BINORDNER/ffmpeg" ] && [ -x "$BINORDNER/ffprobe" ] \
         || fehler "Im heruntergeladenen Paket fehlen ffmpeg oder ffprobe."
     ffmpeg_taugt "$BINORDNER/ffmpeg" \
-        || fehler "Das geladene ffmpeg kann nicht alles, was CloudForge braucht" \
+        || fehler "Das geladene ffmpeg kann nicht alles, was ShrinkForge braucht" \
                   "(libvmaf, libsvtav1)."
 
     for werkzeug in ffmpeg ffprobe; do
@@ -191,7 +223,7 @@ fi
 
 schritt "Lege Einstellungen und Schreibtisch-Symbole an"
 
-"$ZIEL/cloudforge" -starter || fehler "Die Symbole liessen sich nicht anlegen."
+"$ZIEL/shrinkforge" -starter || fehler "Die Symbole liessen sich nicht anlegen."
 
 # Sucht den Schreibtisch genauso wie das Programm selbst: erst das System
 # fragen (der Ordner heisst je nach Sprache anders), sonst die ueblichen Namen.
@@ -213,24 +245,27 @@ schreibtisch_finden() {
 cp "$QUELLE/ANLEITUNG.txt" "$ZIEL/ANLEITUNG.txt" 2>/dev/null
 SCHREIBTISCH=$(schreibtisch_finden)
 if [ -n "$SCHREIBTISCH" ]; then
-    cp "$QUELLE/ANLEITUNG.txt" "$SCHREIBTISCH/CloudForge-Anleitung.txt" 2>/dev/null \
+    cp "$QUELLE/ANLEITUNG.txt" "$SCHREIBTISCH/ShrinkForge-Anleitung.txt" 2>/dev/null \
         && ok "Anleitung liegt auf dem Schreibtisch"
 fi
 
-# Damit im Terminal einfach "cloudforge" reicht. Ubuntu nimmt ~/.local/bin
+# Damit im Terminal einfach "shrinkforge" reicht. Ubuntu nimmt ~/.local/bin
 # ab dem naechsten Anmelden von selbst in den Suchpfad auf.
 mkdir -p "$HOME/.local/bin" \
-    && ln -sf "$ZIEL/cloudforge" "$HOME/.local/bin/cloudforge" \
-    && ok "im Terminal aufrufbar als: cloudforge (ab dem naechsten Anmelden)"
+    && ln -sf "$ZIEL/shrinkforge" "$HOME/.local/bin/shrinkforge" \
+    && ok "im Terminal aufrufbar als: shrinkforge (ab dem naechsten Anmelden)"
 
 # Seit 0.22.0: der Befehl mkv2mp4 (alle MKV im aktuellen Ordner nach MP4).
-# Ein kleines Skript statt eines Links, weil es cloudforge mit -mkv2mp4 ruft.
+# Den alten Befehl gibt es noch eine Weile, er fuehrt zu ShrinkForge.
+ln -sf "$ZIEL/shrinkforge" "$HOME/.local/bin/cloudforge" 2>/dev/null || true
+
+# Ein kleines Skript statt eines Links, weil es shrinkforge mit -mkv2mp4 ruft.
 cat > "$HOME/.local/bin/mkv2mp4" <<SKRIPT \
     && chmod +x "$HOME/.local/bin/mkv2mp4" \
     && ok "im Terminal aufrufbar als: mkv2mp4"
 #!/bin/bash
-# Von CloudForge angelegt: packt alle MKV im aktuellen Ordner nach MP4 um.
-exec "$ZIEL/cloudforge" -mkv2mp4 "\$@"
+# Von ShrinkForge angelegt: packt alle MKV im aktuellen Ordner nach MP4 um.
+exec "$ZIEL/shrinkforge" -mkv2mp4 "\$@"
 SKRIPT
 
 # Seit 0.24.0: der Befehl av1nachhevc (alle AV1 im aktuellen Ordner nach H.265).
@@ -238,36 +273,42 @@ cat > "$HOME/.local/bin/av1nachhevc" <<SKRIPT \
     && chmod +x "$HOME/.local/bin/av1nachhevc" \
     && ok "im Terminal aufrufbar als: av1nachhevc"
 #!/bin/bash
-# Von CloudForge angelegt: wandelt alle AV1-Videos im aktuellen Ordner nach H.265 um.
-exec "$ZIEL/cloudforge" -av1nachhevc "\$@"
+# Von ShrinkForge angelegt: wandelt alle AV1-Videos im aktuellen Ordner nach H.265 um.
+exec "$ZIEL/shrinkforge" -av1nachhevc "\$@"
 SKRIPT
+
+if [ -n "$ZEITPLAN_WAR_AN" ]; then
+    "$ZIEL/shrinkforge" -zeitplan an >/dev/null 2>&1 \
+        && ok "Zeitplan wieder eingeschaltet (jetzt shrinkforge-zeitplan)" \
+        || printf '    Hinweis: Zeitplan bitte neu einschalten: shrinkforge -zeitplan an\n'
+fi
 
 # ---------------------------------------------------------------------------
 
 schritt "Abschlusspruefung"
 
-"$ZIEL/cloudforge" -bericht "$ZIEL/arbeit" >/dev/null 2>&1 \
+"$ZIEL/shrinkforge" -bericht "$ZIEL/arbeit" >/dev/null 2>&1 \
     || fehler "Die Abschlusspruefung ist gescheitert." \
-              "Zum Nachsehen:  $ZIEL/cloudforge -bericht $ZIEL/arbeit"
-ok "CloudForge findet ffmpeg und seine Einstellungen"
+              "Zum Nachsehen:  $ZIEL/shrinkforge -bericht $ZIEL/arbeit"
+ok "ShrinkForge findet ffmpeg und seine Einstellungen"
 
 echo
 echo "================================================================"
-echo " FERTIG - CloudForge ist eingerichtet."
+echo " FERTIG - ShrinkForge ist eingerichtet."
 echo "================================================================"
 echo
 if [ -n "$SCHREIBTISCH" ]; then
     echo " So geht es: Videodateien oder ganze Ordner mit der Maus auf das"
-    echo " Schreibtisch-Symbol \"CloudForge: Dateien umwandeln\" ziehen."
+    echo " Schreibtisch-Symbol \"ShrinkForge: Dateien umwandeln\" ziehen."
     echo
-    echo " Die Anleitung liegt auf dem Schreibtisch: CloudForge-Anleitung.txt"
+    echo " Die Anleitung liegt auf dem Schreibtisch: ShrinkForge-Anleitung.txt"
 else
     echo " Kein Schreibtisch gefunden - im Terminal benutzen:"
-    echo "   $ZIEL/cloudforge DATEI_ODER_ORDNER"
+    echo "   $ZIEL/shrinkforge DATEI_ODER_ORDNER"
     echo
     echo " Die Anleitung: $ZIEL/ANLEITUNG.txt"
 fi
 echo
-echo " Alle Moeglichkeiten:  $ZIEL/cloudforge -hilfe"
-echo " Einstellungen:        $ZIEL/cloudforge.ini"
+echo " Alle Moeglichkeiten:  $ZIEL/shrinkforge -hilfe"
+echo " Einstellungen:        $ZIEL/shrinkforge.ini"
 echo

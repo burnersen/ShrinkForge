@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -66,7 +66,7 @@ func svtVersion(ctx context.Context, ffmpeg string) string {
 // libvmaf nennt die Fassung. Es entsteht in einem eigenen Ordner, aus demselben
 // Grund wie in VMAFMessen: Ein Pfad im Filter könnte ihn zerbrechen.
 func libvmafVersion(ctx context.Context, ffmpeg string) string {
-	ordner, err := os.MkdirTemp("", "cloudforge-version-")
+	ordner, err := os.MkdirTemp("", "shrinkforge-version-")
 	if err != nil {
 		return versionUnbekannt
 	}

@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -6,7 +6,7 @@
 
 package main
 
-// Sorgt dafür, dass immer nur ein CloudForge gleichzeitig rechnet.
+// Sorgt dafür, dass immer nur ein ShrinkForge gleichzeitig rechnet.
 //
 // Wer zweimal Dateien auf das Symbol zieht, bekommt zwei Fenster. Ohne Sperre
 // würden beide gleichzeitig mit je sechs Kernen rechnen, sich gegenseitig
@@ -28,7 +28,7 @@ import (
 )
 
 // SperreVersuchen holt die Sperre, ohne zu warten — für den Hintergrundlauf
-// des Zeitplans: Arbeitet schon ein CloudForge, gibt es für ihn nichts zu tun,
+// des Zeitplans: Arbeitet schon ein ShrinkForge, gibt es für ihn nichts zu tun,
 // der nächste Takt versucht es wieder. frei = false heisst: belegt.
 func SperreVersuchen(pfad string) (freigeben func(), frei bool, err error) {
 	datei, err := os.OpenFile(pfad, os.O_CREATE|os.O_RDWR, 0o644)
@@ -98,7 +98,7 @@ func VorfahrtGewuenscht(pfad string) bool {
 // und es bliebe ein unsichtbarer Prozess zurück.
 const sperreNachfragenAlle = 2 * time.Second
 
-// SperreHolen wartet, bis kein anderes CloudForge mehr rechnet. beimWarten
+// SperreHolen wartet, bis kein anderes ShrinkForge mehr rechnet. beimWarten
 // wird einmal aufgerufen, sobald klar ist, dass gewartet werden muss. Die
 // zurückgegebene Funktion gibt die Sperre wieder frei.
 func SperreHolen(ctx context.Context, pfad string, beimWarten func()) (func(), error) {

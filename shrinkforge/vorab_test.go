@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -23,7 +23,7 @@ func vorabUmgebung(t *testing.T, groesse int) (quelle string, e kern.Einstellung
 	if err := os.MkdirAll(filepath.Dir(quelle), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	inhalt := bytes.Repeat([]byte("CloudForge "), groesse/11+1)[:groesse]
+	inhalt := bytes.Repeat([]byte("ShrinkForge "), groesse/11+1)[:groesse]
 	if err := os.WriteFile(quelle, inhalt, 0o644); err != nil {
 		t.Fatal(err)
 	}

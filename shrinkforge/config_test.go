@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -72,7 +72,7 @@ func TestWerkswerteSindDieDesNutzers(t *testing.T) {
 // verschwinden, die alte Fassung liegt vollständig in der Sicherung. Ein
 // vertippter Schlüssel wird genannt, ein ausgemusterter nicht.
 func TestINIAufraeumenBehaeltWerteUndSichertDieAlteFassung(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	alt := "# meine Notiz\npreset=8\nzielVMAF=97,5\nvarianceBoost=Ja\n" +
 		"autoCrop=ja\ntonSchwelleKbps=800\ntonZielKbps=256\nzielVmaf=90\n"
 	if err := os.WriteFile(pfad, []byte(alt), 0o644); err != nil {
@@ -122,7 +122,7 @@ func TestINIAufraeumenBehaeltWerteUndSichertDieAlteFassung(t *testing.T) {
 // Eine INI, die schon in Werksform ist, bleibt Byte für Byte, wie sie ist —
 // ohne Sicherung und ohne Hinweis. Sonst schriebe jeder Start die Datei neu.
 func TestINIInWerksformBleibtUnberuehrt(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	e := standardWerte()
 	e.ZielVMAF, e.QuellOrdner = 95.5, []string{"/home/b/Daten"}
 	if err := os.WriteFile(pfad, []byte(iniText(e)), 0o644); err != nil {
@@ -160,7 +160,7 @@ func TestINIVonWindowsEditor(t *testing.T) {
 // Ein ungültiger Wert hält den Start an (wie bisher) — und dann wird auch
 // nichts aufgeräumt, damit der Nutzer seine Zeile so wiederfindet.
 func TestINIMitUngueltigemWertWirdNichtAngefasst(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	alt := "# Notiz\npreset=99\n"
 	if err := os.WriteFile(pfad, []byte(alt), 0o644); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestBittiefeLesen(t *testing.T) {
 // bekommen und die Werte des Nutzers behalten — und ein zweiter Start darf
 // nichts erneut anhängen.
 func TestAlteINIBekommtNeueSchluesselErgaenzt(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	if err := os.WriteFile(pfad, []byte("preset=12\nkerne=6\nzielVMAF=90\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +419,7 @@ func TestEinstellungenTextNenntFeinreglerNurMitVarianceBoost(t *testing.T) {
 }
 
 func TestINIMitBittiefe10(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	if err := os.WriteFile(pfad, []byte("bittiefe=10\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

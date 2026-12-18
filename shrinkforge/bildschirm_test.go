@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -146,7 +146,7 @@ func TestUebersichtZeigtFortschrittWieNVENCForge(t *testing.T) {
 	text := strings.Join(testUebersicht(jetzt).uebersichtZeilen(80, 24, jetzt), "\n")
 
 	for _, teil := range []string{
-		"CloudForge " + appVersion, "Datei 2 von 5",
+		"ShrinkForge " + appVersion, "Datei 2 von 5",
 		"█", "45,3 %", "Position", "0:24:47", "Laufzeit", "0:10:00", "Rest", "0:12:00",
 		"Bilder/s", "74,8", "Bitrate", "5,1 Mbit", "Tempo", "2,47x",
 		"5840 MB", "kleiner", "Gesamt", "(2/5)", "noch",

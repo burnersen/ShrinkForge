@@ -1,25 +1,25 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
 package main
 
-// CloudForge — wandelt Videos aus einem Cloud-Ordner nach H.265 oder AV1 um.
+// ShrinkForge — wandelt Videos aus einem Cloud-Ordner nach H.265 oder AV1 um.
 //
 // Aufrufe:
-//   cloudforge DATEI|ORDNER ...    verarbeitet genau das Uebergebene
-//   cloudforge -automatik          arbeitet die Ordner aus der INI ab
-//   cloudforge -bericht [PFAD...]  zeigt nur, was zu tun waere
-//   cloudforge -analyse DATEI ...  misst Auto-CQ, ohne umzuwandeln
-//   cloudforge -starter            legt die Symbole auf dem Schreibtisch an
-//   cloudforge -zeitplan an|aus    alle 30 Minuten die Automatik im Hintergrund
-//   cloudforge -protokoll          zeigt das Protokoll laufend an
-//   cloudforge -container mkv|mp4|umschalten  Behaelter der Ergebnisse
-//   cloudforge -codec hevc|av1|umschalten     Bildformat der Ergebnisse
-//   cloudforge -ausgabe            fragt Bildformat und Behaelter ab
-//   cloudforge -av1nachhevc        AV1 im aktuellen Ordner nach H.265 (Befehl av1nachhevc)
-//   cloudforge -mkv2mp4            alle MKV im aktuellen Ordner nach MP4 (Befehl mkv2mp4)
-//   cloudforge -hilfe              erklaert die Aufrufe
+//   shrinkforge DATEI|ORDNER ...    verarbeitet genau das Uebergebene
+//   shrinkforge -automatik          arbeitet die Ordner aus der INI ab
+//   shrinkforge -bericht [PFAD...]  zeigt nur, was zu tun waere
+//   shrinkforge -analyse DATEI ...  misst Auto-CQ, ohne umzuwandeln
+//   shrinkforge -starter            legt die Symbole auf dem Schreibtisch an
+//   shrinkforge -zeitplan an|aus    alle 30 Minuten die Automatik im Hintergrund
+//   shrinkforge -protokoll          zeigt das Protokoll laufend an
+//   shrinkforge -container mkv|mp4|umschalten  Behaelter der Ergebnisse
+//   shrinkforge -codec hevc|av1|umschalten     Bildformat der Ergebnisse
+//   shrinkforge -ausgabe            fragt Bildformat und Behaelter ab
+//   shrinkforge -av1nachhevc        AV1 im aktuellen Ordner nach H.265 (Befehl av1nachhevc)
+//   shrinkforge -mkv2mp4            alle MKV im aktuellen Ordner nach MP4 (Befehl mkv2mp4)
+//   shrinkforge -hilfe              erklaert die Aufrufe
 
 import (
 	"context"
@@ -38,7 +38,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "0.31.0"
+const appVersion = "0.32.0"
 
 func main() {
 	err := starten()
@@ -124,7 +124,7 @@ func starten() error {
 	// Ab hier wird gerechnet: der Mensch am Rechner hat Vorrang (vorrang_linux.go).
 	defer kern.SitzungZurueckstellen()()
 
-	// mkv2mp4 läuft ohne Sperre, auch neben einem CloudForge-Lauf (mkv2mp4.go).
+	// mkv2mp4 läuft ohne Sperre, auch neben einem ShrinkForge-Lauf (mkv2mp4.go).
 	if *mkv2mp4 {
 		return mkv2mp4Starten(flag.Args(), e)
 	}
@@ -171,7 +171,7 @@ func starten() error {
 //
 // hintergrund (seit 0.9.0, Zeitplan): kein Fenster, das zusieht. Deshalb wird
 // nie gewartet und nie gefragt — gibt es nichts zu tun (Ordner fehlt, weil
-// die pCloud-App nicht läuft; ein anderes CloudForge arbeitet; nichts Neues),
+// die pCloud-App nicht läuft; ein anderes ShrinkForge arbeitet; nichts Neues),
 // endet der Lauf still, und der nächste Takt versucht es wieder.
 func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellungen, hintergrund bool) (err error) {
 	if hintergrund {
@@ -356,7 +356,7 @@ func sperreFuerLauf(ctx context.Context, e kern.Einstellungen, anz *Anzeige, hin
 			return nil, err
 		}
 		if !frei {
-			fmt.Fprintln(os.Stderr, "Ein anderes CloudForge arbeitet gerade - der naechste Takt versucht es wieder.")
+			fmt.Fprintln(os.Stderr, "Ein anderes ShrinkForge arbeitet gerade - der naechste Takt versucht es wieder.")
 			return nil, nil
 		}
 		return freigeben, nil
@@ -384,7 +384,7 @@ func protokollStarten(e kern.Einstellungen, anz *Anzeige, hintergrund bool, offe
 	if hintergrund {
 		art = "Zeitplan im Hintergrund"
 	}
-	protokoll.Zeile(fmt.Sprintf("===== CloudForge %s - Lauf beginnt (%s), %d Datei(en) offen =====", appVersion, art, offen))
+	protokoll.Zeile(fmt.Sprintf("===== ShrinkForge %s - Lauf beginnt (%s), %d Datei(en) offen =====", appVersion, art, offen))
 	protokoll.Zeile("Einstellungen: " + einstellungenText(e))
 	protokoll.Zeile("Werkzeuge: " + kern.WerkzeugVersionen(e))
 	anz.ProtokollSetzen(protokoll)
@@ -426,11 +426,11 @@ func nachGroesseOrdnen(pfade []string) ([]string, []int64) {
 
 // sperrPfad und vorfahrtPfad liegen neben der INI.
 func sperrPfad(e kern.Einstellungen) string {
-	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge.lock")
+	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "shrinkforge.lock")
 }
 
 func vorfahrtPfad(e kern.Einstellungen) string {
-	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge.vorfahrt")
+	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "shrinkforge.vorfahrt")
 }
 
 // restDauer schätzt, wie lange die noch wartenden Dateien zusammen brauchen.
@@ -642,16 +642,16 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 }
 
 func kopfAusgeben() {
-	fmt.Printf("\nCloudForge %s\n", appVersion)
+	fmt.Printf("\nShrinkForge %s\n", appVersion)
 	fmt.Println(strings.Repeat("=", 60))
 }
 
 func standardINIPfad() string {
 	heim, err := os.UserHomeDir()
 	if err != nil {
-		return "cloudforge.ini"
+		return "shrinkforge.ini"
 	}
-	return filepath.Join(heim, "cloudforge", "cloudforge.ini")
+	return filepath.Join(heim, "shrinkforge", "shrinkforge.ini")
 }
 
 // pfadeBestimmen entscheidet, womit gearbeitet wird: mit dem, was uebergeben
@@ -878,46 +878,46 @@ func kuerzen(text string, laenge int) string {
 }
 
 func hilfeAusgeben() {
-	fmt.Printf(`CloudForge %s - wandelt Videos nach AV1 um und spart Cloud-Platz
+	fmt.Printf(`ShrinkForge %s - wandelt Videos nach AV1 um und spart Cloud-Platz
 
 AM EINFACHSTEN
   Videodateien oder ganze Ordner mit der Maus auf das Schreibtisch-Symbol
-  "CloudForge: Dateien umwandeln" ziehen. Der Rest geht von allein.
+  "ShrinkForge: Dateien umwandeln" ziehen. Der Rest geht von allein.
 
 AUFRUFE IM TERMINAL
-  cloudforge DATEI|ORDNER ...    verarbeitet genau das Uebergebene.
+  shrinkforge DATEI|ORDNER ...    verarbeitet genau das Uebergebene.
                                  Ein Ordner wird mit allen Unterordnern
                                  durchsucht. Die Automatik laeuft dabei NICHT
                                  zusaetzlich mit.
 
-  cloudforge -automatik          arbeitet den Ordner aus der INI ab
+  shrinkforge -automatik          arbeitet den Ordner aus der INI ab
                                  (quellOrdner). Ist keiner eingetragen, wird
                                  beim ersten Mal danach gefragt.
 
-  cloudforge -bericht [PFAD...]  zeigt nur, was zu tun waere: welche Dateien
+  shrinkforge -bericht [PFAD...]  zeigt nur, was zu tun waere: welche Dateien
                                  sich lohnen, welche uebersprungen werden und
                                  wie viel Platz ungefaehr zu holen ist.
                                  Veraendert nichts.
 
-  cloudforge -analyse DATEI ...  misst mit Auto-CQ, welcher CRF gewaehlt
+  shrinkforge -analyse DATEI ...  misst mit Auto-CQ, welcher CRF gewaehlt
                                  wuerde, ohne umzuwandeln.
 
-  cloudforge -starter            legt die Symbole auf dem Schreibtisch neu an.
+  shrinkforge -starter            legt die Symbole auf dem Schreibtisch neu an.
 
-  cloudforge -zeitplan an        arbeitet alle 30 Minuten von selbst die
+  shrinkforge -zeitplan an        arbeitet alle 30 Minuten von selbst die
                                  Automatik-Ordner ab - ohne Fenster, solange
                                  du angemeldet bist und die pCloud-App laeuft.
-  cloudforge -zeitplan aus       schaltet das wieder ab.
+  shrinkforge -zeitplan aus       schaltet das wieder ab.
 
-  cloudforge -protokoll          zeigt laufend, was CloudForge tut - auch im
+  shrinkforge -protokoll          zeigt laufend, was ShrinkForge tut - auch im
                                  Hintergrund (Symbol "Protokoll ansehen").
 
-  cloudforge -ausgabe            fragt, ob Ergebnisse H.265 oder AV1 werden
+  shrinkforge -ausgabe            fragt, ob Ergebnisse H.265 oder AV1 werden
                                  und ob MP4 oder MKV (Symbol "Ausgabe
                                  festlegen"). Gilt ab dem naechsten Start.
-  cloudforge -codec hevc|av1     legt nur das Bildformat fest, "umschalten"
+  shrinkforge -codec hevc|av1     legt nur das Bildformat fest, "umschalten"
                                  wechselt.
-  cloudforge -container mp4      legt nur den Behaelter fest: MP4 (spielt auf
+  shrinkforge -container mp4      legt nur den Behaelter fest: MP4 (spielt auf
                                  Apple-Geraeten und im Browser) oder "mkv";
                                  "umschalten" wechselt.
 
@@ -933,12 +933,12 @@ AUFRUFE IM TERMINAL
                                  nach MP4 um, legt sie in den Unterordner
                                  "output" und loescht danach die Originale
                                  (fragt vorher nach). Laeuft auch neben einem
-                                 CloudForge-Lauf. Vorn kommt eine AAC-Spur
+                                 ShrinkForge-Lauf. Vorn kommt eine AAC-Spur
                                  dazu. Was MP4 nicht verlustfrei aufnimmt
                                  (DTS, Bild-Untertitel), bleibt MKV.
 
-  cloudforge -ini PFAD           andere Einstellungsdatei benutzen.
-  cloudforge -hilfe              diese Uebersicht.
+  shrinkforge -ini PFAD           andere Einstellungsdatei benutzen.
+  shrinkforge -hilfe              diese Uebersicht.
 
 SO ARBEITET ES
   Fuer jede Datei entsteht neben der Quelle ein Unterordner (Voreinstellung
@@ -967,11 +967,11 @@ SO ARBEITET ES
   AAC-Tonspur dazu. Was schon ein Ergebnis in output hat, wird
   uebersprungen.
 
-  Es rechnet immer nur ein CloudForge gleichzeitig. Ziehst du waehrenddessen
+  Es rechnet immer nur ein ShrinkForge gleichzeitig. Ziehst du waehrenddessen
   weitere Dateien auf das Symbol, warten sie und kommen danach dran. Ein
   Hintergrundlauf des Zeitplans macht nach seiner aktuellen Datei Platz.
 
-  Jeder Lauf schreibt ein Protokoll nach ~/cloudforge/protokoll/ (30 Tage).
+  Jeder Lauf schreibt ein Protokoll nach ~/shrinkforge/protokoll/ (30 Tage).
 
   Abbrechen: Fenster schliessen oder Strg+C. Das Original bleibt unberuehrt,
   Fertiges bleibt fertig, die angefangene Datei beginnt beim naechsten Mal neu.

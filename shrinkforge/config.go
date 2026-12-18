@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -47,10 +47,10 @@ const (
 )
 
 // standardWerte liefert die Voreinstellung: die Werte des Kerns
-// (kern.Standard, dort mit ihrer Geschichte) und die Pfade von CloudForge.
+// (kern.Standard, dort mit ihrer Geschichte) und die Pfade von ShrinkForge.
 func standardWerte() kern.Einstellungen {
 	heim, _ := os.UserHomeDir()
-	basis := filepath.Join(heim, "cloudforge")
+	basis := filepath.Join(heim, "shrinkforge")
 	e := kern.Standard()
 	e.FFmpegPfad = filepath.Join(basis, "tools", "ffmpeg")
 	e.FFprobePfad = filepath.Join(basis, "tools", "ffprobe")
@@ -92,13 +92,13 @@ func iniAufbau() []iniZeile {
 		{"originalBehandlung", func(e kern.Einstellungen) string { return e.OriginalBehandlung },
 			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb der Cloud (spart sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
 		{"container", func(e kern.Einstellungen) string { return e.Container },
-			"Behaelter (Container) des Ergebnisses: mkv oder mp4. mp4 spielt auf dem\n# iPhone, Apple TV, per AirPlay und im Browser; H.265 bekommt dort die\n# Apple-Kennung hvc1.\n# Ton (seit 0.27.0): 1. AAC Stereo (Standardspur), 2. AAC 5.1 bei\n# Surround, danach die Originalspuren (siehe tonSprache).\n# Seit 0.27.0 wird alles MP4: Ton, den MP4 nicht aufnimmt (DTS, TrueHD,\n# Opus, FLAC), ist dort nur als AAC da; Bild-Untertitel von Blu-ray und DVD\n# kommen als Datei daneben (Film.ger.sup, Infuse und VLC laden sie);\n# Schriften entfallen. Das Protokoll nennt es jeweils.\n# Text-Untertitel kommen ins MP4-Textformat: Text und Zeiten bleiben,\n# Gestaltung faellt weg. Untertitel schalten sich nie von selbst ein,\n# ausser erzwungene (nur fremdsprachige Stellen).\n# Was nur umgepackt wird, wird MP4, wenn sein Bild H.264, H.265 oder AV1 ist.\n# Festlegen auch mit dem Symbol \"CloudForge: Ausgabe festlegen\",\n# cloudforge -ausgabe oder cloudforge -container mkv|mp4|umschalten.\n# Ab Werk mp4 (seit 0.23.1, vorher mkv)."},
+			"Behaelter (Container) des Ergebnisses: mkv oder mp4. mp4 spielt auf dem\n# iPhone, Apple TV, per AirPlay und im Browser; H.265 bekommt dort die\n# Apple-Kennung hvc1.\n# Ton (seit 0.27.0): 1. AAC Stereo (Standardspur), 2. AAC 5.1 bei\n# Surround, danach die Originalspuren (siehe tonSprache).\n# Seit 0.27.0 wird alles MP4: Ton, den MP4 nicht aufnimmt (DTS, TrueHD,\n# Opus, FLAC), ist dort nur als AAC da; Bild-Untertitel von Blu-ray und DVD\n# kommen als Datei daneben (Film.ger.sup, Infuse und VLC laden sie);\n# Schriften entfallen. Das Protokoll nennt es jeweils.\n# Text-Untertitel kommen ins MP4-Textformat: Text und Zeiten bleiben,\n# Gestaltung faellt weg. Untertitel schalten sich nie von selbst ein,\n# ausser erzwungene (nur fremdsprachige Stellen).\n# Was nur umgepackt wird, wird MP4, wenn sein Bild H.264, H.265 oder AV1 ist.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\",\n# shrinkforge -ausgabe oder shrinkforge -container mkv|mp4|umschalten.\n# Ab Werk mp4 (seit 0.23.1, vorher mkv)."},
 
 		{"tonSprache", func(e kern.Einstellungen) string { return e.TonSprache },
 			"Sprache der Standard-Tonspur (AAC Stereo) und der AAC-5.1-Spur, als\n# Sprachcode: ger, eng, fre ... Sie entstehen aus der ersten Tonspur in\n# dieser Sprache; gibt es keine, aus der ersten Tonspur der Datei.\n# Leer = immer die erste Tonspur. Ab Werk ger (seit 0.27.0)."},
 
 		{"codec", func(e kern.Einstellungen) string { return e.Codec },
-			"Bildformat des Ergebnisses: hevc (H.265, ab Werk seit 0.24.0) oder av1.\n# hevc spielt ueberall auf Apple-Geraeten, auch auf dem Apple TV 4K und per\n# AirPlay; av1 wird bei gleicher Qualitaet etwas kleiner und ist auf der CPU\n# schneller, spielt aber auf aelteren Geraeten nicht.\n# Festlegen auch mit dem Symbol \"CloudForge: Ausgabe festlegen\" oder\n# cloudforge -ausgabe (fragt Bildformat und Behaelter ab)."},
+			"Bildformat des Ergebnisses: hevc (H.265, ab Werk seit 0.24.0) oder av1.\n# hevc spielt ueberall auf Apple-Geraeten, auch auf dem Apple TV 4K und per\n# AirPlay; av1 wird bei gleicher Qualitaet etwas kleiner und ist auf der CPU\n# schneller, spielt aber auf aelteren Geraeten nicht.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\" oder\n# shrinkforge -ausgabe (fragt Bildformat und Behaelter ab)."},
 		{"hevcPreset", func(e kern.Einstellungen) string { return e.HEVCPreset },
 			kern.HEVCPresetText},
 		{"hevcEncoder", func(e kern.Einstellungen) string { return e.HEVCEncoder },
@@ -538,8 +538,8 @@ func pruefeGrenzen(e *kern.Einstellungen) {
 // iniText ist die INI in Werksform mit den Werten aus e.
 func iniText(e kern.Einstellungen) string {
 	var inhalt strings.Builder
-	inhalt.WriteString("# CloudForge — Einstellungen\n")
-	inhalt.WriteString("# Zeilen mit # sind Kommentare. Beim Start bringt CloudForge diese Datei in\n")
+	inhalt.WriteString("# ShrinkForge — Einstellungen\n")
+	inhalt.WriteString("# Zeilen mit # sind Kommentare. Beim Start bringt ShrinkForge diese Datei in\n")
 	inhalt.WriteString("# Form: Reihenfolge und Erklaerungen wie ab Werk, deine Werte bleiben.\n")
 	inhalt.WriteString("# Eigene Kommentare und unbekannte Zeilen stehen danach nur noch in der\n")
 	inhalt.WriteString("# Sicherung daneben (gleicher Name mit " + iniSicherungEndung + ").\n")

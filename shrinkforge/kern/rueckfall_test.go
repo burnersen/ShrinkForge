@@ -191,9 +191,9 @@ func TestHalbbilderWerdenUmgewandelt(t *testing.T) {
 // Mit echtem ffmpeg: eine Aufnahme mit Halbbildern wird gemessen,
 // umgewandelt, geprüft und ist danach aus Vollbildern.
 func TestHalbbilderMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg, ffprobe := os.Getenv("CLOUDFORGE_TEST_FFMPEG"), os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg, ffprobe := os.Getenv("SHRINKFORGE_TEST_FFMPEG"), os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ordner := t.TempDir()
 	quelle := filepath.Join(ordner, "tv.mkv")

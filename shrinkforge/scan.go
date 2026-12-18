@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -38,7 +38,7 @@ func zielSuffixFuer(e kern.Einstellungen) string {
 	return ".av1"
 }
 
-// ergebnisSuffixe kennzeichnen alles, was CloudForge selbst erzeugt
+// ergebnisSuffixe kennzeichnen alles, was ShrinkForge selbst erzeugt
 // (namen.Kennungen).
 var ergebnisSuffixe = namen.Kennungen
 

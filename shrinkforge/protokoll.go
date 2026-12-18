@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -6,12 +6,12 @@ package main
 
 // Das Protokoll: was ein Lauf getan hat, als Textdatei je Tag.
 //
-// Warum: Seit 0.9.0 arbeitet CloudForge auch ohne Fenster (Zeitplan). Ohne
+// Warum: Seit 0.9.0 arbeitet ShrinkForge auch ohne Fenster (Zeitplan). Ohne
 // Protokoll wäre nie zu sehen, was nachts passiert ist. Auch ein Lauf mit
 // Fenster schreibt mit — ist das Fenster zu, bleibt so trotzdem alles lesbar.
 //
-//   ~/cloudforge/protokoll/2026-09-25.txt   eine Datei je Tag, Zeilen mit Uhrzeit
-//   ~/cloudforge/protokoll/aktuell.txt      Verweis auf die Datei von heute
+//   ~/shrinkforge/protokoll/2026-09-25.txt   eine Datei je Tag, Zeilen mit Uhrzeit
+//   ~/shrinkforge/protokoll/aktuell.txt      Verweis auf die Datei von heute
 
 import (
 	"bufio"
@@ -140,12 +140,12 @@ func alteProtokolleLoeschen(ordner string, jetzt time.Time) {
 }
 
 // ProtokollVerfolgen zeigt die letzten Zeilen von heute und dann laufend
-// alles Neue — für das Symbol "CloudForge: Protokoll ansehen". Folgt dabei
+// alles Neue — für das Symbol "ShrinkForge: Protokoll ansehen". Folgt dabei
 // dem Verweis: um Mitternacht geht es in der neuen Tagesdatei weiter.
 func ProtokollVerfolgen(ctx context.Context, ordner string, ausgabe io.Writer) error {
 	verweis := filepath.Join(ordner, protokollAktuell)
-	fmt.Fprintf(ausgabe, "CloudForge-Protokoll (%s)\n", ordner)
-	fmt.Fprintln(ausgabe, "Zeigt laufend, was CloudForge tut - auch im Hintergrund. Schliessen: Strg+C.")
+	fmt.Fprintf(ausgabe, "ShrinkForge-Protokoll (%s)\n", ordner)
+	fmt.Fprintln(ausgabe, "Zeigt laufend, was ShrinkForge tut - auch im Hintergrund. Schliessen: Strg+C.")
 	fmt.Fprintln(ausgabe, strings.Repeat("-", 78))
 
 	var ziel string
