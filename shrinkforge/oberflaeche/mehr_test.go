@@ -140,6 +140,9 @@ func TestDavinciSchnittstelle(t *testing.T) {
 
 // Split und Join gehen wie Zerlegen und Zusammenfügen an das Programm.
 func TestSplitJoinSchnittstelle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
 	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "true") }}
 	s, _ := testServer(t, a)
 	ordner := t.TempDir()
@@ -147,8 +150,9 @@ func TestSplitJoinSchnittstelle(t *testing.T) {
 	if err := os.WriteFile(video, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	pfade, _ := json.Marshal([]string{ordner}) // Windows-Pfade haben Backslashes
 	for _, art := range []string{"split", "join"} {
-		if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"`+art+`","pfade":["`+ordner+`"]}`, mitSeite); w.Code != 200 {
+		if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"`+art+`","pfade":`+string(pfade)+`}`, mitSeite); w.Code != 200 {
 			t.Fatalf("%s: %d %s", art, w.Code, w.Body)
 		}
 		if a.davinciArgs[0] != art {
@@ -156,7 +160,7 @@ func TestSplitJoinSchnittstelle(t *testing.T) {
 		}
 		warteAufEnde(t, s.laeufe)
 	}
-	if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"loeschen","pfade":["`+ordner+`"]}`, mitSeite); w.Code != 400 {
+	if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"loeschen","pfade":`+string(pfade)+`}`, mitSeite); w.Code != 400 {
 		t.Errorf("unbekannte Art: %d", w.Code)
 	}
 }
