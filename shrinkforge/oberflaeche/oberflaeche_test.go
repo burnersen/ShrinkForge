@@ -34,6 +34,7 @@ type scheinAnbindung struct {
 	profil      []string // die Aktionen, wie sie kamen
 	aus         chan struct{}
 	davinciArgs []string
+	bilanzWeg   bool
 }
 
 func (a *scheinAnbindung) Version() string           { return "9.9.9" }
@@ -76,7 +77,8 @@ func (a *scheinAnbindung) System() Systemstand { return Systemstand{Kerne: 8, Sy
 func (a *scheinAnbindung) Bilanz() (Bilanz, error) {
 	return Bilanz{GespartBytes: 5e9, Sekunden: 3600, Dateien: 3}, nil
 }
-func (a *scheinAnbindung) Profile() (Profile, error) { return Profile{Namen: []string{"Serien"}}, nil }
+func (a *scheinAnbindung) BilanzZuruecksetzen() error { a.bilanzWeg = true; return nil }
+func (a *scheinAnbindung) Profile() (Profile, error)  { return Profile{Namen: []string{"Serien"}}, nil }
 func (a *scheinAnbindung) ProfilAendern(aktion, name string) error {
 	if name == "falsch" {
 		return errors.New("gibt es nicht")

@@ -190,6 +190,14 @@ func ausDateiliste(eintraege map[string]eintragFassung1) *Zustand {
 	return z
 }
 
+// BilanzZuruecksetzen setzt die Gesamtbilanz auf null (seit 1.4.0, Knopf
+// unter "Über"); das Tempo bleibt, es macht die Zeitschätzung genauer.
+func (z *Zustand) BilanzZuruecksetzen() {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	z.GesamtGespartBytes, z.GesamtRechenSek, z.GesamtDateien = 0, 0, 0
+}
+
 // Speichern schreibt das Gedächtnis weg. Erst in eine Nebendatei, dann
 // umbenennen — so bleibt bei einem Stromausfall mitten im Schreiben
 // wenigstens der vorherige Stand erhalten.

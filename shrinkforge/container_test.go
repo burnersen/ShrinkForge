@@ -108,3 +108,23 @@ func TestEinstellungenTextNenntContainer(t *testing.T) {
 		t.Errorf("MP4 fehlt: %s", text)
 	}
 }
+
+// TestOberflaecheHatEigenesSymbol (seit 1.4.0): der Starter der Oberfläche
+// zeigt das Symbol neben dem Programm, und das eingebettete ist ein PNG.
+func TestOberflaecheHatEigenesSymbol(t *testing.T) {
+	gefunden := false
+	for _, s := range starterListe("/home/x/shrinkforge/shrinkforge-fenster.sh") {
+		if s.name == "shrinkforge-oberflaeche.desktop" {
+			gefunden = true
+			if !strings.Contains(s.inhalt, "\nIcon=/home/x/shrinkforge/shrinkforge.png\n") {
+				t.Errorf("Symbol fehlt:\n%s", s.inhalt)
+			}
+		}
+	}
+	if !gefunden {
+		t.Fatal("kein Starter der Oberfläche")
+	}
+	if len(programmSymbol) < 1000 || string(programmSymbol[1:4]) != "PNG" {
+		t.Errorf("eingebettetes Symbol ist kein PNG (%d Bytes)", len(programmSymbol))
+	}
+}

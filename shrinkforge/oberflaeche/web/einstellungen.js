@@ -48,6 +48,9 @@ const Einstellungen = {
     $("adresseKopieren").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("adresse").textContent); melden(T("Kopiert.")); } catch (e) { melden(e.message, true); }
     });
+    $("fensterArt").addEventListener("change", async () => {
+      try { await Api.senden("/api/fenster", { fenster: $("fensterArt").value }); melden(T("Gespeichert.")); } catch (e) { melden(e.message, true); }
+    });
     $("portSetzen").addEventListener("click", () => this.adresse({ port: Number($("port").value) }));
     $("schluesselNeu").addEventListener("click", () => {
       if (confirm(T("Neuen Schlüssel machen? Alte Lesezeichen gelten dann nicht mehr."))) this.adresse({ neuerSchluessel: true });

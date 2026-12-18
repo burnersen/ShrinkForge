@@ -65,6 +65,9 @@ type Anbindung interface {
 	// Profile, das Herunterfahren und DaVinci.
 	System() Systemstand
 	Bilanz() (Bilanz, error)
+	// BilanzZuruecksetzen (seit 1.4.0) setzt die Summen auf null; das
+	// gemessene Tempo für die Zeitschätzung bleibt.
+	BilanzZuruecksetzen() error
 	Profile() (Profile, error)
 	// ProfilAendern: aktion "speichern", "anwenden", "loeschen" oder
 	// "automatik" (name leer: kein Profil für die Automatik).

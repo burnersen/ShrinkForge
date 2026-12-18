@@ -15,6 +15,7 @@ package main
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -33,6 +34,15 @@ const xfceVertrauensMerkmal = "metadata::xfce-exe-checksum"
 
 // Schreibtisch-Ordner, falls das System keine Auskunft gibt.
 var desktopOrdnerNamen = []string{"Desktop", "Schreibtisch", "Arbeitsfläche"}
+
+// programmSymbol ist das Symbol von ShrinkForge (seit 1.4.0, dasselbe wie
+// in der exe). Es liegt als shrinkforge.png neben dem Programm, der Starter
+// der Oberfläche zeigt es.
+//
+//go:embed winres/icon.png
+var programmSymbol []byte
+
+const symbolName = "shrinkforge.png"
 
 type starterDatei struct {
 	name   string
@@ -58,6 +68,10 @@ func StarterAnlegen() error {
 		return err
 	}
 	fmt.Printf("\nHilfsskript:   %s\n", huellePfad)
+	// Ohne Symbol zeigt der Starter ein allgemeines; kein Grund abzubrechen.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(programm), symbolName), programmSymbol, 0o644); err != nil {
+		fmt.Printf("Symbol nicht schreibbar: %v\n", err)
+	}
 
 	schreibtisch := desktopOrdner()
 	ziele := starterZiele(schreibtisch)
@@ -215,7 +229,7 @@ Version=1.0
 Name=ShrinkForge: Oberfläche
 Comment=ShrinkForge im Browser bedienen
 Exec="` + programm + `" -oberflaeche %F
-Icon=video-x-generic
+Icon=` + filepath.Join(filepath.Dir(huellePfad), symbolName) + `
 Terminal=false
 Categories=AudioVideo;Video;
 MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;video/webm;video/x-flv;video/x-ms-wmv;video/mp2t;inode/directory;

@@ -94,6 +94,7 @@ const Stand = {
     $("version").textContent = s.version;
     $("adresse").textContent = s.adresse;
     $("adressPfad").textContent = s.adressPfad;
+    if (document.activeElement !== $("fensterArt")) $("fensterArt").value = s.fenster || "";
     if (document.activeElement !== $("port")) $("port").value = s.port;
     $("zeitplan").checked = !!s.zeitplan;
     $("zeitplanFehler").hidden = !s.zeitplanFehler;
@@ -130,7 +131,7 @@ const Stand = {
       return;
     }
     h.append(el("p", {}, T("ffmpeg fehlt noch. ShrinkForge braucht es zum Messen und Umwandeln.")));
-    if (w.hinweis) h.append(el("p", { class: "leise" }, w.hinweis));
+    if (w.hinweis) h.append(el("p", { class: "leise" }, T(w.hinweis)));
     if (laden.fehler) h.append(el("p", { class: "fehler" }, T("Laden gescheitert:") + " " + laden.fehler));
     if (w.ladbar) {
       h.append(el("button", { class: "haupt", onclick: async () => {
@@ -377,14 +378,36 @@ const Ziehen = {
 // ---- Protokoll --------------------------------------------------------------
 
 const Protokoll = {
+  text: "",
+  // Anzeige leeren (seit 1.4.0): nur die Anzeige, die Datei bleibt. Gemerkt
+  // wird, wie lang das Protokoll war und wie es anfing; ein neuer Tag fängt
+  // anders an und wird wieder ganz gezeigt.
+  ab() {
+    try {
+      const m = JSON.parse(localStorage.getItem("sf.protokollAb") || "null");
+      if (m && this.text.length >= m.laenge && this.text.startsWith(m.anfang)) return m.laenge;
+    } catch (e) { /* kaputter Vermerk: alles zeigen */ }
+    return 0;
+  },
   async laden() {
     try {
       const p = await Api.holen("/api/protokoll");
-      const pre = $("protokoll");
-      const unten = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
-      pre.textContent = p.text;
-      if (unten) pre.scrollTop = pre.scrollHeight;
+      this.text = p.text || "";
+      this.zeigen();
     } catch (e) { melden(e.message, true); }
+  },
+  zeigen() {
+    const pre = $("protokoll");
+    const unten = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    pre.textContent = this.text.slice(this.ab());
+    if (unten) pre.scrollTop = pre.scrollHeight;
+  },
+  leeren() {
+    localStorage.setItem("sf.protokollAb", JSON.stringify({ laenge: this.text.length, anfang: this.text.slice(0, 200) }));
+    this.zeigen();
+  },
+  async kopieren() {
+    try { await navigator.clipboard.writeText($("protokoll").textContent); melden(T("Kopiert.")); } catch (e) { melden(e.message, true); }
   },
 };
 
@@ -426,6 +449,12 @@ document.addEventListener("DOMContentLoaded", () => {
     ev.returnValue = "";
   });
   $("protokollNeu").addEventListener("click", () => Protokoll.laden());
+  $("protokollKopieren").addEventListener("click", () => Protokoll.kopieren());
+  $("protokollLeeren").addEventListener("click", () => Protokoll.leeren());
+  $("bilanzZuruecksetzen").addEventListener("click", async () => {
+    if (!confirm(T("Die Bilanz auf null setzen?"))) return;
+    try { await Api.senden("/api/bilanz/zuruecksetzen"); melden(T("Bilanz zurückgesetzt.")); System.bilanz(); } catch (e) { melden(e.message, true); }
+  });
   setInterval(() => { if (Reiter.aktiv === "protokoll" && !document.hidden) Protokoll.laden(); }, 5000);
   Stand.laden();
   System.laden();

@@ -39,7 +39,17 @@ const portVersuche = 50
 type Adresse struct {
 	Port       int    `json:"port"`
 	Schluessel string `json:"schluessel"`
+	// Fenster (seit 1.4.0): leer = eigenes App-Fenster (Edge oder Chrome im
+	// App-Modus, mit dem Symbol von ShrinkForge in der Taskleiste), FensterTab
+	// = ein Tab im Standardbrowser wie bis 1.3.
+	Fenster string `json:"fenster,omitempty"`
 }
+
+// FensterTab: die Seite im Standardbrowser statt im eigenen Fenster.
+const FensterTab = "tab"
+
+// AlsApp sagt, ob die Seite im eigenen App-Fenster aufgehen soll.
+func (a Adresse) AlsApp() bool { return a.Fenster != FensterTab }
 
 // URL ist die Adresse zum Öffnen, mit dem Schlüssel.
 func (a Adresse) URL() string {

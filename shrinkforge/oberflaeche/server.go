@@ -121,6 +121,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/zeitplan", s.apiZeitplan)
 	mux.HandleFunc("POST /api/werkzeuge/laden", s.apiWerkzeugeLaden)
 	mux.HandleFunc("POST /api/adresse", s.apiAdresse)
+	mux.HandleFunc("POST /api/fenster", s.apiFenster)
 	mux.HandleFunc("POST /api/beenden", s.apiBeenden)
 	mux.HandleFunc("GET /api/update", s.apiUpdate)
 	mux.HandleFunc("POST /api/update/start", s.apiUpdateStart)
@@ -228,6 +229,7 @@ func (s *Server) apiStand(w http.ResponseWriter, r *http.Request) {
 		"adresse":    a.URL(),
 		"port":       a.Port,
 		"adressPfad": s.AdressPfad,
+		"fenster":    a.Fenster,
 		"abschalten": s.abschaltenZeigen(),
 	}
 	if zeitplanFehler != nil {
@@ -432,6 +434,31 @@ func (s *Server) apiAdresse(w http.ResponseWriter, r *http.Request) {
 		s.neu <- neu
 	}
 	jsonAntwort(w, map[string]string{"adresse": neu.URL()})
+}
+
+// apiFenster speichert, wie die Seite beim nächsten Start aufgeht: eigenes
+// App-Fenster ("") oder Tab im Browser ("tab").
+func (s *Server) apiFenster(w http.ResponseWriter, r *http.Request) {
+	var wunsch struct {
+		Fenster string `json:"fenster"`
+	}
+	if err := jsonLesen(r, &wunsch); err != nil || (wunsch.Fenster != "" && wunsch.Fenster != FensterTab) {
+		fehlerAntwort(w, http.StatusBadRequest, errors.New("unbekannte Art des Fensters"))
+		return
+	}
+	s.mu.Lock()
+	neu := s.adresse
+	neu.Fenster = wunsch.Fenster
+	err := AdresseSpeichern(s.AdressPfad, neu)
+	if err == nil {
+		s.adresse = neu
+	}
+	s.mu.Unlock()
+	if err != nil {
+		fehlerAntwort(w, http.StatusInternalServerError, err)
+		return
+	}
+	jsonAntwort(w, map[string]string{"fenster": neu.Fenster})
 }
 
 // errNochAmUmwandeln: Beenden ohne "abbrechen", während ein Lauf arbeitet

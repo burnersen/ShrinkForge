@@ -38,6 +38,19 @@ func (p *programmAnbindung) Bilanz() (oberflaeche.Bilanz, error) {
 	return oberflaeche.Bilanz{GespartBytes: z.GesamtGespartBytes, Sekunden: z.GesamtRechenSek, Dateien: z.GesamtDateien}, nil
 }
 
+func (p *programmAnbindung) BilanzZuruecksetzen() error {
+	e, err := p.einstellungen()
+	if err != nil {
+		return err
+	}
+	z, err := ZustandLaden(StandardZustandPfad(e))
+	if z == nil {
+		return err
+	}
+	z.BilanzZuruecksetzen()
+	return z.Speichern()
+}
+
 func (p *programmAnbindung) Profile() (oberflaeche.Profile, error) {
 	d, err := profileLesen(p.iniPfad)
 	return oberflaeche.Profile{Namen: d.namen(), Automatik: d.Automatik}, err

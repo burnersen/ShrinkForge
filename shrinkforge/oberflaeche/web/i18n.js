@@ -199,6 +199,21 @@ const Englisch = {
   "Tag": "Day",
   "Nacht": "Night",
   "System": "System",
+  "Wie das System": "Like the system",
+  "Anzeige leeren": "Clear the view",
+  "ffmpeg und ffprobe fehlen": "ffmpeg and ffprobe are missing",
+  "Bilanz": "Balance",
+  "Bilanz zurücksetzen": "Reset the balance",
+  "Was unten in der Leiste steht: gespart, umgewandelt, Zeit. Zurücksetzen fängt wieder bei null an; das gemessene Tempo für die Zeitschätzung bleibt.": "What the bar at the bottom shows: saved, converted, time. Resetting starts again at zero; the measured speed for the time estimate stays.",
+  "Die Bilanz auf null setzen?": "Set the balance to zero?",
+  "Bilanz zurückgesetzt.": "Balance reset.",
+  "Aussehen und Fenster": "Look and window",
+  "Hell oder dunkel": "Light or dark",
+  "Akzentfarbe": "Accent colour",
+  "Öffnen als": "Open as",
+  "Eigenes Fenster mit Symbol in der Taskleiste (Standard)": "Own window with its icon in the taskbar (standard)",
+  "Tab im Browser": "Tab in the browser",
+  "Das eigene Fenster braucht Edge oder Chrome (unter Windows ist Edge immer da); sonst geht ShrinkForge im Browser auf. Gilt ab dem nächsten Start.": "The own window needs Edge or Chrome (Windows always has Edge); otherwise ShrinkForge opens in the browser. Applies from the next start.",
   "Optionen für diesen Lauf": "Options for this run",
   "Profil": "Profile",
   "Laden": "Load",
@@ -217,7 +232,7 @@ const Englisch = {
   "Dieser Rechner": "This computer",
   "Macht Videos kleiner, ohne dass man es sieht: misst je Film mit VMAF, wie stark er sich pressen lässt, mit der NVIDIA-Karte oder dem Prozessor. Dazu DaVinci Resolve, Split und Join.": "Makes videos smaller without a visible difference: measures with VMAF how far each film can be squeezed, on the NVIDIA card or the processor. Plus DaVinci Resolve, Split and Join.",
   "Freie Software unter der GPL-3.0.": "Free software under the GPL-3.0.",
-  "FFmpeg (gyan.dev unter Windows) macht die eigentliche Arbeit, VMAF stammt von Netflix.": "FFmpeg (gyan.dev on Windows) does the actual work, VMAF comes from Netflix.",
+  "FFmpeg 9.1 (gyan.dev unter Windows, BtbN unter Linux, beide gespiegelt im Release ffmpeg-9.1 von CryptBridge-v2) macht die eigentliche Arbeit, VMAF stammt von Netflix.": "FFmpeg 9.1 (gyan.dev on Windows, BtbN on Linux, both mirrored in the release ffmpeg-9.1 of CryptBridge-v2) does the actual work, VMAF comes from Netflix.",
   "Name für das Profil (die jetzigen Einstellungen):": "Name of the profile (the current settings):",
   "Profil „{n}“ löschen?": "Delete the profile “{n}”?",
   "Gespeichert. Gilt ab dem nächsten Lauf.": "Saved. Applies from the next run.",
@@ -302,5 +317,6 @@ function T(text, werte) {
 // Übersetzt alle Elemente mit data-t.
 function seiteUebersetzen() {
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = T(el.dataset.t);
+  for (const el of document.querySelectorAll("[data-t-title]")) el.title = T(el.dataset.tTitle);
   document.documentElement.lang = I18n.sprache;
 }
