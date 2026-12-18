@@ -54,26 +54,26 @@ jobs:
       # merken, als hinterher ein veröffentlichtes Paket zu ersetzen.
       - name: Tag passt zu appVersion
         run: |
-          im_code=$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' cloudforge/main.go)
+          im_code=$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' shrinkforge/main.go)
           if [ -z "$im_code" ]; then
-            echo "::error::appVersion in cloudforge/main.go nicht gefunden"
+            echo "::error::appVersion in shrinkforge/main.go nicht gefunden"
             exit 1
           fi
           if [ "v$im_code" != "$TAG" ]; then
-            echo "::error::Tag $TAG passt nicht zu appVersion $im_code in cloudforge/main.go"
+            echo "::error::Tag $TAG passt nicht zu appVersion $im_code in shrinkforge/main.go"
             exit 1
           fi
           echo "Tag $TAG passt zu appVersion $im_code."
 
       - name: go test
-        working-directory: cloudforge
+        working-directory: shrinkforge
         run: go test -count=1 ./...
 
       # -trimpath und -ldflags="-s -w": dieselben Schalter wie bei jedem
       # bisher ausgelieferten Programm - keine Pfade des Bau-Rechners im
       # Programm, keine Debug-Tabellen.
       - name: Bauen
-        working-directory: cloudforge
+        working-directory: shrinkforge
         run: |
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../CloudForge-Installer/cloudforge-x86_64 .
           GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../CloudForge-Installer/cloudforge-aarch64 .

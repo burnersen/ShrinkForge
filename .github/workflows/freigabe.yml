@@ -3,7 +3,7 @@
 #
 # Auslöser ist eine neue Datei .github/release-notes/vX.Y.Z.md auf main. Ihr
 # Inhalt wird die Nachricht des annotierten Tags und damit der Release-Text.
-# Die Version muss mit appVersion in cloudforge/main.go übereinstimmen. Gibt
+# Die Version muss mit appVersion in shrinkforge/main.go übereinstimmen. Gibt
 # es das Tag schon, passiert nichts.
 #
 # Ein mit dem Workflow-Schlüssel gepushtes Tag startet keine weiteren
@@ -33,7 +33,7 @@ jobs:
 
       - name: Tag anlegen und Release starten
         run: |
-          version=$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' cloudforge/main.go)
+          version=$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' shrinkforge/main.go)
           tag="v$version"
           notizen=".github/release-notes/$tag.md"
           if [ -z "$version" ] || [ ! -s "$notizen" ]; then
