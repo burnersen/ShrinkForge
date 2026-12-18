@@ -123,7 +123,10 @@ func Gemessen(ohneEndung, inhaltCodec string) string {
 		return ohneEndung
 	}
 	rest := KennungenEntfernen(OhnePruefzeichen(ohneEndung))
-	if CodecImNamen(rest) != codec {
+	teile := strings.Split(rest, ".")
+	// Der Codec muss unter den Angaben am Ende stehen: nur dort zählt das
+	// Zeichen davor ("Film.x264.GRP" bekäme sonst "Film.x264.GRP.cf").
+	if CodecImNamen(strings.Join(teile[endAngabenAb(teile):], ".")) != codec {
 		rest += "." + codec
 	}
 	return MitPruefzeichen(rest)

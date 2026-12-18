@@ -97,6 +97,8 @@ func TestGemessen(t *testing.T) {
 		{"Serie.S01E01.1080p.hdr.h265", "hevc", "Serie.S01E01.cf.1080p.hdr.h265"},
 		{"Film.cf.h264", "hevc", "Film.cf.h265"},
 		{"Film", "", "Film"},
+		{"Film.x264.GRP", "h264", "Film.x264.GRP.cf.h264"},
+		{"Big Film 2024 1080p h264", "h264", "Big Film 2024 1080p h264.cf.h264"},
 	} {
 		got := Gemessen(c.name, c.codec)
 		if got != c.want {
