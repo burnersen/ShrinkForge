@@ -32,9 +32,13 @@ function starten(args) {
     // Konsole. Aus diesem Skript gestartet hinge sich die exe an dessen
     // Konsole (AttachConsole) und liefe als Befehlszeile. Über WMI ist der
     // Elternprozess WmiPrvSE, ohne Konsole, wie beim Explorer.
+    // -EncodedCommand (UTF-16LE): Umlaute im Pfad kommen sicher an, egal
+    // welche Codepage die Konsole hat.
     const zeile = [exe, ...args].map((a) => '"' + a + '"').join(" ");
-    const ps = `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='${zeile.replace(/'/g, "''")}'}; exit $r.ReturnValue`;
-    execFileSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "inherit" });
+    const ps = `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='${zeile.replace(/'/g, "''")}'}; ` +
+      `Write-Output ("WMI: Rueckgabe " + $r.ReturnValue + ", Prozess " + $r.ProcessId); exit $r.ReturnValue`;
+    const aus = execFileSync("powershell", ["-NoProfile", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { encoding: "utf8" });
+    schritt(aus.trim() + " fuer " + zeile);
     return;
   }
   // Unter Linux (nur zum Ausprobieren des Skripts) braucht es -oberflaeche.
@@ -150,8 +154,14 @@ function alleDateien(ordner) {
   // Wie auf die exe gezogen: ein zweiter Start mit der Datei als Argument.
   schritt("Datei auf die exe ziehen");
   starten([gezogen]);
+  const vormerkDatei = path.join(heim, "shrinkforge", "oberflaeche-auswahl.txt");
   for (let i = 0; i < 40; i++) {
     if (await p.evaluate(() => Umwandeln.gewaehlt.size) >= 4) break;
+    if (i % 5 === 0) {
+      let inhalt = "(keine Datei)";
+      try { inhalt = JSON.stringify(fs.readFileSync(vormerkDatei, "utf8")); } catch { /* noch nicht da oder schon abgeholt */ }
+      schritt(`warte auf die gezogene Datei: ${await p.evaluate(() => Umwandeln.gewaehlt.size)} in der Auswahl, Vormerkung ${inhalt}`);
+    }
     await warte(1000);
   }
   pruefe(await p.evaluate(() => Umwandeln.gewaehlt.size) === 4, "die gezogene Datei steht in der Warteschlange");
