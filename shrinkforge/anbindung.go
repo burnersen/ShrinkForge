@@ -108,6 +108,15 @@ func (p *programmAnbindung) FelderSetzen(werte map[string]string) error {
 	return err
 }
 
+// VideosIn sucht wie der Lauf (VideoDateienSuchen).
+func (p *programmAnbindung) VideosIn(ctx context.Context, pfad string) ([]string, error) {
+	e, err := p.einstellungen()
+	if err != nil {
+		return nil, err
+	}
+	return VideoDateienSuchen([]string{pfad}, e)
+}
+
 // Pruefen sagt für jedes Video, was ein Lauf mit ihm täte: dieselbe Suche
 // und dieselbe Prüfung wie der Lauf und "-bericht".
 func (p *programmAnbindung) Pruefen(ctx context.Context, pfade []string) ([]oberflaeche.Pruefung, error) {

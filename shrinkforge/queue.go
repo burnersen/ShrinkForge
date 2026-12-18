@@ -56,13 +56,18 @@ type Eintrag struct {
 	RechenSek float64 // ganze Bearbeitung, Holen bis Ablegen
 }
 
-// GespartBytes sagt, wie viel diese Datei gebracht hat. Beim Umpacken kann es
-// ein wenig weniger als nichts sein — auch das wird ehrlich mitgezählt.
+// GespartBytes sagt, wie viel diese Datei gebracht hat. Umpacken will nichts
+// sparen; wird die Datei dabei ein wenig größer, zählt das als nichts (seit
+// 1.5.0: vorher stand nach einem Umpacken "Insgesamt gespart: -961.755 B").
 func (e Eintrag) GespartBytes() int64 {
 	if (e.Status != StatusErledigt && e.Status != StatusUmgepackt) || e.ErgebnisBytes <= 0 {
 		return 0
 	}
-	return e.QuelleBytes - e.ErgebnisBytes
+	gespart := e.QuelleBytes - e.ErgebnisBytes
+	if e.Status == StatusUmgepackt && gespart < 0 {
+		return 0
+	}
+	return gespart
 }
 
 // Zustand ist das Gedächtnis zwischen den Läufen (Datei neben der INI).

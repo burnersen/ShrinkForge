@@ -240,3 +240,34 @@ func TestBilanzZuruecksetzen(t *testing.T) {
 		t.Errorf("während eines Laufs: %d %v", w.Code, a.bilanzWeg)
 	}
 }
+
+// TestMessenStartetAnalyse (seit 1.5.0): "Qualität messen" startet das
+// Programm mit -analyse, nie zusammen mit der Automatik.
+func TestMessenStartetAnalyse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	ordner := t.TempDir()
+	skript, aus := filepath.Join(ordner, "sf"), filepath.Join(ordner, "args")
+	if err := os.WriteFile(skript, []byte("#!/bin/sh\necho \"$@\" > "+aus+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command(skript, "-json", "--", "/x.mkv") }}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"],"messen":true,"automatik":true}`, mitSeite); w.Code != 400 {
+		t.Errorf("messen mit Automatik: %d", w.Code)
+	}
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"],"messen":true}`, mitSeite); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for i := 0; i < 100; i++ {
+		if text, err := os.ReadFile(aus); err == nil && len(text) > 0 {
+			if got := strings.TrimSpace(string(text)); got != "-analyse -json -- /x.mkv" {
+				t.Errorf("Aufruf %q", got)
+			}
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("nicht gestartet")
+}

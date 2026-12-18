@@ -37,7 +37,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "1.4.0"
+const appVersion = "1.5.0"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
@@ -374,6 +374,7 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 	defer anz.UebersichtSchliessen()
 
 	schlange := neueDateiSchlange(offen, groessen)
+	anz.MassSetzen(kern.AufKarte(e))
 	anz.Liste(schlange.liste())
 	auslassenSetzen(func(pfad string) {
 		switch {
@@ -677,6 +678,9 @@ func analyseAusgeben(ctx context.Context, pfade []string, e kern.Einstellungen) 
 
 	anz.Zeile("\nAuto-CQ misst %d Datei(en). Ziel-VMAF %s, Anker CRF %d und %d.",
 		len(dateien), kern.VMAFZielText(e), e.AnkerNiedrig, e.AnkerHoch)
+	// Für die Oberfläche (seit 1.5.0): die Warteschlange und CQ oder CRF.
+	anz.MassSetzen(kern.AufKarte(e))
+	anz.Liste(dateien, groessenVon(dateien))
 
 	for nummer, pfad := range dateien {
 		err := eineDateiAnalysieren(ctx, anz, nummer+1, len(dateien), pfad, e)
@@ -686,9 +690,27 @@ func analyseAusgeben(ctx context.Context, pfade []string, e kern.Einstellungen) 
 		}
 		if err != nil {
 			anz.Zeile("  FEHLER: %v", err)
+			anz.DateiAbgeschlossen(StatusFehler, err.Error(), map[string]any{"grund": err.Error()})
 		}
 	}
 	return nil
+}
+
+// analyseMelden schliesst eine Datei von "Qualität messen" für die
+// Oberfläche ab: gemessen mit Wert, oder warum nicht gemessen wurde.
+func analyseMelden(anz *Anzeige, pfad string, grund string, werte map[string]any) {
+	if werte == nil {
+		werte = map[string]any{}
+	}
+	if info, err := os.Stat(pfad); err == nil {
+		werte["vorher"] = info.Size()
+	}
+	if grund != "" {
+		werte["grund"] = grund
+		anz.DateiAbgeschlossen(StatusUebersprungen, grund, werte)
+		return
+	}
+	anz.DateiAbgeschlossen("gemessen", "gemessen", werte)
 }
 
 func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int, pfad string, e kern.Einstellungen) error {
@@ -704,28 +726,36 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 
 	// Wie im echten Lauf (KandidatPruefen): Was nur umgepackt wird oder
 	// schon fertig ist, wird gar nicht gemessen.
+	basis := e // so, wie der Lauf vor kern.Vorbereiten nachschlägt (gemessen.go)
 	k := KandidatPruefen(pfad, e)
 	switch {
 	case k.Fehler != nil:
 		return k.Fehler
 	case k.NurUmpacken() && k.LiegtRichtig:
 		anz.Zeile("  Bleibt, wie es ist: %s - liegt schon richtig", kern.UmpackGrund(k, e))
+		analyseMelden(anz, pfad, "bleibt, wie es ist: "+kern.UmpackGrund(k, e), nil)
 		return nil
 	case k.NurUmpacken():
 		anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", kern.UmpackGrund(k, e))
+		analyseMelden(anz, pfad, "würde nur umgepackt: "+kern.UmpackGrund(k, e), nil)
 		return nil
 	case !k.Lohnt():
 		anz.Zeile("  Wuerde UEBERSPRUNGEN: %s", k.Grund)
+		analyseMelden(anz, pfad, string(k.Grund), nil)
 		return nil
-	case k.ImmerUmwandeln:
-		e.ImmerUmwandeln = true
-		if kern.IstWechsel(info, e) {
-			e = kern.WechselWerte(e)
-		}
-		anz.Zeile("  %s.", kern.ImmerUmwandelnText(info, e))
-		if k.OhneMessung {
-			anz.Zeile("  Wuerde umgewandelt: %s", kern.AutoCQText(kern.FesterCRF(e)))
-			return nil
+	case k.ImmerUmwandeln && k.OhneMessung:
+		e = kern.Vorbereiten(k, e, pfad, anz)
+		anz.Zeile("  Wuerde umgewandelt: %s", kern.AutoCQText(kern.FesterCRF(e)))
+		analyseMelden(anz, pfad, "zu kurz zum Messen, fester Wert", nil)
+		return nil
+	}
+	// Dieselben Einstellungen wie der Lauf (seit 1.5.0): Wechsel AV1/H.265,
+	// Bildrate, 10 Bit für HDR, und die Ränder, wenn sie abgeschnitten werden.
+	e = kern.Vorbereiten(k, e, pfad, anz)
+	if e.RaenderAbschneiden {
+		if z, _ := kern.RaenderFinden(ctx, e.FFmpegPfad, info); z.Gesetzt() {
+			info.Zuschnitt = z
+			anz.Zeile("  Ränder: abgeschnitten %s -> %dx%d.", z.Beschreibung(info.Breite, info.Hoehe), z.Breite, z.Hoehe)
 		}
 	}
 
@@ -747,8 +777,16 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 	if anschlag := kern.CRFAnschlagText(ergebnis, e); anschlag != "" {
 		anz.Zeile("  %s", anschlag)
 	}
+	if err := MesswertMerken(basis, pfad, ergebnis.CRF, ergebnis.ErwarteterVMAF); err != nil {
+		anz.Zeile("  Messwert nicht gemerkt: %v", err)
+	}
+	werte := map[string]any{"crf": ergebnis.CRF, "vmaf": ergebnis.ErwarteterVMAF}
+	if ergebnis.AnteilQuelle > 0 {
+		werte["nachher"] = int64(float64(info.GroesseBytes) * ergebnis.AnteilQuelle)
+	}
 	if e.ImmerUmwandeln {
 		anz.Zeile("  Wuerde umgewandelt, auch ohne Ersparnis")
+		analyseMelden(anz, pfad, "", werte)
 		return nil
 	}
 	// Dieselbe Entscheidung, die ein echter Lauf vor dem Umwandeln trifft —
@@ -758,12 +796,15 @@ func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int,
 		return err
 	}
 	if ok {
+		werte["nachher"] = int64(float64(info.GroesseBytes) * (1 - erwartet/100))
 		if erwartet < e.MindestErsparnisProzent {
 			anz.Zeile("  Wuerde nur verlustfrei UMGEPACKT: %s", kern.LohntNichtText(erwartet, e.MindestErsparnisProzent))
+			werte["lohntNicht"] = true
 		} else {
 			anz.Zeile("  Wuerde umgewandelt: voraussichtlich %.0f %% kleiner", erwartet)
 		}
 	}
+	analyseMelden(anz, pfad, "", werte)
 	return nil
 }
 

@@ -58,6 +58,7 @@
     <div class="werkzeugleiste">
       <button id="plus" class="haupt-umriss" data-t="+ Videos oder Ordner"></button>
       <button id="pruefen" data-t="Prüfen"></button>
+      <button id="messen" data-t="Qualität messen" data-t-title="Misst für jedes Video die Qualität (CQ oder CRF mit VMAF) und die Endgröße, ohne umzuwandeln. Ein Lauf danach nimmt diese Werte und misst nicht noch einmal."></button>
       <button id="auswahlLeeren" data-t="Leeren"></button>
       <span class="wachsen"></span>
       <button id="starten" class="haupt gross" data-t="▶ Umwandeln starten"></button>
@@ -92,10 +93,14 @@
     <div class="balken"><div id="laufBalken"></div></div>
     <div id="schlangeLeer" class="ablage" hidden>
       <b data-t="Noch nichts in der Warteschlange"></b>
-      <span class="leise" data-t="Videos oder ganze Ordner hinzufügen; Ordner werden vollständig durchsucht."></span>
+      <span class="leise" data-t="Videos oder ganze Ordner hinzufügen oder aus dem Explorer hierher ziehen; Ordner werden mit allen Unterordnern durchsucht."></span>
       <button id="plusLeer" class="haupt" data-t="+ Videos oder Ordner"></button>
     </div>
-    <div class="schlange-rahmen"><table class="schlange"><tbody id="schlange"></tbody></table></div>
+    <div class="schlange-rahmen"><table class="schlange">
+      <thead id="schlangeKopf"><tr><th></th><th data-t="Status"></th><th data-t="Datei"></th><th data-t="Format"></th>
+        <th class="zahl" data-t="Größe"></th><th class="zahl" data-t="wird"></th><th data-t="Qualität"></th><th data-t="Hinweis"></th><th></th></tr></thead>
+      <tbody id="schlange"></tbody></table></div>
+    <p id="laufBilanz" class="laufbilanz" hidden></p>
     <p id="schlangeFuss" class="leise klein"></p>
     <details>
       <summary data-t="Alle Zeilen"></summary>

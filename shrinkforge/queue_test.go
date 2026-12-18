@@ -76,8 +76,9 @@ func TestDateiFertigZaehltSummenUndTempo(t *testing.T) {
 	if z.GesamtDateien != 8 {
 		t.Errorf("8 Dateien erwartet (7 umgewandelt + 1 umgepackt), bekommen %d", z.GesamtDateien)
 	}
-	if want := int64(7*4e9 - 0.01e9); z.GesamtGespartBytes != want {
-		t.Errorf("gespart %d erwartet (das Umpacken kostete 10 MB), bekommen %d", want, z.GesamtGespartBytes)
+	// Seit 1.5.0 zählt ein Umpacken, das 10 MB kostete, als nichts.
+	if want := int64(7 * 4e9); z.GesamtGespartBytes != want {
+		t.Errorf("gespart %d erwartet (das Umpacken zählt nicht ins Minus), bekommen %d", want, z.GesamtGespartBytes)
 	}
 	if z.GesamtRechenSek != 7*2000+60 {
 		t.Errorf("Rechenzeit %v erwartet, bekommen %v", 7*2000+60, z.GesamtRechenSek)

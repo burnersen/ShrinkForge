@@ -26,7 +26,8 @@ const Umwandeln = {
     for (const id of ["plus", "plusLeer"]) $(id).addEventListener("click", () => this.fensterAuf());
     $("waehlenOk").addEventListener("click", () => this.fensterOk());
     for (const id of ["waehlenAbbrechen", "waehlenZu"]) $(id).addEventListener("click", () => { this.angehakt.clear(); $("waehlen").close(); });
-    Ziehen.ziel($("lauf"), (p) => this.hinzu([p]));
+    // Seit 1.5.0 die ganze Seite: Zeilen aus dem Fenster und Dateien aus dem Explorer.
+    Ziehen.ziel($("s-umwandeln"), (pfade) => this.hinzu(pfade));
     Lauf.platzieren();
     this.auswahlZeigen();
     // Eine zweite offene Seite hat etwas aufgenommen (vorgemerkt, gezogen).
@@ -39,6 +40,7 @@ const Umwandeln = {
       this.gewaehlt.clear(); this.info.clear(); Lauf.vergessen(); this.auswahlZeigen();
     });
     $("pruefen").addEventListener("click", () => this.pruefen());
+    $("messen").addEventListener("click", () => this.starten({ pfade: [...this.gewaehlt], messen: true }));
     $("starten").addEventListener("click", () => this.starten({ pfade: [...this.gewaehlt] }));
     for (const id of ["laufStop", "leisteStop"]) $(id).addEventListener("click", async () => {
       try { await Api.senden("/api/lauf/stop"); } catch (e) { melden(e.message, true); }
@@ -56,7 +58,24 @@ const Umwandeln = {
     });
     this.optionenLaden();
     this.profileLaden();
+    this.nachladen();
+    Lauf.rollenBeobachten();
     Lauf.folgen();
+  },
+
+  // nachladen (seit 1.5.0): die gemerkte Warteschlange nach F5 oder einem
+  // Neustart: Ordner (aus älteren Fassungen) werden zu ihren Videos, jede
+  // Zeile bekommt ihre Größe, was es nicht mehr gibt, wird markiert.
+  async nachladen() {
+    if (!this.gewaehlt.size) return;
+    try {
+      const a = await Api.senden("/api/aufloesen", { pfade: [...this.gewaehlt] });
+      const neu = new Set();
+      for (const v of a.videos) { neu.add(v.pfad); this.info.set(v.pfad, { ...(this.info.get(v.pfad) || {}), bytes: v.bytes }); }
+      for (const f of a.fehlend) { neu.add(f); this.info.set(f, { fehlt: true }); }
+      this.gewaehlt = neu;
+      this.auswahlZeigen();
+    } catch (e) { /* bleibt, wie gemerkt */ }
   },
 
   // ---- Optionen für diesen Lauf (seit 1.2.0): dieselben Werte wie die INI.
@@ -123,11 +142,28 @@ const Umwandeln = {
     } catch (e) { melden(e.message, true); }
   },
 
-  hinzu(pfade) {
-    if (Lauf.nachschiebbar()) { this.nachschieben(pfade); return; }
+  // hinzu: Ordner werden sofort zu ihren Videos, auch aus Unterordnern
+  // (seit 1.5.0; vorher erst beim Prüfen oder Starten). Gibt zurück, wie
+  // viele Videos dazukamen.
+  async hinzu(pfade) {
+    if (!pfade.length) return 0;
+    if (Lauf.nachschiebbar()) { this.nachschieben(pfade); return pfade.length; }
+    let a;
+    try {
+      a = await Api.senden("/api/aufloesen", { pfade });
+    } catch (e) { melden(e.message, true); return 0; }
     if (!this.gewaehlt.size) Lauf.vergessen(); // eine neue Warteschlange beginnt
-    for (const p of pfade) this.gewaehlt.add(p);
+    let neu = 0;
+    for (const v of a.videos) {
+      if (!this.gewaehlt.has(v.pfad)) neu++;
+      this.gewaehlt.add(v.pfad);
+      this.info.set(v.pfad, { ...(this.info.get(v.pfad) || {}), bytes: v.bytes, ordner: false, fehlt: false });
+    }
+    if (a.fehlend.length) melden(T("Nicht gefunden: {n}", { n: a.fehlend.join(", ") }), true);
+    else if (!a.videos.length) melden(T("Keine Videos gefunden."), true);
+    if (a.zuViele) melden(T("Mehr als 5000 Videos: nur die ersten 5000 stehen in der Warteschlange."), true);
     this.auswahlZeigen();
+    return neu;
   },
 
   // ---- Das Fenster "+ Videos oder Ordner" (seit 1.3.0).
@@ -153,10 +189,10 @@ const Umwandeln = {
   },
 
   // vormerkungen: auf exe oder Symbol gezogen (Stand.laden holt sie ab).
-  vormerkungen(pfade) {
-    this.hinzu(pfade);
+  async vormerkungen(pfade) {
     Reiter.zeigen("umwandeln");
-    melden(T("{n} hinzugefügt.", { n: pfade.length }));
+    const n = await this.hinzu(pfade);
+    if (n) melden(T("{n} hinzugefügt.", { n }));
   },
 
   auswahlZeigen() {
@@ -169,6 +205,7 @@ const Umwandeln = {
   knopf() {
     const leer = this.gewaehlt.size === 0;
     $("pruefen").disabled = leer || Lauf.laeuft;
+    $("messen").disabled = leer || Lauf.laeuft;
     $("auswahlLeeren").disabled = Lauf.laeuft || (leer && !Lauf.dateien.size);
     $("starten").hidden = Lauf.laeuft;
     $("leisteStop").hidden = !Lauf.laeuft;
@@ -204,27 +241,41 @@ const Umwandeln = {
     }
   },
 
-  // vorZeilen: die Warteschlange vor dem Start, eine Zeile je Eintrag.
+  // vorZeilen: die Warteschlange vor dem Start, eine Zeile je Video, mit den
+  // Spalten Größe, wird (nach "Prüfen" geschätzt, nach "Qualität messen"
+  // gemessen) und Qualität (seit 1.5.0).
   vorZeilen() {
     let n = 0, u = 0, bl = 0, bytes = 0, spar = 0, geprueft = false;
     const zeilen = [...this.gewaehlt].map((pfad, i) => {
       const inf = this.info.get(pfad) || {};
-      const v = inf.urteil;
+      const v = inf.urteil, m = inf.messung;
       const name = pfad.split(/[\\/]/).pop() || pfad;
       const ordner = pfad.slice(0, Math.max(pfad.length - name.length - 1, 0));
       bytes += inf.bytes || 0;
       let marke = el("span", { class: "st" }, T(inf.ordner ? "Ordner" : "bereit"));
       let was = inf.ordner ? T("alle Videos darin, auch in Unterordnern") : "";
+      let wird = "", qualitaet = "";
+      if (inf.fehlt) { marke = el("span", { class: "st fehler" }, T("fehlt")); was = T("Datei nicht gefunden"); }
       if (v) {
         geprueft = true;
-        if (v.umwandeln) { n++; spar += v.sparMB || 0; marke = el("span", { class: "st gut" }, T("umwandeln")); was = v.sparMB > 0 ? T("spart ca. {g}", { g: groesse(v.sparMB * 1e6) }) : ""; }
-        else if (v.umpacken) { u++; marke = el("span", { class: "st umpacken" }, T("umpacken")); was = v.grund ? T(v.grund) : ""; }
+        if (v.umwandeln) {
+          n++; spar += v.sparMB || 0; marke = el("span", { class: "st gut" }, T("umwandeln"));
+          if (v.sparMB > 0 && inf.bytes) wird = zelleWird(inf.bytes - v.sparMB * 1e6, inf.bytes, true);
+        } else if (v.umpacken) { u++; marke = el("span", { class: "st umpacken" }, T("umpacken")); was = v.grund ? T(v.grund) : ""; }
         else { bl++; marke = el("span", { class: "st" }, T("bleibt")); was = v.grund ? T(v.grund) : ""; }
+      }
+      if (m) {
+        if (m.status === "gemessen") {
+          marke = el("span", { class: "st gut" }, T("gemessen"));
+          if (m.nachher > 0 && inf.bytes) wird = zelleWird(m.nachher, inf.bytes, true);
+          qualitaet = zelleQualitaet(m.crf, m.vmaf, m.mass);
+          was = m.lohntNicht ? T("lohnt nicht: würde nur umgepackt") : T("der Lauf nimmt diesen Wert");
+        } else if (m.grund) was = T(m.grund);
       }
       const technik = v ? [v.codec, v.hoehe ? v.hoehe + "p" : ""].filter(Boolean).join(" · ") : "";
       // Ränder (seit 1.4.0): was abgeschnitten wird, steht unter der Technik.
       const raender = v && v.raender ? el("div", { class: "ordner", title: v.raender }, T("ohne Ränder") + " " + v.raender.split(",")[0]) : "";
-      return el("tr", { class: "bereit" + (inf.ordner ? " ordnerzeile" : "") },
+      return el("tr", { class: "bereit" + (inf.ordner ? " ordnerzeile" : "") + (inf.fehlt ? " fehlt" : "") },
         el("td", { class: "nummer leise" }, String(i + 1)),
         el("td", { class: "status" }, marke),
         el("td", { class: "name", title: pfad },
@@ -232,12 +283,14 @@ const Umwandeln = {
           ordner ? el("div", { class: "ordner" }, umbrechbar(ordner)) : ""),
         el("td", { class: "leise technik" }, technik, raender),
         el("td", { class: "zahl leise" }, inf.bytes ? groesse(inf.bytes) : ""),
+        el("td", { class: "zahl wird" }, wird),
+        el("td", { class: "qualitaet" }, qualitaet),
         el("td", { class: "ergebnis" }, was),
         el("td", {}, el("button", { class: "x", title: T("Aus der Warteschlange nehmen"), onclick: () => this.entfernen(pfad) }, "✕")));
     });
     const gesamt = T("{n} Einträge", { n: this.gewaehlt.size }) + (bytes ? " · " + groesse(bytes) : "");
     const fuss = geprueft ? T("{n} werden umgewandelt, {u} umgepackt, {b} bleiben, wie sie sind.", { n, u, b: bl }) + (spar > 0 ? " " + T("Spart zusammen ca. {g}.", { g: groesse(spar * 1e6) }) : "")
-      : T("„Prüfen“ zeigt vorher für jedes Video, ob es umgewandelt wird und was es spart.");
+      : T("„Prüfen“ zeigt vorher für jedes Video, ob es umgewandelt wird und was es spart; „Qualität messen“ misst dazu den Qualitätswert.");
     return { zeilen, gesamt, fuss };
   },
 
@@ -248,8 +301,10 @@ const Umwandeln = {
     try {
       await Api.senden("/api/lauf/start", wunsch);
       Lauf.ausgeblendet = false;
-      // Die Auswahl steht jetzt im Lauf; die Warteschlange zeigt ihn.
-      this.gewaehlt.clear(); this.info.clear(); this.auswahlZeigen();
+      // Die Auswahl steht jetzt im Lauf; die Warteschlange zeigt ihn. Nach
+      // "Qualität messen" bleibt sie stehen: als Nächstes kommt das Umwandeln.
+      if (!wunsch.messen) { this.gewaehlt.clear(); this.info.clear(); }
+      this.auswahlZeigen();
       Reiter.zeigen("umwandeln");
       window.scrollTo(0, 0);
     } catch (e) { melden(e.message, true); }
@@ -275,6 +330,8 @@ const Lauf = {
       }
       if (s.naechste < this.ab) this.ab = 0; // ShrinkForge wurde neu gestartet
       for (const e of s.ereignisse) this.ereignis(e);
+      // Mit "Leeren" weggeräumt: bleibt weg, auch nach F5 (seit 1.5.0).
+      if (!s.laeuft && s.seit && localStorage.getItem("sf.vergessen") === String(s.seit) && this.dateien.size) this.leeren();
       this.live = true; // was jetzt kommt, ist neu (nicht aus der Geschichte)
       this.ab = s.naechste;
       const vorher = this.laeuft;
@@ -315,7 +372,12 @@ const Lauf = {
   // (im Protokoll bleiben sie).
   vergessen() {
     if (this.laeuft) return;
-    this.dateien = new Map(); this.plaetze = new Map(); this.fertigTitel = "";
+    if (this.letzter && this.letzter.seit) localStorage.setItem("sf.vergessen", String(this.letzter.seit));
+    this.leeren();
+  },
+
+  leeren() {
+    this.dateien = new Map(); this.plaetze = new Map(); this.fertigTitel = ""; this.bilanzText = "";
     this.zeichnen();
   },
 
@@ -334,7 +396,7 @@ const Lauf = {
     const d = e.daten || {};
     switch (e.art) {
       case "beginn":
-        this.zeilen = []; this.dateien = new Map(); this.plaetze = new Map(); this.art = d.art || ""; this.fertigTitel = ""; this.angehalten = false;
+        this.zeilen = []; this.dateien = new Map(); this.plaetze = new Map(); this.art = d.art || ""; this.fertigTitel = ""; this.angehalten = false; this.bilanzText = "";
         $("laufZeilen").textContent = "";
         $("laufTitel").textContent = T("Läuft") + ": " + this.artName(this.art);
         break;
@@ -359,12 +421,18 @@ const Lauf = {
       }
       case "messung": {
         const z = this.amPlatz(d);
-        if (z && d.vmaf >= 0) z.messungen.push(`CRF ${zahl(d.crf, 1)} → VMAF ${zahl(d.vmaf, 2)}`);
+        if (z) z.mass = d.mass || z.mass;
+        if (z && d.vmaf >= 0) { z.messungen.push(`${d.mass || "CRF"} ${zahl(d.crf, 1)} → VMAF ${zahl(d.vmaf, 2)}`); z.letzte = d; }
         break;
       }
       case "abgeschlossen": {
         const z = this.zeile(d.pfad || d.name);
         z.status = d.status; z.ergebnis = d; z.anteil = 1;
+        // "Qualität messen": der Wert gehört zur Warteschlange, die stehen bleibt.
+        if (d.status === "gemessen" || this.art === "messen") {
+          const inf = Umwandeln.info.get(z.pfad);
+          if (inf) inf.messung = d; else if (Umwandeln.gewaehlt.has(z.pfad)) Umwandeln.info.set(z.pfad, { bytes: z.bytes, messung: d });
+        }
         for (const [p, pfad] of this.plaetze) if (pfad === z.pfad) this.plaetze.delete(p);
         break;
       }
@@ -390,6 +458,7 @@ const Lauf = {
         this.endeCode = this.angehalten && d.code === 0 ? 130 : d.code; // angehalten endet der Lauf trotzdem mit 0
         $("laufTitel").textContent = (this.endeCode === 0 ? T("Fertig") : (this.endeCode === 130 || this.endeCode === -1 ? T("Angehalten") : T("Mit Fehler beendet"))) + ": " + this.artName(this.art);
         for (const z of this.dateien.values()) if (z.status === "laeuft") z.status = "abgebrochen";
+        this.bilanzText = this.bilanz(d.sekunden);
         break;
       case "text": // die Zeilen des Laufs; "zeile" und "fertig" stehen auch darin
         this.textZeile(e.text);
@@ -399,7 +468,25 @@ const Lauf = {
 
   // nachschiebbar: In einen laufenden Umwandel-Lauf lassen sich weitere
   // Videos hinten anhängen, in DaVinci-Läufe nicht.
-  nachschiebbar() { return this.laeuft && !this.art.startsWith("davinci"); },
+  nachschiebbar() { return this.laeuft && !this.art.startsWith("davinci") && this.art !== "messen"; },
+
+  // bilanz: die Abschlusszeile des Laufs, wie in der alten GUI (seit 1.5.0).
+  bilanz(sekunden) {
+    const alle = [...this.dateien.values()].filter((z) => z.status !== "ausgelassen");
+    if (!alle.length) return "";
+    const zahlVon = (...st) => alle.filter((z) => st.includes(z.status)).length;
+    const zeit = sekunden > 0 ? " " + T("in {d}", { d: dauer(sekunden) }) : "";
+    if (this.art === "messen") return T("{g} Videos: {m} gemessen, {b} nicht gemessen", { g: alle.length, m: zahlVon("gemessen"), b: alle.length - zahlVon("gemessen") }) + zeit + ".";
+    if (this.art.startsWith("davinci")) return T("{g} Dateien bearbeitet", { g: alle.length }) + zeit + ".";
+    let gespart = 0;
+    for (const z of alle) { const d = z.ergebnis || {}; if (d.status === "erledigt" && d.vorher > 0 && d.nachher > 0) gespart += d.vorher - d.nachher; }
+    const teile = [T("{n} umgewandelt", { n: zahlVon("erledigt") })];
+    if (zahlVon("umgepackt")) teile.push(T("{n} umgepackt", { n: zahlVon("umgepackt") }));
+    if (zahlVon("uebersprungen")) teile.push(T("{n} bleiben", { n: zahlVon("uebersprungen") }));
+    const nicht = alle.length - zahlVon("erledigt", "umgepackt", "uebersprungen");
+    if (nicht) teile.push(T("{n} nicht fertig", { n: nicht }));
+    return T("{g} Videos", { g: alle.length }) + ": " + teile.join(", ") + (gespart > 0 ? " · " + T("{s} gespart", { s: groesse(gespart) }) : "") + zeit + ".";
+  },
 
   // fertigZeichen: Tab-Titel und, wenn erlaubt, eine Meldung des Browsers,
   // wie das Blinken der Taskleiste in der alten GUI (seit 1.2.0).
@@ -414,28 +501,14 @@ const Lauf = {
   },
 
   artName(art) {
-    return T({ automatik: "Automatik-Lauf", "davinci-zerlegen": "DaVinci: zerlegen", "davinci-zusammen": "DaVinci: zusammenfügen",
+    return T({ automatik: "Automatik-Lauf", messen: "Qualität messen", "davinci-zerlegen": "DaVinci: zerlegen", "davinci-zusammen": "DaVinci: zusammenfügen",
       "davinci-split": "Split 1:1", "davinci-join": "Join 1:1" }[art] || "Videos und Ordner");
-  },
-
-  ergebnisText(z) {
-    const d = z.ergebnis || {};
-    if (d.status === "erledigt" && d.vorher > 0 && d.nachher > 0) {
-      const teile = [groesse(d.vorher) + " → " + groesse(d.nachher)];
-      const weniger = Math.round((1 - d.nachher / d.vorher) * 100);
-      teile.push(weniger >= 0 ? T("{p} % kleiner", { p: weniger }) : T("{p} % größer", { p: -weniger }));
-      if (d.crf > 0) teile.push("CRF " + zahl(d.crf, 1));
-      if (d.vmaf > 0) teile.push("VMAF " + zahl(d.vmaf, 1));
-      return teile.join(" · ");
-    }
-    if (d.status === "umgepackt") return T("nur umgepackt") + (d.grund ? ": " + T(d.grund) : "");
-    return T(d.grund || d.kurz || "");
   },
 
   statusMarke(z) {
     const [klasse, text] = {
       wartet: ["", "wartet"], laeuft: ["laeuft", "läuft"], erledigt: ["gut", "fertig"], umgepackt: ["umpacken", "umgepackt"],
-      uebersprungen: ["", "bleibt"], ausgelassen: ["", "ausgelassen"], einzeln: ["", "abgebrochen"], abgebrochen: ["fehler", "abgebrochen"],
+      uebersprungen: ["", "bleibt"], ausgelassen: ["", "ausgelassen"], gemessen: ["gut", "gemessen"], einzeln: ["", "abgebrochen"], abgebrochen: ["fehler", "abgebrochen"],
     }[z.status] || ["fehler", "Fehler"];
     // Nach dem Anhalten wartet nichts mehr: die Datei kam nicht dran.
     if (z.status === "wartet" && !this.laeuft && this.letzter && this.letzter.seit) return el("span", { class: "st" }, T("nicht begonnen"));
@@ -458,10 +531,14 @@ const Lauf = {
       $("schlangeFuss").textContent = v.fuss;
       $("schlangeLeer").hidden = true;
       $("schlange").replaceChildren(...v.zeilen);
+      $("schlangeKopf").hidden = false;
+      this.bilanzZeigen();
       document.title = this.fertigTitel || "ShrinkForge";
       $("reiterProzent").textContent = "";
       return;
     }
+    $("schlangeKopf").hidden = !this.dateien.size;
+    this.bilanzZeigen();
     $("schlangeFuss").textContent = "";
     $("schlangeLeer").hidden = this.dateien.size > 0;
     if (!this.dateien.size && !this.laeuft) $("laufTitel").textContent = T("Warteschlange");
@@ -480,6 +557,7 @@ const Lauf = {
       const ordner = z.pfad.slice(0, Math.max(z.pfad.length - z.name.length - 1, 0));
       const name = el("td", { class: "name", title: z.pfad }, el("div", {}, umbrechbar(z.name)),
         ordner ? el("div", { class: "ordner" }, umbrechbar(ordner)) : "");
+      let wird = "", qualitaet = "";
       if (z.status === "laeuft") {
         const st = z.stand || {};
         const teile = [el("span", {}, el("b", {}, Math.round((z.anteil || 0) * 100) + " %"))];
@@ -489,13 +567,17 @@ const Lauf = {
         if (st.rest) teile.push(el("span", {}, T("noch") + " ", el("b", {}, dauer(st.rest))));
         if (st.text) teile.push(el("span", {}, st.text));
         // Die erwartete Endgröße, sobald ffmpeg schreibt (wie die alte GUI).
-        if (st.kbps > 0 && st.bytes > 0 && z.anteil >= 0.03) teile.push(el("span", {}, T("Ergebnis ca.") + " ", el("b", {}, groesse(st.bytes / z.anteil))));
+        if (st.kbps > 0 && st.bytes > 0 && z.anteil >= 0.03) wird = zelleWird(st.bytes / z.anteil, z.bytes, true);
+        if (z.letzte) qualitaet = zelleQualitaet(z.letzte.crf, z.letzte.vmaf, z.mass, T("zuletzt gemessen"));
         const fuellung = el("div");
         fuellung.style.width = Math.round((z.anteil || 0) * 100) + "%"; // per Skript: die CSP verbietet style=""
         name.append(el("div", { class: "balken duenn" }, fuellung),
           el("div", { class: "stand" }, teile));
         if (z.messungen.length) name.append(el("div", { class: "messungen" }, z.messungen.map((m) => el("span", {}, m))));
       }
+      const d = z.ergebnis || {};
+      if (d.nachher > 0 && ["erledigt", "umgepackt", "gemessen"].includes(d.status)) wird = zelleWird(d.nachher, d.vorher || z.bytes, d.status === "gemessen");
+      if (d.crf > 0) qualitaet = zelleQualitaet(d.crf, d.vmaf, d.mass || z.mass);
       let weg = "";
       if (this.laeuft && z.status === "wartet") {
         weg = el("button", { class: "x", title: T("Diese Datei auslassen"), onclick: () => this.auslassen(z.pfad) }, "✕");
@@ -505,9 +587,52 @@ const Lauf = {
       }
       return el("tr", { class: z.status }, el("td", { class: "nummer leise" }, String(i + 1)), el("td", { class: "status" }, this.statusMarke(z)), name,
         el("td", { class: "leise technik" }), el("td", { class: "zahl leise" }, groesse(z.bytes)),
-        el("td", { class: "ergebnis" }, z.ergebnis ? this.ergebnisText(z) : ""), el("td", {}, weg));
+        el("td", { class: "zahl wird" }, wird), el("td", { class: "qualitaet" }, qualitaet),
+        el("td", { class: "ergebnis" }, z.ergebnis ? this.hinweisText(z) : ""), el("td", {}, weg));
     });
+    const rahmen = $("schlange").closest(".schlange-rahmen");
+    const oben = rahmen ? rahmen.scrollTop : 0;
     $("schlange").replaceChildren(...zeilen);
+    // Die Rollstellung bleibt (seit 1.5.0); im Lauf rollt die Liste zur
+    // laufenden Datei mit, solange man nicht selbst gerollt hat.
+    if (rahmen) {
+      rahmen.scrollTop = oben;
+      const laeuft = rahmen.querySelector("tr.laeuft");
+      if (this.laeuft && laeuft && !this.selbstGerollt) {
+        const r = laeuft.getBoundingClientRect(), k = rahmen.getBoundingClientRect();
+        if (r.top < k.top + 30 || r.bottom > k.bottom) { this.wirRollen = true; laeuft.scrollIntoView({ block: "nearest" }); }
+      }
+    }
+  },
+
+  // selbstGerollt: wer in der Liste rollt, liest gerade; dann rollt sie eine
+  // Minute lang nicht von allein.
+  rollenBeobachten() {
+    const rahmen = $("schlange").closest(".schlange-rahmen");
+    if (!rahmen || this.rollenBeobachtet) return;
+    this.rollenBeobachtet = true;
+    rahmen.addEventListener("scroll", () => {
+      if (this.wirRollen) { this.wirRollen = false; return; }
+      this.selbstGerollt = true;
+      clearTimeout(this.rollUhr);
+      this.rollUhr = setTimeout(() => { this.selbstGerollt = false; }, 60000);
+    }, { passive: true });
+  },
+
+  bilanzZeigen() {
+    const b = $("laufBilanz");
+    b.hidden = !this.bilanzText || this.laeuft || Reiter.aktiv === "davinci";
+    b.textContent = this.bilanzText || "";
+  },
+
+  // hinweisText: was in der letzten Spalte steht (Größe und Qualität haben
+  // seit 1.5.0 eigene Spalten).
+  hinweisText(z) {
+    const d = z.ergebnis || {};
+    if (d.status === "erledigt") return "";
+    if (d.status === "gemessen") return d.lohntNicht ? T("lohnt nicht: würde nur umgepackt") : "";
+    if (d.status === "umgepackt") return T("nur umgepackt") + (d.grund ? ": " + T(d.grund) : "");
+    return T(d.grund || d.kurz || "");
   },
 
   async auslassen(pfad) {
@@ -527,4 +652,23 @@ const Lauf = {
 // zahl mit deutschem Komma (oder englischem Punkt), fest auf stellen.
 function zahl(wert, stellen) {
   return Number(wert).toLocaleString(I18n.sprache === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: 0, maximumFractionDigits: stellen });
+}
+
+// zelleWird: die Endgröße mit "x % kleiner" darunter; ca = geschätzt.
+function zelleWird(nachher, vorher, ca) {
+  if (!(nachher > 0)) return "";
+  const teile = [el("span", {}, (ca ? T("ca.") + " " : "") + groesse(nachher))];
+  if (vorher > 0) {
+    const weniger = Math.round((1 - nachher / vorher) * 100);
+    teile.push(el("small", {}, weniger >= 0 ? T("{p} % kleiner", { p: weniger }) : T("{p} % größer", { p: -weniger })));
+  }
+  return teile;
+}
+
+// zelleQualitaet: "CQ 27" (Karte) oder "CRF 24" (Prozessor), VMAF darunter.
+function zelleQualitaet(crf, vmaf, mass, zusatz) {
+  if (!(crf > 0)) return "";
+  const teile = [el("span", {}, (mass || "CRF") + " " + zahl(crf, 1))];
+  if (vmaf > 0) teile.push(el("small", {}, "VMAF " + zahl(vmaf, 1) + (zusatz ? " · " + zusatz : "")));
+  return teile;
 }
