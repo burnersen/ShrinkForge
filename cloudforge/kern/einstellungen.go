@@ -61,6 +61,9 @@ type Einstellungen struct {
 	// AV1NachHEVC: Befehl av1nachhevc (seit 0.24.0). AV1-Dateien werden auch
 	// dann nach HEVC gebracht, wenn das Ergebnis grösser wird.
 	AV1NachHEVC bool
+	// PruefzeichenUebergehen: das Prüfzeichen im Namen zählt nicht, es wird
+	// trotzdem gemessen (seit 0.28.0; CryptBridge-v2: "trotzdem anhaken").
+	PruefzeichenUebergehen bool
 	// ImmerUmwandeln: diese Datei wird umgewandelt, auch wenn sie dabei kaum
 	// kleiner oder sogar grösser wird (seit 0.25.0): ihr Bild ist weder im
 	// Zielformat noch H.264, etwa AV1, MPEG-2 oder VC-1 (entscheidung.go).

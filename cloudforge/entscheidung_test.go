@@ -16,28 +16,63 @@ import (
 	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
-func TestH264KennungSetzen(t *testing.T) {
+func TestKennungSetzen(t *testing.T) {
 	ordner := t.TempDir()
 	pfad := func(name string) string { return filepath.Join(ordner, name) }
-	for _, name := range []string{"film.mp4", "serie.H264.mp4", "alt.AV1.mkv"} {
-		dateiAnlegen(t, pfad(name))
-	}
-	if neu, err := h264KennungSetzen(pfad("film.mp4")); err != nil || neu != pfad("film.h264.mp4") {
-		t.Errorf("film.mp4: %s (%v)", neu, err)
-	}
-	if neu, err := h264KennungSetzen(pfad("serie.H264.mp4")); err != nil || neu != pfad("serie.H264.mp4") {
-		t.Errorf("schon gekennzeichnet: %s (%v)", neu, err)
-	}
-	if neu, err := h264KennungSetzen(pfad("alt.AV1.mkv")); err != nil || neu != pfad("alt.h264.mkv") {
-		t.Errorf("falsche Kennung muss dem Inhalt weichen: %s (%v)", neu, err)
+	for _, f := range []struct {
+		von      string
+		geprueft bool
+		nach     string
+	}{
+		// Nach der Messung: das Prüfzeichen vor Auflösung und Codec.
+		{"film.mp4", true, "film.cf.h264.mp4"},
+		{"serie.cf.H264.mp4", true, "serie.cf.H264.mp4"}, // trägt es schon
+		{"alt.AV1.mkv", true, "alt.cf.h264.mkv"},         // falsche Kennung weicht dem Inhalt
+		{"Big.Film.2024.1080p.h264.mp4", true, "Big.Film.2024.cf.1080p.h264.mp4"},
+		{"Neu.1080p.x264.mkv", true, "Neu.cf.1080p.x264.mkv"},
+		// Ohne Messung: nur der Codec, wie bis 0.27.x; ein Zeichen bleibt.
+		{"klein.mp4", false, "klein.h264.mp4"},
+		{"klein2.AV1.mp4", false, "klein2.h264.mp4"},
+		{"geprueft.cf.1080p.h264.mp4", false, "geprueft.cf.1080p.h264.mp4"},
+		{"falsch.cf.h265.mp4", false, "falsch.cf.h264.mp4"},
+	} {
+		dateiAnlegen(t, pfad(f.von))
+		if neu, err := kennungSetzen(pfad(f.von), "h264", f.geprueft); err != nil || neu != pfad(f.nach) {
+			t.Errorf("%s: %s (%v), erwartet %s", f.von, filepath.Base(neu), err, f.nach)
+		}
+		if kern.DateiGroesse(pfad(f.nach)) == 0 {
+			t.Errorf("%s fehlt", f.nach)
+		}
 	}
 	// Ist der Name schon vergeben, bleibt alles, wie es ist.
-	dateiAnlegen(t, pfad("film.av1.mp4"))
-	if neu, err := h264KennungSetzen(pfad("film.av1.mp4")); err == nil || neu != pfad("film.av1.mp4") {
+	dateiAnlegen(t, pfad("doppelt.mp4"))
+	dateiAnlegen(t, pfad("doppelt.cf.h264.mp4"))
+	if neu, err := kennungSetzen(pfad("doppelt.mp4"), "h264", true); err == nil || neu != pfad("doppelt.mp4") {
 		t.Errorf("belegter Name: %s (%v)", neu, err)
 	}
-	if kern.DateiGroesse(pfad("film.h264.mp4")) == 0 || kern.DateiGroesse(pfad("film.av1.mp4")) == 0 {
+	if kern.DateiGroesse(pfad("doppelt.mp4")) == 0 || kern.DateiGroesse(pfad("doppelt.cf.h264.mp4")) == 0 {
 		t.Error("eine Datei ist verschwunden")
+	}
+	// Ergebnisse: das Zeichen kommt nur in umgepackte, nie in umgewandelte.
+	if got := mitPruefzeichen(filepath.Join("output", "film.h264.mkv"), true); got != filepath.Join("output", "film.cf.h264.mkv") {
+		t.Errorf("mitPruefzeichen: %s", got)
+	}
+	if got := mitPruefzeichen(filepath.Join("output", "film.h264.mkv"), false); got != filepath.Join("output", "film.h264.mkv") {
+		t.Errorf("mitPruefzeichen ohne Messung: %s", got)
+	}
+	e := standardWerte()
+	if got := filepath.Base(ZielPfadFuer(pfad("Big.Film.2024.cf.1080p.h264.mp4"), ".mp4", e)); got != "Big.Film.2024.1080p.h265.mp4" {
+		t.Errorf("Ergebnis trägt ein Zeichen: %s", got)
+	}
+	// Ein umgepacktes Ergebnis mit Zeichen zählt als vorhanden.
+	quelle := pfad("Quelle.mp4")
+	dateiAnlegen(t, quelle)
+	if err := os.MkdirAll(pfad("output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dateiAnlegen(t, pfad("output/Quelle.cf.h264.mkv"))
+	if got := VorhandenesErgebnis(quelle, e); got != pfad("output/Quelle.cf.h264.mkv") {
+		t.Errorf("VorhandenesErgebnis: %q", got)
 	}
 }
 
@@ -132,20 +167,37 @@ func TestEntscheidungMitEchtemFFmpeg(t *testing.T) {
 	pruefen(pfad("output/zweiton.h265.mp4"), "hevc/hvc1/aac,aac")
 
 	// H.264 in MP4, das sich nach der Messung nicht lohnt: bleibt liegen und
-	// heisst danach .h264.mp4 — beim nächsten Mal wird nicht mehr gemessen.
+	// trägt danach das Prüfzeichen (seit 0.28.0) — beim nächsten Mal wird
+	// nicht mehr gemessen.
 	lohntNicht := erzeugen("lohnt-nicht.mp4", "1280x720", "3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac")
 	lohntInfo, err := kern.KopfdatenLesen(ffprobe, lohntNicht)
 	if err != nil {
 		t.Fatal(err)
 	}
-	behalten := a.abschliessen(ctx, kern.Ergebnis{Ausgang: kern.LiegtRichtig, Grund: "lohnt nicht umzuwandeln: Test"},
+	behalten := a.abschliessen(ctx, kern.Ergebnis{Ausgang: kern.LiegtRichtig, Grund: "lohnt nicht umzuwandeln: Test", Bleibt: kern.BleibtLohntNicht},
 		geholteDatei{quellPfad: lohntNicht, info: lohntInfo, beginn: time.Now()}, e)
-	if behalten.Eintrag.Status != StatusUebersprungen || kern.DateiGroesse(pfad("lohnt-nicht.h264.mp4")) == 0 {
-		t.Errorf("lohnt nicht: %q (%s), erwartet liegen lassen als lohnt-nicht.h264.mp4",
+	if behalten.Eintrag.Status != StatusUebersprungen || kern.DateiGroesse(pfad("lohnt-nicht.cf.h264.mp4")) == 0 {
+		t.Errorf("lohnt nicht: %q (%s), erwartet liegen lassen als lohnt-nicht.cf.h264.mp4",
 			behalten.Eintrag.Status, behalten.Eintrag.Meldung)
 	}
-	if k := KandidatPruefen(pfad("lohnt-nicht.h264.mp4"), e); k.Grund != kern.SchonGeprueft || !k.LiegtRichtig {
+	if k := KandidatPruefen(pfad("lohnt-nicht.cf.h264.mp4"), e); k.Grund != kern.SchonGeprueft || !k.LiegtRichtig {
 		t.Errorf("zweites Mal: SchonGeprueft erwartet, bekommen %q", k.Grund)
+	}
+	// Liegt eine Datei aus einem anderen Grund richtig (ohne Messung), zeigt
+	// ihr Name nur den Codec; ".h264" allein heißt seit 0.28.0 nicht mehr
+	// "geprüft".
+	ohneMessung := erzeugen("ohne-messung.mp4", "1280x720", "3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac")
+	ohneInfo, err := kern.KopfdatenLesen(ffprobe, ohneMessung)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.abschliessen(ctx, kern.Ergebnis{Ausgang: kern.LiegtRichtig, Grund: "schon im Ziel", Bleibt: kern.BleibtSchon},
+		geholteDatei{quellPfad: ohneMessung, info: ohneInfo, beginn: time.Now()}, e)
+	if kern.DateiGroesse(pfad("ohne-messung.h264.mp4")) == 0 {
+		t.Error("ohne Messung: erwartet ohne-messung.h264.mp4, ohne Prüfzeichen")
+	}
+	if k := KandidatPruefen(pfad("ohne-messung.h264.mp4"), e); k.Grund == kern.SchonGeprueft {
+		t.Error(".h264 ohne Prüfzeichen gilt als geprüft")
 	}
 
 	// Weder H.265 noch H.264: wird immer umgewandelt, ohne Mindestersparnis.

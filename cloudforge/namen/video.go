@@ -111,6 +111,9 @@ func Codec(ffprobeName string) string {
 func Videoname(dateiname string, in Inhalt) string {
 	endung := strings.ToLower(path.Ext(dateiname))
 	roh := strings.TrimSuffix(dateiname, path.Ext(dateiname))
+	// Das Prüfzeichen bleibt (eines), an seinem Platz vor Auflösung und Codec.
+	geprueft := TraegtPruefzeichen(zeichenBereinigen(roh))
+	roh = OhnePruefzeichen(zeichenBereinigen(roh))
 	name := Bereinigen(KennungenEntfernen(roh))
 	if name == "" {
 		name = zeichenBereinigen(roh)
@@ -163,7 +166,11 @@ sammeln:
 			neu = append(neu, t)
 		}
 	}
-	return strings.Join(neu, ".") + passendeEndung(endung, in.Behaelter)
+	ergebnis := strings.Join(neu, ".")
+	if geprueft {
+		ergebnis = MitPruefzeichen(ergebnis)
+	}
+	return ergebnis + passendeEndung(endung, in.Behaelter)
 }
 
 // passendeEndung: die Endung bleibt, wenn sie zum Behälter passt.

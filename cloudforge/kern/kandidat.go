@@ -15,7 +15,7 @@ type Uebersprungen string
 const (
 	NichtUebersprungen Uebersprungen = ""
 	SchonZielBild      Uebersprungen = "Bild ist schon im Zielformat"
-	SchonGeprueft      Uebersprungen = "ist H.264 und traegt .h264 im Namen: schon geprueft, Umwandeln lohnt nicht"
+	SchonGeprueft      Uebersprungen = "traegt das Pruefzeichen .cf: schon gemessen, Umwandeln lohnt nicht"
 	SchonSchlank       Uebersprungen = "Bitrate schon zu niedrig, nichts zu holen"
 	KleineAufloesung   Uebersprungen = "Aufloesung unter 720p"
 	ErgebnisDa         Uebersprungen = "Ergebnis liegt bereits im Ausgabeordner"
@@ -146,10 +146,12 @@ func InhaltPruefen(info VideoInfo, e Einstellungen) Kandidat {
 		return k
 	}
 
-	// bildPruefen: H.264 (mit codec=av1 auch H.265) wird nur umgewandelt,
-	// wenn es sich lohnt. "film.h264.mp4" mit H.264 darin hat CloudForge
-	// schon geprüft — nicht noch einmal messen (Nutzerwunsch 05.12.2026).
-	if TraegtKennung(info.Pfad, ".h264") && IstH264(info.VideoCodec) {
+	// bildPruefen: H.264 (beim Verkleinern auch das Zielformat) wird nur
+	// umgewandelt, wenn es sich lohnt. Trägt der Name das Prüfzeichen
+	// ("film.cf.1080p.h264.mp4") und der Codec im Namen stimmt,
+	// wurde schon gemessen: nicht noch einmal (Nutzerwunsch 05.12.2026; seit
+	// 0.28.0 das Prüfzeichen statt ".h264", Nutzerwunsch 18.12.2026).
+	if !e.PruefzeichenUebergehen && TraegtPruefzeichen(info) {
 		k.Grund = SchonGeprueft
 		k.LiegtRichtig = behaelterPasst(info, e)
 		return k

@@ -106,3 +106,41 @@ func TestBehaelterPasst(t *testing.T) {
 		}
 	}
 }
+
+// Das Prüfzeichen (seit 0.28.0): nur wer schon gemessen wurde, wird
+// übersprungen; ".h264" allein sagt nur, was drin ist (Nutzerwunsch
+// 18.12.2026, nach "Namen bereinigen" in CryptBridge-v2).
+func TestPruefzeichenImKern(t *testing.T) {
+	info := func(name string) VideoInfo {
+		return VideoInfo{Pfad: "/filme/" + name, VideoCodec: "h264", Breite: 1920, Hoehe: 1080,
+			FPS: 25, DauerSek: 600, GroesseBytes: 2 << 30, VideoBitrateKbps: 20000}
+	}
+	hevc := Standard()
+	CodecWerteAnwenden(&hevc)
+	av1 := Standard()
+	av1.Codec = CodecAV1
+	CodecWerteAnwenden(&av1)
+	trotzdem := hevc
+	trotzdem.PruefzeichenUebergehen = true
+	for _, f := range []struct {
+		name  string
+		e     Einstellungen
+		grund Uebersprungen
+	}{
+		{"Film.2024.cf.1080p.h264.mp4", hevc, SchonGeprueft},
+		{"Film.2024.cf.1080p.h264.mp4", av1, SchonGeprueft}, // gilt für jedes Ziel
+		{"Film.2024.1080p.h264.mp4", hevc, NichtUebersprungen},
+		{"film.h264.mp4", hevc, NichtUebersprungen},
+		{"Film.2024.cf.1080p.h264.mp4", trotzdem, NichtUebersprungen},
+	} {
+		if k := InhaltPruefen(info(f.name), f.e); k.Grund != f.grund {
+			t.Errorf("%s (Ziel %s, übergehen %v): %q, erwartet %q", f.name, f.e.Codec, f.e.PruefzeichenUebergehen, k.Grund, f.grund)
+		}
+	}
+	// Der Name verspricht H.264, drin ist MPEG-2: das Zeichen zählt nicht.
+	falsch := info("Film.cf.1080p.h264.mp4")
+	falsch.VideoCodec = "mpeg2video"
+	if k := InhaltPruefen(falsch, hevc); k.Grund == SchonGeprueft {
+		t.Error("falscher Codec im Namen: das Zeichen darf nicht zählen")
+	}
+}

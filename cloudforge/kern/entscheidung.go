@@ -27,15 +27,19 @@ package kern
 // (wechselZielVMAF, wechselZielVMAFPerzentil) und ein grosszügigerer Deckel
 // (wechselMaxProzent), denn jedes erneute Umwandeln kostet Qualität.
 //
-// Eine H.264-Datei, die liegen bleibt, bekommt ".h264" in den Namen
-// (Nutzerentscheidung 05.12.2026). Das ist die Erinnerung, dass sie schon
-// geprüft ist: beim nächsten Mal wird nicht wieder gemessen. Ob wirklich
-// H.264 drin ist, wird trotzdem jedes Mal nachgesehen.
+// Eine Datei, deren Umwandeln sich nach der Messung nicht lohnt, bekommt das
+// Prüfzeichen in den Namen ("film.cf.1080p.h264.mp4", seit
+// 0.28.0, Nutzerwunsch 18.12.2026; bis 0.27.x ".h264", Nutzerentscheidung
+// 05.12.2026). Das ist die Erinnerung, dass sie schon gemessen ist: beim
+// nächsten Mal wird nicht wieder gemessen. Ob der Codec im Namen wirklich
+// drin ist, wird trotzdem jedes Mal nachgesehen (namen.SchonGeprueft).
 
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"github.com/burnersen/cloudForge/cloudforge/namen"
 )
 
 // bildEntscheidung: was mit dem Bild einer Datei geschieht.
@@ -112,6 +116,13 @@ func behaelterPasst(info VideoInfo, e Einstellungen) bool {
 	}
 	return len(info.Tonspuren) == 0 ||
 		(istStereoAAC(info.Tonspuren[0]) && tonQuelle(info.Tonspuren, e.TonSprache) == 0)
+}
+
+// TraegtPruefzeichen sagt, ob der Name des Videos das Prüfzeichen trägt
+// (namen.SchonGeprueft): schon gemessen, und der Codec im Namen ist der, der
+// drin ist.
+func TraegtPruefzeichen(info VideoInfo) bool {
+	return namen.SchonGeprueft(RohName(info.Pfad), info.VideoCodec)
 }
 
 // TraegtKennung sagt, ob der Name vor der Endung auf kennung (".h264")
