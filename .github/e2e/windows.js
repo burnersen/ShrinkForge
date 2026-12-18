@@ -13,7 +13,9 @@ const fs = require("fs");
 const path = require("path");
 
 const [exe, arbeit, bilder] = process.argv.slice(2);
-const heim = path.join(arbeit, "home");
+// Windows: das echte Benutzerprofil des Testrechners (über WMI gestartet gilt
+// dessen Umgebung); Linux: ein eigenes unter ARBEIT.
+const heim = process.platform === "win32" ? require("os").homedir() : path.join(arbeit, "home");
 const filme = path.join(arbeit, "filme");
 const unterordner = path.join(filme, "Mein Ordner ü");
 const fehler = [];
@@ -25,10 +27,18 @@ const pruefe = (ok, t) => { if (ok) schritt("ok: " + t); else { schritt("FEHLER:
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function starten(args) {
-  // Wie ein Doppelklick im Explorer: eigene Sitzung, kein Warten.
+  if (win) {
+    // Wie aus dem Explorer (Doppelklick, Draufziehen): Der Explorer hat keine
+    // Konsole. Aus diesem Skript gestartet hinge sich die exe an dessen
+    // Konsole (AttachConsole) und liefe als Befehlszeile. Über WMI ist der
+    // Elternprozess WmiPrvSE, ohne Konsole, wie beim Explorer.
+    const zeile = [exe, ...args].map((a) => '"' + a + '"').join(" ");
+    const ps = `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='${zeile.replace(/'/g, "''")}'}; exit $r.ReturnValue`;
+    execFileSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "inherit" });
+    return;
+  }
   // Unter Linux (nur zum Ausprobieren des Skripts) braucht es -oberflaeche.
-  if (!win) args = ["-oberflaeche", ...args];
-  spawn(exe, args, { detached: true, stdio: "ignore", env: { ...process.env, USERPROFILE: heim, HOME: heim } }).unref();
+  spawn(exe, ["-oberflaeche", ...args], { detached: true, stdio: "ignore", env: { ...process.env, HOME: heim } }).unref();
 }
 
 async function adresse() {
@@ -172,7 +182,7 @@ function alleDateien(ordner) {
   fs.writeFileSync(path.join(bilder, "protokoll.txt"), zeilen);
 
   // Ergebnisse: Originale in "originals", Ergebnis mit dem Datum des Originals.
-  const dateien = alleDateien(arbeit).filter((d) => !d.startsWith(heim));
+  const dateien = alleDateien(arbeit).filter((d) => !d.startsWith(path.join(arbeit, "home")));
   fs.writeFileSync(path.join(bilder, "dateien.txt"), dateien.join("\n"));
   for (const titel of ["Erster Film", "Zweiter Film", "Dritter Film (Test)", "Nachzügler"]) {
     // Das Ergebnis trägt den bereinigten Namen ("Dritter.Film.Test.2021...").
