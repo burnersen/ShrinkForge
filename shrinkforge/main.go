@@ -122,7 +122,7 @@ func starten() error {
 			}
 			return oberflaecheStarten(*iniPfad, nil, false)
 		}
-		return oberflaecheStarten(*iniPfad, flag.Args(), true)
+		return oberflaecheStarten(*iniPfad, langeArgumente(flag.Args()), true)
 	}
 
 	e, iniHinweise, err := EinstellungenLaden(*iniPfad)
@@ -179,17 +179,17 @@ func starten() error {
 
 	// mkv2mp4 läuft ohne Sperre, auch neben einem ShrinkForge-Lauf (mkv2mp4.go).
 	if *mkv2mp4 {
-		return mkv2mp4Starten(flag.Args(), e)
+		return mkv2mp4Starten(langeArgumente(flag.Args()), e)
 	}
 	if *av1NachHEVC {
 		ctx, aufhoeren := laufKontext()
 		defer aufhoeren()
-		return av1NachHEVCStarten(ctx, flag.Args(), e)
+		return av1NachHEVCStarten(ctx, langeArgumente(flag.Args()), e)
 	}
 	if *davinciArt != "" {
 		ctx, aufhoeren := laufKontext()
 		defer aufhoeren()
-		return davinciStarten(ctx, *davinciArt, flag.Args(), *davinciWahl, *iniPfad, e)
+		return davinciStarten(ctx, *davinciArt, langeArgumente(flag.Args()), *davinciWahl, *iniPfad, e)
 	}
 
 	switch *zeitplan {
@@ -203,7 +203,7 @@ func starten() error {
 		return Hinweis("fuer den Zeitplan ist kein Ordner eingetragen (quellOrdner= in der INI)")
 	}
 
-	pfade, err := pfadeBestimmen(flag.Args(), *automatik, e, *iniPfad)
+	pfade, err := pfadeBestimmen(langeArgumente(flag.Args()), *automatik, e, *iniPfad)
 	if err != nil {
 		return err
 	}
