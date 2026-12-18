@@ -298,13 +298,16 @@ echo " FERTIG - ShrinkForge ist eingerichtet."
 echo "================================================================"
 echo
 if [ -n "$SCHREIBTISCH" ]; then
-    echo " So geht es: Videodateien oder ganze Ordner mit der Maus auf das"
-    echo " Schreibtisch-Symbol \"ShrinkForge: Dateien umwandeln\" ziehen."
+    echo " So geht es: Doppelklick auf \"ShrinkForge: Oberflaeche\" - die Seite"
+    echo " oeffnet sich im Browser. Oder Videodateien und Ordner mit der Maus"
+    echo " auf das Symbol \"ShrinkForge: Dateien umwandeln\" ziehen."
     echo
     echo " Die Anleitung liegt auf dem Schreibtisch: ShrinkForge-Anleitung.txt"
 else
     echo " Kein Schreibtisch gefunden - im Terminal benutzen:"
     echo "   $ZIEL/shrinkforge DATEI_ODER_ORDNER"
+    echo " Die Oberflaeche (im Browser dieses Rechners):"
+    echo "   $ZIEL/shrinkforge -oberflaeche"
     echo
     echo " Die Anleitung: $ZIEL/ANLEITUNG.txt"
 fi

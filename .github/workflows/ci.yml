@@ -1,5 +1,5 @@
 # Prüft bei jedem Hochladen, ob ShrinkForge noch sauber baut und sich richtig
-# verhält. Läuft unter Linux, denn dort läuft auch das Programm.
+# verhält, unter Linux und (seit 1.0.0) unter Windows.
 #
 # Was das beweisen kann und was nicht: Formatierung, go vet, alle Tests der
 # Programmlogik und dass auch die ARM-Fassung baut. Umwandeln kann es nichts -
@@ -55,7 +55,29 @@ jobs:
 
       # Jedes Release liefert auch die ARM-Fassung aus, also muss sie hier
       # ebenfalls bauen.
-      - name: go build (x86_64 und ARM)
+      - name: go build (x86_64 und ARM, Linux und Windows)
         run: |
           GOOS=linux GOARCH=amd64 go build -o /dev/null .
           GOOS=linux GOARCH=arm64 go build -o /dev/null .
+          GOOS=windows go vet ./...
+          GOOS=windows GOARCH=amd64 go build -ldflags="-H windowsgui" -o /dev/null .
+          GOOS=windows GOARCH=arm64 go build -ldflags="-H windowsgui" -o /dev/null .
+
+      # Die Seite: jedes Skript muss sich laden lassen.
+      - name: node --check
+        run: for f in oberflaeche/web/*.js; do node --check "$f"; done
+
+  # Seit 1.0.0 gibt es ShrinkForge auch für Windows: dieselben Tests dort.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: shrinkforge
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache: false
+      - name: go test
+        run: go test -count=1 ./...

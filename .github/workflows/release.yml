@@ -1,6 +1,8 @@
 # Macht aus einem hochgeladenen Versions-Tag ein fertiges Release: baut die
 # beiden Linux-Programme, schnürt daraus das Einrichtungspaket und
-# veröffentlicht es als Anhang des Releases.
+# veröffentlicht es als Anhang des Releases, dazu (seit 1.0.0) die beiden
+# Windows-Programme shrinkforge-windows-x64.exe und -arm64.exe: eine Datei,
+# kein Installer, Doppelklick öffnet die Oberfläche.
 #
 # Das Paket ShrinkForge-Installer.tar.gz enthält fünf Dateien: installieren.sh,
 # ANLEITUNG.txt, LICENSE (die GPLv3 aus dem Hauptordner), shrinkforge-x86_64
@@ -77,6 +79,10 @@ jobs:
         run: |
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../ShrinkForge-Installer/shrinkforge-x86_64 .
           GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../ShrinkForge-Installer/shrinkforge-aarch64 .
+          # -H windowsgui: ein Windows-Programm ohne eigenes Konsolenfenster
+          # (system_windows.go hängt sich an eine Konsole, wenn es eine gibt).
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H windowsgui" -o ../shrinkforge-windows-x64.exe .
+          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w -H windowsgui" -o ../shrinkforge-windows-arm64.exe .
 
       # Ausführbar, obwohl die Anleitung ohnehin "bash installieren.sh" sagt:
       # Wer ./installieren.sh tippt, soll kein "Keine Berechtigung" sehen.
@@ -108,6 +114,8 @@ jobs:
             CloudForge-Installer/LICENSE \
             CloudForge-Installer/shrinkforge-x86_64 \
             CloudForge-Installer/shrinkforge-aarch64
+          sha256sum ShrinkForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       # gh ist auf den GitHub-Runnern vorinstalliert und meldet sich mit dem
       # Schlüssel an, den dieser Workflow ohnehin hat - kein persönlicher
@@ -137,7 +145,7 @@ jobs:
             # GitHub sein Release zum Entwurf, und den sieht nur der Besitzer.
             echo "Release $TAG gibt es schon - Text und Paket werden aufgefrischt."
             gh release edit "$TAG" --title "$titel" --notes-file release-notes.md --draft=false
-            gh release upload "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz --clobber
+            gh release upload "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz --title "$titel" --notes-file release-notes.md
+            gh release create "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe SHA256SUMS.txt --title "$titel" --notes-file release-notes.md
           fi

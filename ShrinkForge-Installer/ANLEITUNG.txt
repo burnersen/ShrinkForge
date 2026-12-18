@@ -1,5 +1,5 @@
 ===============================================================================
-                         CLOUDFORGE - DIE ANLEITUNG
+                        SHRINKFORGE - DIE ANLEITUNG
 ===============================================================================
 
 Was ShrinkForge macht
@@ -12,9 +12,71 @@ bleibt. Das Ergebnis ist meistens nur noch halb so groß oder kleiner.
 Dein Original wird dabei NIE gelöscht, bevor das Ergebnis fertig, geprüft und
 sicher abgelegt ist.
 
+ShrinkForge läuft unter Linux und Windows. Es rechnet mit dem Prozessor oder,
+wenn eine da ist, mit einer NVIDIA-Grafikkarte (die findet es selbst).
+
 
 ===============================================================================
-TEIL 1 - SO BENUTZT DU ES (der Alltag)
+AM EINFACHSTEN: DIE OBERFLÄCHE (seit 1.0.0)
+===============================================================================
+
+ShrinkForge hat eine eigene Seite im Browser. Sie ist nur auf diesem Rechner
+erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
+
+  Starten:
+    Linux:    Doppelklick auf das Symbol  "ShrinkForge: Oberfläche"
+    Windows:  Doppelklick auf  shrinkforge.exe
+    Terminal: shrinkforge -oberflaeche
+
+  Der Browser geht auf. Läuft die Seite schon, öffnet ein zweiter Doppelklick
+  sie einfach wieder. Beenden: oben rechts auf "Beenden".
+
+  Reiter "Umwandeln":
+    1. Links durch die Ordner klicken, Videos oder ganze Ordner anhaken.
+       Sie stehen dann rechts unter "Ausgewählt".
+    2. "Prüfen" zeigt für jedes Video, was passieren würde: wird umgewandelt,
+       wird nur umgepackt oder bleibt - und warum.
+    3. "Umwandeln starten". Oben siehst du live: welche Datei, welcher
+       Schritt, die Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit
+       und am Ende das Ergebnis jeder Datei.
+    4. "Anhalten" hört sauber auf: das Original bleibt, Halbfertiges wird
+       weggeräumt, Fertiges bleibt fertig.
+
+  Reiter "Automatik":   die Automatik-Ordner und der Zeitplan (Teil 3).
+  Reiter "Einstellungen": alles aus Teil 6, mit Erklärung und "Standard".
+  Reiter "Protokoll":   was ShrinkForge heute getan hat.
+
+  Die Adresse:
+    Sie sieht so aus:  http://127.0.0.1:47850/?t=SCHLÜSSEL
+    Der Schlüssel schützt die Seite. Abrufen geht jederzeit
+      - unten im Reiter "Einstellungen" (mit "Kopieren"),
+      - im Terminal:  shrinkforge -adresse
+      - in der Datei  ~/shrinkforge/oberflaeche.json
+    Port und Schlüssel lassen sich dort auch ändern ("Neuer Schlüssel").
+    Der Port ist der erste freie ab 47850 - er kommt CryptBridge-v2 und
+    Caddy nicht in die Quere.
+
+  Auf dem Server (über Remote-Desktop): genauso, die Seite öffnet sich im
+  Browser des Servers.
+
+UNTER WINDOWS
+
+  1. shrinkforge-windows-x64.exe von
+         https://github.com/burnersen/ShrinkForge/releases/latest
+     laden (auf einem ARM-PC die -arm64.exe), gern in shrinkforge.exe
+     umbenennen und in einen Ordner deiner Wahl legen.
+  2. Doppelklick. Warnt Windows SmartScreen ("Der Computer wurde durch
+     Windows geschützt"): "Weitere Informationen" > "Trotzdem ausführen".
+     Das kommt, weil das Programm nicht signiert ist.
+  3. Auf der Seite einmal "ffmpeg laden" klicken (rund 260 MB). Fertig.
+
+  Alles liegt in  C:\Users\DEINNAME\shrinkforge  (Einstellungen, Protokoll,
+  ffmpeg). Aktualisieren: die exe einfach ersetzen. Der Zeitplan ist unter
+  Windows eine Aufgabe der Aufgabenplanung ("ShrinkForge-Zeitplan").
+
+
+===============================================================================
+TEIL 1 - DURCH DRAUFZIEHEN (Linux, ohne Oberfläche)
 ===============================================================================
 
   1. Öffne den Dateimanager (das Ordner-Symbol in der Leiste).
@@ -256,7 +318,8 @@ TEIL 2 - WICHTIG ZU WISSEN
 * ES DAUERT.
   Auf dem netcup-Server (gemessen 25.09.2026) braucht eine Stunde Film etwa
   35 Minuten (Filme mit 30 Bildern/s) bis knapp 1 Stunde (50 Bilder/s). Der
-  Server rechnet ohne Grafikkarte. Lass ihn einfach machen, auch über Nacht.
+  Server rechnet ohne Grafikkarte (mit einer NVIDIA-Karte geht es um ein
+  Vielfaches schneller). Lass ihn einfach machen, auch über Nacht.
   Die Zeit, die bei jeder Datei steht, lernt ShrinkForge aus den letzten
   fertigen Filmen - sie wird also mit jeder Datei genauer.
 
@@ -302,7 +365,8 @@ TEIL 3 - DIE AUTOMATIK
 ===============================================================================
 
 Das zweite Symbol "ShrinkForge: Automatik" arbeitet immer denselben Ordner ab -
-praktisch für den großen Bestand.
+praktisch für den großen Bestand. In der Oberfläche steht das alles im Reiter
+"Automatik": Ordner eintragen, "Jetzt abarbeiten", Zeitplan an oder aus.
 
   Beim ersten Mal fragt es dich, welcher Ordner das sein soll:
     - Zieh den Ordner mit der Maus IN DAS SCHWARZE FENSTER.
@@ -320,6 +384,7 @@ DER ZEITPLAN - ganz ohne Fenster
 
   Einschalten (einmal im Terminal):   shrinkforge -zeitplan an
   Ausschalten:                        shrinkforge -zeitplan aus
+  Oder in der Oberfläche, Reiter "Automatik".
 
   Wichtig:
     - Das läuft nur, solange du am Server angemeldet bist UND die pCloud-App
@@ -393,7 +458,11 @@ WEG C - direkt von GitHub (immer die neueste Fassung):
      Was sich in welcher Fassung geändert hat, steht auf der Seite
          https://github.com/burnersen/ShrinkForge/releases
 
-  Das war's. Die Symbole liegen danach auf dem Schreibtisch.
+  Das war's. Die Symbole liegen danach auf dem Schreibtisch, darunter
+  "ShrinkForge: Oberfläche" für die Seite im Browser.
+
+  Windows: siehe "UNTER WINDOWS" ganz vorn - dort gibt es kein Skript,
+  nur die eine exe.
 
   Nicht verwechseln: "shrinkforge" in der pCloud ist nur das Einrichtungs-
   paket. Das eingerichtete Programm landet in deinem persönlichen Ordner
@@ -464,6 +533,9 @@ TEIL 6 - EINSTELLUNGEN (nur wenn du etwas ändern willst)
 Die Einstellungen stehen in der Datei:
 
     ~/shrinkforge/shrinkforge.ini
+    (Windows:  C:\Users\DEINNAME\shrinkforge\shrinkforge.ini)
+
+Am bequemsten änderst du sie in der Oberfläche, Reiter "Einstellungen".
 
 Öffnen: Rechtsklick auf die Datei  >  "Mit Mousepad öffnen" (oder einem
 anderen Texteditor). Jede Einstellung ist darin erklärt. Die wichtigsten:
@@ -735,6 +807,9 @@ TEIL 7 - IM TERMINAL (für Neugierige)
 
 Alles, was die Symbole können, geht auch im Terminal:
 
+    shrinkforge -oberflaeche             die Oberfläche starten
+    shrinkforge -adresse                 ihre Adresse zeigen (-adresse neu:
+                                         neuer Schlüssel)
     shrinkforge DATEI_ODER_ORDNER        umwandeln
     shrinkforge -automatik               den eingestellten Ordner abarbeiten
     shrinkforge -bericht ORDNER          nur anzeigen, was zu tun wäre

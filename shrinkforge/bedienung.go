@@ -194,9 +194,11 @@ func laufHinweiseZeigen(e kern.Einstellungen, erfahrung Erfahrung) {
 	fmt.Printf("%s.\nOriginale: %s, %d Kerne.\n", einstellungenText(e), e.OriginalBehandlung, e.Kerne)
 	fmt.Println()
 	fmt.Println("  " + stundeFilmText(erfahrung))
-	fmt.Println("  Dieses Fenster offen lassen - minimieren ist in Ordnung.")
-	fmt.Println("  Den Remote-Desktop darfst du schliessen, aber NICHT abmelden.")
-	fmt.Println("  Aufhoeren: Fenster schliessen oder Strg+C. Es geht nichts verloren.")
+	if !jsonModus { // die Oberfläche hat ihren eigenen Knopf zum Anhalten
+		fmt.Println("  Dieses Fenster offen lassen - minimieren ist in Ordnung.")
+		fmt.Println("  Den Remote-Desktop darfst du schliessen, aber NICHT abmelden.")
+		fmt.Println("  Aufhoeren: Fenster schliessen oder Strg+C. Es geht nichts verloren.")
+	}
 	fmt.Println(strings.Repeat("-", 78))
 }
 

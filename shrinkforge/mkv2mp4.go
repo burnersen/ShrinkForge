@@ -21,11 +21,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
@@ -57,7 +55,7 @@ func mkv2mp4Starten(argumente []string, e kern.Einstellungen) error {
 	}
 	// Strg+C, Fenster zu oder Abmelden beenden geordnet: die angefangene
 	// Datei wird verworfen, ihr Original bleibt.
-	ctx, aufhoeren := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, aufhoeren := laufKontext()
 	defer aufhoeren()
 	return Mkv2mp4(ctx, ordner, e)
 }
