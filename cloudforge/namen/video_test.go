@@ -48,8 +48,8 @@ func TestVideoname(t *testing.T) {
 		{"Download.ts", Inhalt{Codec: "hevc", Breite: 1920, Hoehe: 1080, Behaelter: "mp4"}, "Download.1080p.h265.mp4"},
 		{"Clip.mov", Inhalt{Codec: "h264", Breite: 1920, Hoehe: 1080, Behaelter: "mp4"}, "Clip.1080p.h264.mov"},
 		{"Clip.mkv", Inhalt{Codec: "vp9", Breite: 1920, Hoehe: 1080, Behaelter: "webm"}, "Clip.1080p.vp9.webm"},
-		// Andere Markierungen bleiben in ihrer Reihenfolge, vor dem Codec.
-		{"Film.2019.1080p.10bit.DTS.WEB-DL.x265.mkv", Inhalt{Codec: "hevc", Breite: 1920, Hoehe: 1080, Behaelter: "mkv"}, "Film.2019.1080p.10bit.dts.h265.mkv"},
+		// Seit 0.28.0 schlank: was die Filterliste nennt, fällt weg.
+		{"Film.2019.1080p.10bit.DTS.WEB-DL.x265.mkv", Inhalt{Codec: "hevc", Breite: 1920, Hoehe: 1080, Behaelter: "mkv"}, "Film.2019.1080p.h265.mkv"},
 		// Unbekanntes bleibt, wie es im Namen stand.
 		{"Film.720p.HDR.x265.mkv", Inhalt{}, "Film.720p.hdr.x265.mkv"},
 		{"Film.720p.HDR.x265.mkv", Inhalt{Codec: "hevc"}, "Film.720p.hdr.h265.mkv"},

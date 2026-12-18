@@ -15,10 +15,12 @@ package namen
 //
 //	video.1080p.h265.mp4
 //
-// Aufbau: bereinigter Name, Auflösung, "hdr" (nur bei HDR), die übrigen
-// behaltenen Markierungen (10bit, dts ...) in ihrer Reihenfolge, Codec,
-// Endung. Was der Inhalt nicht verrät (Inhalt leer gelassen), bleibt, wie es
-// im Namen stand. Zweimal angewandt ändert sich nichts mehr.
+// Aufbau (seit 0.28.0 schlank, Nutzerwunsch 18.12.2026): Titel, Prüfzeichen
+// (wenn es darin stand), Auflösung, "hdr" (nur bei HDR), Codec, Endung.
+// Was die Filterliste nennt (10bit, dts, bluray ...), fällt hinter dem
+// Titel weg (zerlegen.go). Was der Inhalt nicht verrät (Inhalt leer
+// gelassen), bleibt, wie es im Namen stand. Zweimal angewandt ändert sich
+// nichts mehr.
 
 import (
 	"path"
@@ -107,70 +109,32 @@ func Codec(ffprobeName string) string {
 	return strings.ReplaceAll(zeichenBereinigen(n), ".", "") // ein Wort, sonst wäre es beim nächsten Mal nicht wiederzuerkennen
 }
 
-// Videoname gibt den Namen (mit Endung) eines Videos nach seinem Inhalt.
-func Videoname(dateiname string, in Inhalt) string {
+// Videoname gibt den Namen (mit Endung) eines Videos nach seinem Inhalt,
+// mit den Regeln ab Werk (Standard).
+func Videoname(dateiname string, in Inhalt) string { return Standard.Videoname(dateiname, in) }
+
+// Videoname: der Titel (zerlegen.go), das Prüfzeichen, wenn es darin stand,
+// dann Auflösung, HDR und Codec nach dem Inhalt; was der Inhalt nicht
+// verrät, so wie es im Namen stand.
+func (r Regeln) Videoname(dateiname string, in Inhalt) string {
 	endung := strings.ToLower(path.Ext(dateiname))
 	roh := strings.TrimSuffix(dateiname, path.Ext(dateiname))
-	// Das Prüfzeichen bleibt (eines), an seinem Platz vor Auflösung und Codec.
-	geprueft := TraegtPruefzeichen(zeichenBereinigen(roh))
-	roh = OhnePruefzeichen(zeichenBereinigen(roh))
-	name := Bereinigen(KennungenEntfernen(roh))
-	if name == "" {
-		name = zeichenBereinigen(roh)
-	}
 	codec, aufl := Codec(in.Codec), Aufloesung(in.Breite, in.Hoehe)
-
-	// Vom Ende her: Auflösung, Codec, HDR und die behaltenen Markierungen
-	// einsammeln, bis das erste Wort des eigentlichen Namens kommt.
-	teile := strings.Split(name, ".")
-	var alteAufl, alterCodec string
-	var hdrAlt, andere []string
-sammeln:
-	for len(teile) > 0 {
-		t := strings.ToLower(teile[len(teile)-1])
-		switch {
-		case aufloesungMarke.MatchString(t):
-			if alteAufl == "" {
-				alteAufl = t
-			}
-		case codecMarken[t] || (codec != "" && t == codec):
-			if alterCodec == "" {
-				alterCodec = t
-			}
-		case hdrMarken[t]:
-			hdrAlt = append([]string{t}, hdrAlt...)
-		case markierungenBehalten[t]:
-			andere = append([]string{t}, andere...)
-		case markierungenWeg[t]:
-		default:
-			break sammeln
-		}
-		teile = teile[:len(teile)-1]
-	}
+	z := r.zerlegen(roh, codec)
 	if aufl == "" {
-		aufl = alteAufl
+		aufl = z.aufl
 	}
 	if codec == "" {
-		codec = alterCodec
+		codec = z.codec
 	}
-	hdr := hdrAlt
+	hdr := z.hdr
 	if in.HDRBekannt {
 		hdr = nil
 		if in.HDR {
 			hdr = []string{"hdr"}
 		}
 	}
-	var neu []string
-	for _, t := range append(append(append(append(teile, aufl), hdr...), andere...), codec) {
-		if t != "" {
-			neu = append(neu, t)
-		}
-	}
-	ergebnis := strings.Join(neu, ".")
-	if geprueft {
-		ergebnis = MitPruefzeichen(ergebnis)
-	}
-	return ergebnis + passendeEndung(endung, in.Behaelter)
+	return zusammensetzen(z.titel, z.geprueft, aufl, hdr, codec) + passendeEndung(endung, in.Behaelter)
 }
 
 // passendeEndung: die Endung bleibt, wenn sie zum Behälter passt.

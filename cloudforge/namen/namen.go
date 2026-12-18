@@ -14,10 +14,11 @@ package namen
 //
 //	Anna.Beispiel.Studio.Ein.Titel.Teil.2.XY1234.2023.08.20.720p.av1.mkv
 //
-// Die Regeln stammen unverändert aus NVENCForge (normalizeName,
-// extractTrailingMarkers, cleanFileBaseName), damit beide Programme dieselben
-// Namen erzeugen. Bereinigt wird nur der Name des Ergebnisses — Originale
-// werden nie umbenannt.
+// Die Regeln stammten bis 0.27.x unverändert aus NVENCForge (normalizeName,
+// extractTrailingMarkers, cleanFileBaseName). Seit 0.28.0 zerlegt
+// zerlegen.go den Namen in Titel und Angaben, mit einer Filterliste, die
+// sich ändern lässt (Nutzerwunsch 18.12.2026). CloudForge bereinigt nur den
+// Namen des Ergebnisses — Originale werden nie umbenannt.
 
 import (
 	"regexp"
@@ -25,22 +26,8 @@ import (
 	"unicode"
 )
 
-// markierungenWeg sind Angaben am Namensende, die über das Ergebnis nichts
-// Richtiges mehr sagen: Herkunft (web, bluray, ...), der alte Behälter (mp4,
-// mkv, ...) und Freigabe-Kürzel. Sie fallen weg.
-var markierungenWeg = map[string]bool{
-	"ts": true, "m2ts": true,
-	"web": true, "webrip": true, "webdl": true, "dl": true,
-	"bluray": true, "bdrip": true, "remux": true, "bdremux": true,
-	"hdtv": true, "dvdrip": true, "dvd": true, "p2p": true,
-	"mp4": true, "mkv": true, "avi": true, "mov": true,
-	"m4v": true, "wmv": true, "flv": true,
-	"mpg": true, "mpeg": true, "webm": true,
-	"xvid": true, "divx": true,
-	"proper": true, "repack": true, "internal": true,
-}
-
-// markierungenBehalten bleiben am Namensende stehen, kleingeschrieben.
+// markierungenBehalten sind Angaben, die am Ende eines Videonamens stehen
+// können (istEndAngabe: wo das Prüfzeichen hingehört).
 var markierungenBehalten = map[string]bool{
 	"h264": true, "h265": true,
 	"x264": true, "x265": true,
@@ -57,16 +44,23 @@ var (
 )
 
 // Bereinigen liefert den bereinigten Namen (ohne Dateiendung) — oder "",
-// wenn nichts Brauchbares übrig bleibt. Dann gilt der alte Name.
-func Bereinigen(ohneEndung string) string {
-	name, behalten := endMarkierungenTrennen(zeichenBereinigen(ohneEndung))
-	if len(behalten) == 0 {
-		return name
-	}
-	if name == "" {
-		return strings.Join(behalten, ".")
-	}
-	return name + "." + strings.Join(behalten, ".")
+// wenn nichts Brauchbares übrig bleibt. Dann gilt der alte Name. Es gelten
+// die Regeln ab Werk (Standard).
+func Bereinigen(ohneEndung string) string { return Standard.Bereinigen(ohneEndung) }
+
+// Bereinigen: der Titel, dahinter genau einmal Prüfzeichen, Auflösung, HDR
+// und Codec, so wie sie im Namen standen (zerlegen.go).
+func (r Regeln) Bereinigen(ohneEndung string) string {
+	z := r.zerlegen(ohneEndung, "")
+	return zusammensetzen(z.titel, z.geprueft, z.aufl, z.hdr, z.codec)
+}
+
+// Ergebnisname ist der Name eines Ergebnisses ohne Endung, bevor der neue
+// Codec dazukommt: der Titel, Auflösung und HDR, ohne Prüfzeichen und ohne
+// den alten Codec ("Film.2019.1080p.WEB-DL.x264" -> "Film.2019.1080p").
+func (r Regeln) Ergebnisname(ohneEndung string) string {
+	z := r.zerlegen(ohneEndung, "")
+	return zusammensetzen(z.titel, false, z.aufl, z.hdr, "")
 }
 
 // zeichenBereinigen lässt Buchstaben und Ziffern jeder Schrift stehen (auch
@@ -83,51 +77,6 @@ func zeichenBereinigen(name string) string {
 	}, name)
 	name = mehrerePunkte.ReplaceAllString(name, ".")
 	return strings.Trim(name, ".")
-}
-
-// endMarkierungenTrennen nimmt die Markierungen vom Namensende: überflüssige
-// fallen weg, behaltene kommen in ihrer Reihenfolge zurück. Stand hinten
-// mindestens eine behaltene, fallen überflüssige auch mitten im Namen weg.
-func endMarkierungenTrennen(name string) (rest string, behalten []string) {
-	for {
-		punkt := strings.LastIndex(name, ".")
-		if punkt == -1 {
-			break
-		}
-		teil := strings.ToLower(name[punkt+1:])
-		if markierungenWeg[teil] {
-			name = name[:punkt]
-			continue
-		}
-		if markierungenBehalten[teil] {
-			behalten = append([]string{teil}, behalten...)
-			name = name[:punkt]
-			continue
-		}
-		break
-	}
-
-	if len(behalten) > 0 && strings.Contains(name, ".") {
-		var teile []string
-		for _, teil := range strings.Split(name, ".") {
-			if teil != "" && !markierungenWeg[strings.ToLower(teil)] {
-				teile = append(teile, teil)
-			}
-		}
-		name = strings.Join(teile, ".")
-	}
-
-	// Besteht der ganze Rest nur noch aus einer Markierung, gilt für ihn dasselbe.
-	if name != "" {
-		klein := strings.ToLower(name)
-		if markierungenWeg[klein] {
-			name = ""
-		} else if markierungenBehalten[klein] {
-			behalten = append([]string{klein}, behalten...)
-			name = ""
-		}
-	}
-	return name, behalten
 }
 
 // Kennungen kennzeichnen alles, was CloudForge selbst erzeugt (seit 0.11.0,

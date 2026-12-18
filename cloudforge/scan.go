@@ -152,9 +152,9 @@ func eigenerOrdner(name string, e kern.Einstellungen) bool {
 //
 // Ein Prüfzeichen (".cf") fällt auch weg (seit 0.28.0): Ein Ergebnis ist
 // gerechnet, nicht gemessen und liegen gelassen.
-func ergebnisName(quellPfad string) string {
+func ergebnisName(quellPfad string, e kern.Einstellungen) string {
 	roh := kennungenEntfernen(namen.OhnePruefzeichen(kern.RohName(quellPfad)))
-	if bereinigt := kennungenEntfernen(namenBereinigen(roh)); bereinigt != "" {
+	if bereinigt := kennungenEntfernen(namensRegeln(e).Ergebnisname(roh)); bereinigt != "" {
 		return bereinigt
 	}
 	if roh != "" {
@@ -170,7 +170,7 @@ func kennungenEntfernen(name string) string { return namen.KennungenEntfernen(na
 // Quelldatei, so wie beim Windows-Pendant. endung ist ".mkv" oder ".mp4"
 // (ergebnisEndung).
 func ZielPfadFuer(quellPfad, endung string, e kern.Einstellungen) string {
-	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad)+zielSuffixFuer(e)+endung)
+	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad, e)+zielSuffixFuer(e)+endung)
 }
 
 // ausgabeOrdnerFuer: wohin das Ergebnis einer Quelle kommt. Liegt die Quelle
@@ -188,7 +188,7 @@ func ausgabeOrdnerFuer(quellPfad string, e kern.Einstellungen) string {
 // UmpackPfadFuer liefert den Ort eines umgepackten Ergebnisses:
 // "film.mp4" mit H.264 wird zu "output/film.h264.mkv" (oder ".mp4").
 func UmpackPfadFuer(quellPfad, videoCodec, endung string, e kern.Einstellungen) string {
-	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad)+umpackSuffix(videoCodec)+endung)
+	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad, e)+umpackSuffix(videoCodec)+endung)
 }
 
 // VorhandenesErgebnis liefert den Pfad eines Ergebnisses, das für diese
@@ -205,7 +205,7 @@ func UmpackPfadFuer(quellPfad, videoCodec, endung string, e kern.Einstellungen) 
 // Namen, gilt die zweite deshalb als erledigt und bleibt unangetastet liegen
 // (Nutzerentscheidung 27.09.2026): lieber das, als ein Ergebnis überschreiben.
 func VorhandenesErgebnis(quellPfad string, e kern.Einstellungen) string {
-	namen := []string{ergebnisName(quellPfad)}
+	namen := []string{ergebnisName(quellPfad, e)}
 	if roh := kern.RohName(quellPfad); roh != namen[0] {
 		namen = append(namen, roh)
 	}

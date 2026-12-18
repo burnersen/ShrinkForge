@@ -75,7 +75,7 @@ First a quick look at the content decides what happens with a file (with `codec=
 |---|---|
 | H.265 in MP4 (with `hvc1` and AAC stereo in front) | nothing, it is finished and stays where it is |
 | H.265 otherwise | only remuxed: right container, `hvc1` tag, AAC stereo in front (plus AAC 5.1 for surround) |
-| H.264 | converted if it gets at least `mindestErsparnisProzent` smaller; otherwise the picture stays, an MKV is remuxed, an MP4 stays and is renamed `NAME.h264.mp4`, so it is not measured again next time |
+| H.264 | converted if it gets at least `mindestErsparnisProzent` smaller; otherwise the picture stays, an MKV is remuxed, an MP4 stays; either way the name gets the mark `.cf` before resolution and codec (`NAME.cf.h264.mp4`), so it is not measured again next time. To convert it anyway, take the `cf` out of the name |
 | AV1 | always converted to H.265, with stricter targets (`wechselZielVMAF`, `wechselZielVMAFPerzentil`) and at most `wechselMaxProzent` (140 %) of the old picture |
 | anything else (MPEG-2, VC-1, XviD …) | always converted, also without saving space |
 
@@ -102,6 +102,8 @@ Data/
 ```
 
 The name says what is inside: `Film.h265.mp4`, with AV1 `Film.av1.mp4`, with MKV ending in `.mkv`. Remuxed files are named after their video format, for example `Film.h264.mp4`. A name never shows a history: when `Film.av1.mp4` is converted to H.265, the result is `Film.h265.mp4`, not `Film.av1.h265.mp4`.
+
+The name of the result is cleaned up: spaces and odd characters become dots, the title stays, behind it resolution and HDR once, then the codec. Words of the list `namensfilter` in the INI (`bluray`, `web`, `dl`, `german`, `10bit`, `dts` ...) are dropped, but only behind the title (after the year, an episode like `S01E01` or the first mark like `1080p`) and only next to another mark or at the very end, so `Charlottes Web (2006) German DL 1080p BluRay x264-GRP.mkv` becomes `Charlottes.Web.2006.1080p.h265.mp4` and no word of a title is lost. The original keeps its name.
 
 The name of the result is tidied up like in NVENCForge: spaces and special characters become dots, details like `720p` go to the end. `My Film (2020) [1080p].mkv` becomes `My.Film.2020.1080p.h265.mp4`. The original keeps its name.
 
@@ -208,7 +210,7 @@ This is how CloudForge is built. It does not replace your own backup of anything
 - **It never computes on the cloud folder:** first copy down, then work, then copy up.
 - **An interrupted upload never looks like a finished result:** files only appear under their real name once complete.
 - **The original only moves once the result has passed the check chain** – and by default it is only moved to `originals/`, not deleted.
-- **Nothing is done twice:** whatever already has a result in `output/` is skipped, and CloudForge does not look into the folders `output/` and `originals/` when you drop a folder. What is already finished stays untouched (the content decides, not the name). An H.264 file that is not worth converting is called `NAME.h264.mp4` afterwards and is not measured again.
+- **Nothing is done twice:** whatever already has a result in `output/` is skipped, and CloudForge does not look into the folders `output/` and `originals/` when you drop a folder. What is already finished stays untouched (the content decides, not the name). A file that is not worth converting carries the mark `.cf` afterwards (`NAME.cf.h264.mp4`) and is not measured again; `.h264` alone only says what is inside.
 - **Space in the cloud is only freed once you delete the `originals/` folders.** Look at a few results first.
 
 ## 🔨 Building it yourself

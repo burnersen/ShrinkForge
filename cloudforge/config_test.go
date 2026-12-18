@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/burnersen/cloudForge/cloudforge/kern"
+	"github.com/burnersen/cloudForge/cloudforge/namen"
 )
 
 // Die Werkswerte sind seit 0.7.1 die Wahl des Nutzers — eine Neuinstallation
@@ -429,5 +430,34 @@ func TestINIMitBittiefe10(t *testing.T) {
 	}
 	if e.Bittiefe != 10 {
 		t.Errorf("Bittiefe 10 erwartet, bekommen %d", e.Bittiefe)
+	}
+}
+
+// Die Filterliste der Namen (seit 0.28.0): ab Werk die Liste des Pakets
+// namen, lesbar und schreibbar, leer heißt keine Wörter.
+func TestNamensfilterLesen(t *testing.T) {
+	e := standardWerte()
+	if !reflect.DeepEqual(e.NamensFilter, namen.StandardFilter) {
+		t.Errorf("ab Werk: %q", e.NamensFilter)
+	}
+	if !strings.Contains(iniText(e), "namensfilter=web, webrip, webdl, dl, bluray") {
+		t.Error("die INI nennt die Liste nicht")
+	}
+	if err := wertUebernehmen(&e, "namensfilter", "BluRay, WEB-DL, sparks"); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.NamensFilter, []string{"bluray", "webdl", "sparks"}) {
+		t.Errorf("gelesen: %q", e.NamensFilter)
+	}
+	ziel := filepath.Base(ZielPfadFuer(filepath.Join("Daten", "Film.2019.German.1080p.BluRay.x264-SPARKS.mkv"), ".mp4", e))
+	if ziel != "Film.2019.German.1080p.h265.mp4" {
+		t.Errorf("mit eigener Liste: %s", ziel)
+	}
+	if err := wertUebernehmen(&e, "namensfilter", ""); err != nil || len(e.NamensFilter) != 0 {
+		t.Errorf("leer: %q (%v)", e.NamensFilter, err)
+	}
+	ab := standardWerte()
+	if ziel := filepath.Base(ZielPfadFuer(filepath.Join("Daten", "Film.2019.German.DL.1080p.BluRay.x264-GRP.mkv"), ".mp4", ab)); ziel != "Film.2019.1080p.h265.mp4" {
+		t.Errorf("ab Werk: %s", ziel)
 	}
 }

@@ -25,7 +25,7 @@ func TestNamenBereinigen(t *testing.T) {
 		{"Film.2019.1080p.WEB-DL.x264", "Film.2019.1080p.x264"},
 		{"Film.2019.720P.HEVC", "Film.2019.720p.hevc"},
 		{"Web.Serie.Folge.1", "Web.Serie.Folge.1"}, // "Web" mitten im Namen bleibt
-		{"Web.Serie.1080p", "Serie.1080p"},         // steht hinten eine behaltene Markierung, fällt es weg
+		{"Web.Serie.1080p", "Web.Serie.1080p"},     // auch wenn hinten eine Angabe steht (bis 0.27.x fiel es weg)
 		{"Schon.Sauber.720p", "Schon.Sauber.720p"},
 		{"..Film..", "Film"},
 		{"1080p", "1080p"},
