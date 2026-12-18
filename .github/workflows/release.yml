@@ -74,6 +74,17 @@ jobs:
       # -trimpath und -ldflags="-s -w": dieselben Schalter wie bei jedem
       # bisher ausgelieferten Programm - keine Pfade des Bau-Rechners im
       # Programm, keine Debug-Tabellen.
+      # Seit 1.4.0: Symbol, Versionsangaben und Manifest (lange Pfade) in
+      # der exe. go-winres schreibt rsrc_windows_*.syso, die go build für
+      # Windows von selbst mitnimmt; Linux bleibt unberührt.
+      - name: Symbol und Versionsangaben (Windows)
+        working-directory: shrinkforge
+        run: |
+          v="${TAG#v}"
+          go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --out rsrc \
+            --arch amd64,arm64 --product-version "$v.0" --file-version "$v.0"
+          ls -la rsrc_windows_*.syso
+
       - name: Bauen
         working-directory: shrinkforge
         run: |

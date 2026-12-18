@@ -205,3 +205,26 @@ func TestStundeFilmTextMitStartwerten(t *testing.T) {
 		}
 	}
 }
+
+// TestBilanzZuruecksetzenBehaeltTempo (seit 1.4.0): die Summen sind weg,
+// das gemessene Tempo bleibt, auch nach dem Speichern.
+func TestBilanzZuruecksetzenBehaeltTempo(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "zustand.json")
+	z, err := ZustandLaden(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z.GesamtGespartBytes, z.GesamtRechenSek, z.GesamtDateien = 5e9, 3600, 4
+	z.Tempo = []TempoProbe{{Bilder: 1000, QuelleBytes: 1e8, RechenSek: 20}}
+	z.BilanzZuruecksetzen()
+	if err := z.Speichern(); err != nil {
+		t.Fatal(err)
+	}
+	neu, err := ZustandLaden(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if neu.GesamtGespartBytes != 0 || neu.GesamtRechenSek != 0 || neu.GesamtDateien != 0 || len(neu.Tempo) != 1 {
+		t.Errorf("nach dem Zurücksetzen: %+v", neu)
+	}
+}

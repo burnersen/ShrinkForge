@@ -138,6 +138,12 @@ func iniAufbau() []iniZeile {
 			"Hoechste Aufloesung des Ergebnisses (kurze Kante), wie maxResolution in\n# NVENCForge: Groesseres Material wird verkleinert, das Seitenverhaeltnis\n# bleibt, vergroessert wird nie. 1080 = hoechstens 1920 x 1080 (hochkant\n# 1080 x 1920). Nachschaerfen siehe nachschaerfen. Erlaubt: 0 (aus, Aufloesung wie die\n# Quelle), 720, 1080, 1440, 2160. Ab Werk 0.\n# Achtung: Mit originalBehandlung=loeschen ist die hoehere Aufloesung danach\n# weg. Was nur umgepackt wird, behaelt seine Aufloesung."},
 		{"nachschaerfen", func(e kern.Einstellungen) string { return zahl(e.Nachschaerfen) },
 			"Nachschaerfen nach dem Verkleinern (seit 0.30.0, cas wie casStrength in\n# NVENCForge): Staerke 0 bis 1, 0 = aus. Gilt nur, wenn maxAufloesung\n# wirklich verkleinert. Ab Werk 0: es kostet viel Zeit (auf der Grafikkarte\n# muss das Bild dafuer zurueck in den Arbeitsspeicher, NVENCForge mass\n# 4K -> 1080p 28 statt 13 s je 90 s Video), auf dem Prozessor erst recht.\n# NVENCForge nimmt 0.4."},
+		{"raenderAbschneiden", func(e kern.Einstellungen) string { return jaNein(e.RaenderAbschneiden) },
+			"Schwarze Raender abschneiden (seit 1.4.0, wie AutoCrop in NVENCForge): ja\n# oder nein, ab Werk nein. Gesucht wird an neun Stellen des Films; geschnitten\n# wird nur, wenn sich zwei Drittel einig sind, mindestens 2 % und hoechstens\n# 50 % der Flaeche wegfallen, nie bei Bild-Untertiteln (PGS, VobSub) und nie,\n# wenn im Balken Untertitel eingebrannt sind. Mit Auto-CQ wird das Ergebnis\n# dabei eher etwas groesser: Ohne Balken misst VMAF nur das echte Bild, und\n# der Film bekommt genau die eingestellte Qualitaet (NVENCForge, gemessen)."},
+		{"festerCRF", func(e kern.Einstellungen) string { return strconv.Itoa(e.FesterCRF) },
+			"Fester Wert statt Auto-CQ auf dem Prozessor (seit 1.4.0, wie \"Fixed CQ\" in\n# NVENCForge): CRF fuer x265 bzw. SVT-AV1, 1 bis 63. 0 = Auto-CQ misst (ab\n# Werk). Ohne Messung zaehlt nur noch die Mindestersparnis. Richtwerte:\n# x265 22, SVT-AV1 30."},
+		{"festerCQ", func(e kern.Einstellungen) string { return strconv.Itoa(e.FesterCQ) },
+			"Fester Wert statt Auto-CQ auf der Grafikkarte (seit 1.4.0): CQ fuer NVENC,\n# 1 bis 51. 0 = Auto-CQ misst (ab Werk). Richtwert: H.265 28, AV1 32."},
 		{"varianceBoost", func(e kern.Einstellungen) string { return jaNein(e.VarianceBoost) },
 			"Variance Boost (SVT-AV1): gibt ruhigen, glatten und dunklen Flaechen (Waende,\n# Haut, Schatten) mehr Bits - genau dort entstehen sonst Kloetzchen und\n# Streifen. Gemessen 26.09.2026 an einem 1080p50-Film: bei gleichem CRF\n# 26 % groesser und +0,56 VMAF; beim VMAF-Ziel waehlt Auto-CQ dafuer einen\n# hoeheren CRF, die Datei wird dann kaum groesser. ja oder nein, ab Werk ja\n# (seit 0.19.0, vorher nein). Mit welcher Einstellung eine Datei entstand,\n# steht im Protokoll."},
 		{"varianceBoostStaerke", func(e kern.Einstellungen) string { return strconv.Itoa(e.VarianceBoostStaerke) },
@@ -416,6 +422,12 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return kommazahl(wert, 0, 99, &e.MindestErsparnisProzent)
 	case "platzReserveGB":
 		return ganzzahl(wert, 0, 10000, &e.PlatzReserveGB)
+	case "raenderAbschneiden":
+		e.RaenderAbschneiden = istJa(wert)
+	case "festerCRF":
+		return ganzzahl(wert, 0, 63, &e.FesterCRF)
+	case "festerCQ":
+		return ganzzahl(wert, 0, 51, &e.FesterCQ)
 	case "vollpruefung":
 		e.Vollpruefung = istJa(wert)
 	case "maxStundenProDatei":

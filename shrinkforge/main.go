@@ -37,7 +37,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "1.3.0"
+const appVersion = "1.4.0"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
@@ -290,6 +290,13 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 		return err
 	}
 	defer freigeben()
+
+	// Solange umgewandelt wird: kein Ruhezustand, und Abmelden oder
+	// Herunterfahren fragt erst (wachhalten_windows.go). Sagt der Mensch
+	// trotzdem ja, endet der Lauf geordnet wie bei Strg+C.
+	ctx, laufAbbrechen := context.WithCancel(ctx)
+	defer laufAbbrechen()
+	defer wachHalten(laufAbbrechen)()
 
 	// Erst jetzt, mit der Sperre in der Hand, ist sicher, dass liegengebliebene
 	// Reste niemandem mehr gehören.

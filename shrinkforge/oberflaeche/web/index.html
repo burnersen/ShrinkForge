@@ -29,18 +29,7 @@
   </nav>
   <div class="wachsen"></div>
   <div class="aussehen">
-    <div class="segment" id="thema" role="group">
-      <button data-thema="hell" data-t="Tag"></button>
-      <button data-thema="dunkel" data-t="Nacht"></button>
-      <button data-thema="system" data-t="System"></button>
-    </div>
-    <div class="akzente" id="akzente">
-      <button data-akzent="orange" title="Orange"></button>
-      <button data-akzent="lila" title="Lila"></button>
-      <button data-akzent="blau" title="Blau"></button>
-      <button data-akzent="gruen" title="Grün"></button>
-      <button data-akzent="rot" title="Rot"></button>
-    </div>
+    <div class="segment thema-wahl symbole" role="group"><button data-thema="hell" data-t-title="Tag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg></button><button data-thema="dunkel" data-t-title="Nacht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg></button><button data-thema="system" data-t-title="Wie das System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg></button></div>
     <div class="zeile">
       <button id="sprache" class="klein" title="Deutsch / English">EN</button>
       <button id="beenden" class="klein gefahr" data-t="Beenden"></button>
@@ -185,6 +174,24 @@
       </details>
     </div>
     <div class="karte">
+      <h2 data-t="Aussehen und Fenster"></h2>
+      <div class="felder">
+        <div class="feldzeile"><span class="name" data-t="Hell oder dunkel"></span><div class="segment thema-wahl symbole" role="group"><button data-thema="hell" data-t-title="Tag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg><span data-t="Tag"></span></button><button data-thema="dunkel" data-t-title="Nacht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg><span data-t="Nacht"></span></button><button data-thema="system" data-t-title="Wie das System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg><span data-t="System"></span></button></div></div>
+        <div class="feldzeile"><span class="name" data-t="Akzentfarbe"></span><div class="akzente akzent-wahl">
+          <button data-akzent="orange" title="Orange"></button>
+          <button data-akzent="lila" title="Lila"></button>
+          <button data-akzent="blau" title="Blau"></button>
+          <button data-akzent="gruen" title="Grün"></button>
+          <button data-akzent="rot" title="Rot"></button>
+        </div></div>
+        <div class="feldzeile"><label for="fensterArt" data-t="Öffnen als"></label><select id="fensterArt">
+          <option value="" data-t="Eigenes Fenster mit Symbol in der Taskleiste (Standard)"></option>
+          <option value="tab" data-t="Tab im Browser"></option>
+        </select></div>
+      </div>
+      <p class="leise" data-t="Das eigene Fenster braucht Edge oder Chrome (unter Windows ist Edge immer da); sonst geht ShrinkForge im Browser auf. Gilt ab dem nächsten Start."></p>
+    </div>
+    <div class="karte">
       <div class="zeile"><h2 data-t="Untertitel-Reiniger (DaVinci)"></h2><span class="wachsen"></span>
         <button id="reinigerStandard" class="klein" data-t="Standard"></button>
         <button id="reinigerSpeichern" class="haupt" data-t="Speichern"></button></div>
@@ -207,6 +214,8 @@
   <section id="s-protokoll" class="seite" hidden>
     <div class="karte">
       <div class="zeile"><h2 data-t="Protokoll von heute"></h2><span class="wachsen"></span>
+        <button id="protokollKopieren" class="klein" data-t="Kopieren"></button>
+        <button id="protokollLeeren" class="klein" data-t="Anzeige leeren"></button>
         <button id="protokollNeu" class="klein" data-t="Neu laden"></button></div>
       <pre id="protokoll" class="zeilen hoch"></pre>
     </div>
@@ -226,10 +235,15 @@
       <table class="fakten"><tbody id="fakten"></tbody></table>
     </div>
     <div class="karte">
+      <div class="zeile"><h2 data-t="Bilanz"></h2><span class="wachsen"></span>
+        <button id="bilanzZuruecksetzen" class="klein" data-t="Bilanz zurücksetzen"></button></div>
+      <p class="leise" data-t="Was unten in der Leiste steht: gespart, umgewandelt, Zeit. Zurücksetzen fängt wieder bei null an; das gemessene Tempo für die Zeitschätzung bleibt."></p>
+    </div>
+    <div class="karte">
       <h2>ShrinkForge</h2>
       <p data-t="Macht Videos kleiner, ohne dass man es sieht: misst je Film mit VMAF, wie stark er sich pressen lässt, mit der NVIDIA-Karte oder dem Prozessor. Dazu DaVinci Resolve, Split und Join."></p>
       <p class="leise"><span data-t="Freie Software unter der GPL-3.0."></span> <a href="https://github.com/burnersen/ShrinkForge" target="_blank" rel="noopener">github.com/burnersen/ShrinkForge</a></p>
-      <p class="leise" data-t="FFmpeg (gyan.dev unter Windows) macht die eigentliche Arbeit, VMAF stammt von Netflix."></p>
+      <p class="leise" data-t="FFmpeg 9.1 (gyan.dev unter Windows, BtbN unter Linux, beide gespiegelt im Release ffmpeg-9.1 von CryptBridge-v2) macht die eigentliche Arbeit, VMAF stammt von Netflix."></p>
     </div>
   </section>
 </main>

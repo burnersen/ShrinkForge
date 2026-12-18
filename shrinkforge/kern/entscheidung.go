@@ -96,6 +96,31 @@ func FesterCRF(e Einstellungen) AutoCQErgebnis {
 	}
 }
 
+// FesterWert (seit 1.4.0, NVENCForges "Fixed CQ"): Ist für den Encoder, der
+// rechnet, ein fester Wert eingestellt (festerCQ auf der Karte, festerCRF auf
+// dem Prozessor), gilt er statt Auto-CQ. Die Mindestersparnis gilt weiter:
+// Wird das Ergebnis nicht genug kleiner, bleibt das Original.
+func FesterWert(e Einstellungen) (AutoCQErgebnis, bool) {
+	wert := e.FesterCRF
+	if AufKarte(e) {
+		wert = e.FesterCQ
+	}
+	if wert <= 0 {
+		return AutoCQErgebnis{}, false
+	}
+	return AutoCQErgebnis{
+		CRF:            wert,
+		ZielErreichbar: true,
+		OhneMessung:    true,
+		Fest:           true,
+		Hinweis:        fmt.Sprintf("fester Wert %d statt Auto-CQ", wert),
+	}, true
+}
+
+// FesterWertGueltig: 0 (Auto-CQ) oder ein Wert, den x265, SVT-AV1 und NVENC
+// annehmen (1 bis 63; x265 und NVENC nehmen bis 51).
+func FesterWertGueltig(wert int) bool { return wert >= 0 && wert <= 63 }
+
 func IstH264(codec string) bool {
 	return strings.EqualFold(strings.TrimSpace(codec), "h264")
 }

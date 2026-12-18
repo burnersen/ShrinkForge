@@ -65,6 +65,9 @@ type Anbindung interface {
 	// Profile, das Herunterfahren und DaVinci.
 	System() Systemstand
 	Bilanz() (Bilanz, error)
+	// BilanzZuruecksetzen (seit 1.4.0) setzt die Summen auf null; das
+	// gemessene Tempo für die Zeitschätzung bleibt.
+	BilanzZuruecksetzen() error
 	Profile() (Profile, error)
 	// ProfilAendern: aktion "speichern", "anwenden", "loeschen" oder
 	// "automatik" (name leer: kein Profil für die Automatik).
@@ -125,6 +128,9 @@ type Pruefung struct {
 	Umpacken  bool    `json:"umpacken"`
 	Grund     string  `json:"grund"`
 	SparMB    float64 `json:"sparMB"`
+	// Raender (seit 1.4.0, nur mit raenderAbschneiden): was abgeschnitten
+	// wird ("1920x800, oben 140 / unten 140 px"), leer wenn nichts.
+	Raender string `json:"raender,omitempty"`
 }
 
 // Werkzeugstand beschreibt ffmpeg und ffprobe.
@@ -134,4 +140,9 @@ type Werkzeugstand struct {
 	Ladbar  bool   `json:"ladbar"` // das Programm kann sie selbst holen
 	Fassung string `json:"fassung"`
 	Hinweis string `json:"hinweis"`
+	// Geprueft ist die gepinnte Fassung, Abweichend sagt, dass im Ordner
+	// eine andere liegt (seit 1.4.0: sie hat Vorrang, der Knopf "Auf die
+	// geprüfte Fassung zurücksetzen" holt die gepinnte wieder).
+	Geprueft   string `json:"geprueft"`
+	Abweichend bool   `json:"abweichend"`
 }

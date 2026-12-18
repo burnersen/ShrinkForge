@@ -14,6 +14,7 @@ package main
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"unsafe"
 )
@@ -65,8 +66,20 @@ func ohneFenster(b *exec.Cmd) {
 	b.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
 
-// seiteOeffnen öffnet die Adresse im Standardbrowser.
-func seiteOeffnen(adresse string) error {
+// seiteOeffnen öffnet die Adresse: als App (seit 1.4.0) im eigenen Fenster
+// von Edge oder Chrome, ohne Adressleiste und mit dem Symbol von
+// ShrinkForge in der Taskleiste; sonst, oder wenn keiner von beiden da ist,
+// im Standardbrowser.
+func seiteOeffnen(adresse string, alsApp bool) error {
+	if alsApp {
+		if browser := appBrowser(); browser != "" {
+			b := exec.Command(browser, "--app="+adresse)
+			if err := b.Start(); err == nil {
+				go b.Wait() // der Browser lebt für sich
+				return nil
+			}
+		}
+	}
 	b := exec.Command("rundll32", "url.dll,FileProtocolHandler", adresse)
 	ohneFenster(b)
 	if err := b.Start(); err != nil {
@@ -74,6 +87,23 @@ func seiteOeffnen(adresse string) error {
 	}
 	go b.Wait() // der Browser lebt für sich
 	return nil
+}
+
+// appBrowser sucht Edge (gehört zu Windows) und sonst Chrome.
+func appBrowser() string {
+	orte := []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LOCALAPPDATA")}
+	for _, programm := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+		for _, ort := range orte {
+			if ort == "" {
+				continue
+			}
+			pfad := filepath.Join(ort, programm)
+			if info, err := os.Stat(pfad); err == nil && !info.IsDir() {
+				return pfad
+			}
+		}
+	}
+	return ""
 }
 
 // FreierPlatzBytes fragt Windows nach dem freien Platz für diesen Benutzer.

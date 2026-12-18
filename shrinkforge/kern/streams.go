@@ -98,6 +98,10 @@ type VideoInfo struct {
 	// umgewandelt, mit Zeile im Protokoll (codec.go, Nutzerwunsch 05.12.2026).
 	DolbyVision       bool
 	DolbyVisionProfil int
+
+	// Zuschnitt (seit 1.4.0, raender.go): die schwarzen Ränder, die vor dem
+	// Messen und Umwandeln abgeschnitten werden; der Nullwert schneidet nichts.
+	Zuschnitt Zuschnitt
 }
 
 // GesamtBitrateKbps ist die Bitrate der ganzen Datei.

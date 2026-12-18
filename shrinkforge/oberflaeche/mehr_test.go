@@ -191,3 +191,52 @@ func TestSplitJoinSchnittstelle(t *testing.T) {
 		t.Errorf("unbekannte Art: %d", w.Code)
 	}
 }
+
+// TestFensterArt (seit 1.4.0): ab Werk eigenes App-Fenster; "tab" bleibt
+// gespeichert, auch über einen neuen Start; Unsinn wird abgelehnt.
+func TestFensterArt(t *testing.T) {
+	a := &scheinAnbindung{}
+	s, pfad := testServer(t, a)
+	if !s.Adresse().AlsApp() {
+		t.Fatal("ab Werk kein App-Fenster")
+	}
+	if w := anfrage(t, s, "POST", "/api/fenster", `{"fenster":"tab"}`, mitSeite); w.Code != 200 {
+		t.Fatalf("tab: %d %s", w.Code, w.Body.String())
+	}
+	if s.Adresse().AlsApp() {
+		t.Error("tab nicht übernommen")
+	}
+	gespeichert, err := AdresseLaden(pfad)
+	if err != nil || gespeichert.AlsApp() || gespeichert.Schluessel != testSchluessel {
+		t.Errorf("gespeichert %+v %v", gespeichert, err)
+	}
+	if w := anfrage(t, s, "POST", "/api/fenster", `{"fenster":"vollbild"}`, mitSeite); w.Code != 400 {
+		t.Errorf("Unsinn: %d", w.Code)
+	}
+	if w := anfrage(t, s, "POST", "/api/fenster", `{"fenster":""}`, mitSeite); w.Code != 200 || !s.Adresse().AlsApp() {
+		t.Errorf("zurück aufs App-Fenster: %d", w.Code)
+	}
+	if w := anfrage(t, s, "GET", "/api/stand", "", mitSeite); !strings.Contains(w.Body.String(), `"fenster":""`) {
+		t.Errorf("stand %s", w.Body.String())
+	}
+}
+
+// TestBilanzZuruecksetzen (seit 1.4.0): geht ohne Lauf, nie während eines.
+func TestBilanzZuruecksetzen(t *testing.T) {
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x") }}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/bilanz/zuruecksetzen", "{}", mitSeite); w.Code != 200 || !a.bilanzWeg {
+		t.Fatalf("ohne Lauf: %d %v", w.Code, a.bilanzWeg)
+	}
+	if runtime.GOOS == "windows" {
+		return // der Lauf unten braucht sh
+	}
+	a.bilanzWeg = false
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, mitSeite); w.Code != 200 {
+		t.Fatalf("Start: %d", w.Code)
+	}
+	defer func() { s.laeufe.Anhalten(); warteAufEnde(t, s.laeufe) }()
+	if w := anfrage(t, s, "POST", "/api/bilanz/zuruecksetzen", "{}", mitSeite); w.Code != 409 || a.bilanzWeg {
+		t.Errorf("während eines Laufs: %d %v", w.Code, a.bilanzWeg)
+	}
+}
