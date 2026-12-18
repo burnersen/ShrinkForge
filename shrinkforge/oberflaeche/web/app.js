@@ -66,9 +66,12 @@ const Reiter = {
     this.aktiv = name;
     for (const b of document.querySelectorAll("#reiter button")) b.classList.toggle("an", b.dataset.reiter === name);
     for (const s of document.querySelectorAll(".seite")) s.hidden = s.id !== "s-" + name;
+    Lauf.kopf(Lauf.letzter);
     if (name === "protokoll") Protokoll.laden();
     if (name === "einstellungen") Einstellungen.laden();
     if (name === "automatik") Automatik.laden();
+    if (name === "davinci") Davinci.zeigen();
+    if (name === "ueber") { System.fakten(); Update.laden(); }
     location.hash = name;
   },
 };
@@ -90,7 +93,25 @@ const Stand = {
     $("zeitplanFehler").hidden = !s.zeitplanFehler;
     $("zeitplanFehler").textContent = s.zeitplanFehler || "";
     this.werkzeuge(s.werkzeuge, s.laden);
+    this.abschalten(s.abschalten || {});
+    System.pillen();
     if (s.vorgemerkt && s.vorgemerkt.length) Umwandeln.vormerkungen(s.vorgemerkt);
+  },
+  // abschalten: "Rechner herunterfahren, wenn fertig" und der Countdown.
+  abschalten(a) {
+    if (document.activeElement !== $("herunterfahren")) $("herunterfahren").checked = !!a.gewuenscht;
+    const h = $("abschaltHinweis");
+    clearTimeout(this.abschaltUhr);
+    if (a.fehler) {
+      h.hidden = false;
+      h.replaceChildren(el("span", { class: "fehler" }, T("Herunterfahren ging nicht:") + " " + a.fehler));
+      return;
+    }
+    if (!a.zaehlt) { h.hidden = true; return; }
+    h.hidden = false;
+    h.replaceChildren(el("b", {}, T("Alles fertig. Der Rechner fährt in {s} Sekunden herunter.", { s: a.rest })), " ",
+      el("button", { class: "haupt klein", onclick: () => Umwandeln.herunterfahren(false) }, T("Abbrechen")));
+    this.abschaltUhr = setTimeout(() => this.laden(), 1000);
   },
   werkzeuge(w, laden) {
     const h = $("werkzeugHinweis");
@@ -114,6 +135,52 @@ const Stand = {
   },
 };
 
+// ---- System: Pillen oben, Bilanz unten, Fakten unter "Über" (seit 1.2.0) -----
+
+const System = {
+  wert: null,
+  async laden() {
+    try { this.wert = await Api.holen("/api/system"); } catch (e) { /* bleibt beim alten */ }
+    this.pillen();
+  },
+  pillen() {
+    const p = [];
+    const sy = this.wert, s = Stand.wert;
+    if (sy) {
+      p.push(sy.karte ? el("span", { class: "pille gut", title: T("Umwandeln mit der Grafikkarte (NVENC)") }, sy.karte)
+        : el("span", { class: "pille", title: T("Keine NVIDIA-Karte gefunden: umgewandelt wird mit dem Prozessor.") }, T("Prozessor · {n} Kerne", { n: sy.kerne })));
+    }
+    if (s && s.werkzeuge) {
+      const w = s.werkzeuge;
+      p.push(w.bereit ? el("span", { class: "pille gut" }, "FFmpeg " + (w.fassung || ""))
+        : el("span", { class: "pille warn" }, T("FFmpeg fehlt")));
+    }
+    if (s && s.laeuft) p.push(el("span", { class: "pille akzent" }, T("Lauf aktiv")));
+    $("pillen").replaceChildren(...p);
+  },
+  async bilanz() {
+    let b;
+    try { b = await Api.holen("/api/bilanz"); } catch (e) { return; }
+    const f = $("fuss");
+    if (!b.dateien) { f.replaceChildren(el("span", {}, T("Noch nichts umgewandelt."))); return; }
+    f.replaceChildren(
+      el("span", {}, T("Insgesamt gespart") + ": ", el("b", {}, groesse(b.gespartBytes))),
+      el("span", {}, T("Umgewandelt") + ": ", el("b", {}, String(b.dateien)), " " + T("Dateien")),
+      el("span", {}, T("Zeit beim Umwandeln") + ": ", el("b", {}, dauer(b.sekunden))));
+  },
+  fakten() {
+    const sy = this.wert || {}, s = Stand.wert || {}, w = s.werkzeuge || {};
+    const zeile = (k, v) => el("tr", {}, el("th", {}, T(k)), el("td", {}, v || "–"));
+    $("fakten").replaceChildren(
+      zeile("ShrinkForge", s.version),
+      zeile("System", sy.system),
+      zeile("Grafikkarte", sy.karte || T("keine NVIDIA-Karte, es rechnet der Prozessor")),
+      zeile("Prozessorkerne", sy.kerne ? String(sy.kerne) : ""),
+      zeile("FFmpeg", w.bereit ? (w.fassung || "") + (w.ordner ? " · " + w.ordner : "") : T("fehlt")),
+      zeile("Adresse gespeichert in", s.adressPfad));
+  },
+};
+
 // ---- Ordnerbrowser ----------------------------------------------------------
 // modus "auswahl": Kreuzchen an Ordnern und Videos (Umwandeln).
 // modus "ordner": nur Ordner, mit "Diesen Ordner wählen" (Automatik).
@@ -121,7 +188,8 @@ const Stand = {
 class Browser {
   constructor(ziel, modus, optionen) {
     this.ziel = ziel; this.modus = modus; this.o = optionen || {};
-    this.pfad = localStorage.getItem("sf.browser." + modus) || "";
+    this.schluessel = "sf.browser." + (this.o.schluessel || modus);
+    this.pfad = localStorage.getItem(this.schluessel) || "";
   }
   async oeffnen(pfad) {
     let liste;
@@ -133,7 +201,7 @@ class Browser {
       return;
     }
     this.pfad = liste.pfad;
-    localStorage.setItem("sf.browser." + this.modus, liste.pfad);
+    localStorage.setItem(this.schluessel, liste.pfad);
     this.zeichnen(liste);
   }
   zeichnen(liste) {
@@ -314,10 +382,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("protokollNeu").addEventListener("click", () => Protokoll.laden());
   setInterval(() => { if (Reiter.aktiv === "protokoll" && !document.hidden) Protokoll.laden(); }, 5000);
   Stand.laden();
+  System.laden();
+  System.bilanz();
   setInterval(() => { if (!document.hidden) Stand.laden(); }, 15000);
+  setInterval(() => { if (!document.hidden) System.bilanz(); }, 60000);
   Umwandeln.start();
+  Davinci.start();
   Automatik.start();
   Einstellungen.start();
   const anfang = location.hash.slice(1);
-  if (["umwandeln", "automatik", "einstellungen", "protokoll"].includes(anfang)) Reiter.zeigen(anfang);
+  if (["umwandeln", "davinci", "automatik", "einstellungen", "protokoll", "ueber"].includes(anfang)) Reiter.zeigen(anfang);
 });

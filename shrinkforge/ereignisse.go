@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -93,13 +94,59 @@ func laufKontext() (context.Context, context.CancelFunc) {
 	return ctx, func() { abbrechen(); aufhoeren() }
 }
 
-// aufStopWarten bricht ab, sobald die Eingabe "stop" sagt oder endet.
+// aufStopWarten bricht ab, sobald die Eingabe "stop" sagt oder endet. Eine
+// Zeile "ohne PFAD" (seit 1.2.0) nimmt eine noch wartende Datei aus der
+// Warteschlange.
 func aufStopWarten(eingabe io.Reader, abbrechen context.CancelFunc) {
 	leser := bufio.NewScanner(eingabe)
+	leser.Buffer(make([]byte, 4096), 64*1024)
 	for leser.Scan() {
-		if strings.TrimSpace(leser.Text()) == "stop" {
+		zeile := strings.TrimSpace(leser.Text())
+		if zeile == "stop" {
 			break
+		}
+		if pfad, ok := strings.CutPrefix(zeile, "ohne "); ok {
+			auslassenWuenschen(pfad)
 		}
 	}
 	abbrechen()
+}
+
+// Wer gerade eine Warteschlange abarbeitet, nimmt "ohne PFAD" entgegen.
+var (
+	auslassenMu sync.Mutex
+	auslassenFn func(pfad string)
+)
+
+// auslassenSetzen meldet die Warteschlange an (nil: keine mehr).
+func auslassenSetzen(f func(pfad string)) {
+	auslassenMu.Lock()
+	defer auslassenMu.Unlock()
+	auslassenFn = f
+}
+
+func auslassenWuenschen(pfad string) {
+	auslassenMu.Lock()
+	defer auslassenMu.Unlock()
+	if auslassenFn != nil {
+		auslassenFn(pfad)
+	}
+}
+
+// Liste nennt der Oberfläche alle Dateien des Laufs mit ihren Grössen.
+func (a *Anzeige) Liste(pfade []string, groessen []int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	dateien := make([]map[string]any, len(pfade))
+	for i, pfad := range pfade {
+		dateien[i] = map[string]any{"pfad": pfad, "bytes": groessen[i]}
+	}
+	a.melden("liste", map[string]any{"dateien": dateien})
+}
+
+// Ausgelassen sagt der Oberfläche, dass eine Datei aus der Schlange ist.
+func (a *Anzeige) Ausgelassen(pfad string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.melden("ausgelassen", map[string]any{"pfad": pfad})
 }

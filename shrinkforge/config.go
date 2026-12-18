@@ -27,7 +27,7 @@ import (
 // Behandlung des Originals nach erfolgreicher Umwandlung.
 const (
 	OriginalVerschieben = "verschieben" // in den originals-Ordner
-	OriginalLoeschen    = "loeschen"    // in den pCloud-Papierkorb
+	OriginalLoeschen    = "loeschen"    // Papierkorb des Systems, sonst der der Cloud
 	OriginalBehalten    = "behalten"    // nichts tun
 )
 
@@ -95,7 +95,7 @@ func iniAufbau() []iniZeile {
 			"Woerter, die aus den Namen der Ergebnisse fallen (seit 0.28.0), mit Komma\n# getrennt. Sie fallen nur hinter dem Titel weg (nach Jahr, Folge S01E01\n# oder der ersten Angabe wie 1080p) und nur neben einer anderen Angabe\n# oder ganz am Ende: \"Charlottes.Web.2006.German.DL.1080p.BluRay\" wird\n# \"Charlottes.Web.2006.1080p\". Aufloesung, Codec und mp4/mkv fallen\n# immer weg und stehen danach genau einmal hinten. Leer = keine Woerter."},
 
 		{"originalBehandlung", func(e kern.Einstellungen) string { return e.OriginalBehandlung },
-			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb der Cloud (spart sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
+			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb (Windows, Linux-Desktop); wo es keinen\n#              gibt (Cloud-Laufwerk, Stick), geloescht - die Cloud hat\n#              ihren eigenen Papierkorb (spart dort sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
 		{"container", func(e kern.Einstellungen) string { return e.Container },
 			"Behaelter (Container) des Ergebnisses: mkv oder mp4. mp4 spielt auf dem\n# iPhone, Apple TV, per AirPlay und im Browser; H.265 bekommt dort die\n# Apple-Kennung hvc1.\n# Ton (seit 0.27.0): 1. AAC Stereo (Standardspur), 2. AAC 5.1 bei\n# Surround, danach die Originalspuren (siehe tonSprache).\n# Seit 0.27.0 wird alles MP4: Ton, den MP4 nicht aufnimmt (DTS, TrueHD,\n# Opus, FLAC), ist dort nur als AAC da; Bild-Untertitel von Blu-ray und DVD\n# kommen als Datei daneben (Film.ger.sup, Infuse und VLC laden sie);\n# Schriften entfallen. Das Protokoll nennt es jeweils.\n# Text-Untertitel kommen ins MP4-Textformat: Text und Zeiten bleiben,\n# Gestaltung faellt weg. Untertitel schalten sich nie von selbst ein,\n# ausser erzwungene (nur fremdsprachige Stellen).\n# Was nur umgepackt wird, wird MP4, wenn sein Bild H.264, H.265 oder AV1 ist.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\",\n# shrinkforge -ausgabe oder shrinkforge -container mkv|mp4|umschalten.\n# Ab Werk mp4 (seit 0.23.1, vorher mkv)."},
 

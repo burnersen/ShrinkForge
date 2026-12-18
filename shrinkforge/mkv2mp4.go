@@ -90,7 +90,7 @@ func Mkv2mp4(ctx context.Context, ordner string, e kern.Einstellungen) error {
 	anz := NeueAnzeige()
 	var bilanz mkv2mp4Bilanz
 	for nummer, pfad := range dateien {
-		anz.Datei(nummer+1, len(dateien), filepath.Base(pfad))
+		anz.Datei(nummer+1, len(dateien), pfad)
 		grund, err := mkvUmpacken(ctx, anz, pfad, ausgabe, e)
 		if ctx.Err() != nil {
 			anz.Zeile("ABGEBROCHEN. Diese Datei ist unangetastet, Fertiges bleibt fertig.")

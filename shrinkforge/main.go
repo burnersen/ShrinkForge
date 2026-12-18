@@ -81,6 +81,8 @@ func starten() error {
 	codec := flag.String("codec", "", "hevc, av1 oder umschalten: Bildformat der Ergebnisse festlegen")
 	ausgabe := flag.Bool("ausgabe", false, "Bildformat und Behaelter abfragen und festlegen")
 	av1NachHEVC := flag.Bool("av1nachhevc", false, "alle AV1-Videos im aktuellen Ordner nach H.265 umwandeln")
+	davinciArt := flag.String("davinci", "", "zerlegen oder zusammen: Videos fuer DaVinci Resolve auseinandernehmen oder wieder zusammenfuegen; split oder join: dasselbe verlustfrei 1:1")
+	davinciWahl := flag.String("wahl", "", "mit -davinci zerlegen/split: JSON-Datei mit den Spuren je Video (von der Oberflaeche)")
 	hilfe := flag.Bool("hilfe", false, "Erklaerung der Aufrufe")
 	flag.BoolVar(&jsonModus, "json", false, "Ereignisse fuer die Oberflaeche ausgeben, Stopp ueber die Eingabe")
 	iniPfad := flag.String("ini", standardINIPfad(), "Pfad zur Einstellungsdatei")
@@ -131,6 +133,15 @@ func starten() error {
 	for _, hinweis := range iniHinweise {
 		fmt.Printf("  %s\n", hinweis)
 	}
+	if *automatik || *hintergrund {
+		var profil string
+		if e, profil, err = automatikProfilAnwenden(*iniPfad, e); err != nil {
+			return err
+		}
+		if profil != "" {
+			fmt.Printf("Profil der Automatik: %s\n", profil)
+		}
+	}
 
 	// Starter, Behälter und Protokoll brauchen kein ffmpeg — das darf auch
 	// gehen, bevor alles Weitere eingerichtet ist.
@@ -175,6 +186,11 @@ func starten() error {
 		defer aufhoeren()
 		return av1NachHEVCStarten(ctx, flag.Args(), e)
 	}
+	if *davinciArt != "" {
+		ctx, aufhoeren := laufKontext()
+		defer aufhoeren()
+		return davinciStarten(ctx, *davinciArt, flag.Args(), *davinciWahl, *iniPfad, e)
+	}
 
 	switch *zeitplan {
 	case "":
@@ -205,7 +221,7 @@ func starten() error {
 	if *analyse {
 		return analyseAusgeben(ctx, pfade, e)
 	}
-	return verarbeitenStarten(ctx, pfade, e, *hintergrund)
+	return verarbeitenStarten(ctx, pfade, e, *hintergrund, *automatik || *hintergrund)
 }
 
 // verarbeitenStarten arbeitet die Warteschlange ab. Nach jeder Datei wird der
@@ -215,7 +231,10 @@ func starten() error {
 // nie gewartet und nie gefragt — gibt es nichts zu tun (Ordner fehlt, weil
 // die pCloud-App nicht läuft; ein anderes ShrinkForge arbeitet; nichts Neues),
 // endet der Lauf still, und der nächste Takt versucht es wieder.
-func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellungen, hintergrund bool) (err error) {
+//
+// automatik (seit 1.2.0): Dateien, die sich eben erst geändert haben (ein
+// Download läuft), bleiben bis zum nächsten Mal liegen (wachsend.go).
+func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellungen, hintergrund, automatik bool) (err error) {
 	if hintergrund {
 		if pfade = vorhandeneOrdner(pfade); len(pfade) == 0 {
 			fmt.Fprintln(os.Stderr, "Automatik-Ordner nicht da (laeuft die pCloud-App?) - nichts zu tun.")
@@ -225,6 +244,12 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 	dateien, err := VideoDateienSuchen(pfade, e)
 	if err != nil {
 		return err
+	}
+	if automatik {
+		var wachsend int
+		if dateien, wachsend = ruhendeDateien(dateien, time.Now(), ruhezeit); wachsend > 0 && !hintergrund {
+			fmt.Printf("%d Datei(en) aendern sich gerade noch (Download?) - sie kommen beim naechsten Mal dran.\n", wachsend)
+		}
 	}
 	if len(dateien) == 0 {
 		if hintergrund {
@@ -319,6 +344,14 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 	defer anz.UebersichtSchliessen()
 
 	schlange := neueDateiSchlange(offen, groessen)
+	anz.Liste(schlange.liste())
+	auslassenSetzen(func(pfad string) {
+		if schlange.auslassen(pfad) {
+			anz.Ausgelassen(pfad)
+			anz.Zeile("Aus der Warteschlange genommen: %s", filepath.Base(pfad))
+		}
+	})
+	defer auslassenSetzen(nil)
 	abgebrochen, vorfahrt := false, false
 	dateienAbarbeiten(ctx, schlange, ablaeufe, func(platzAnzeige *Anzeige, pfad string, ergebnis DateiErgebnis) bool {
 		// Ein Abbruch durch den Nutzer ist kein Fehler der Datei und wird
@@ -486,7 +519,7 @@ func restDauer(groessen []int64, erfahrung Erfahrung) time.Duration {
 
 func zeigeDateiErgebnis(anz *Anzeige, ergebnis DateiErgebnis) {
 	eintrag := ergebnis.Eintrag
-	anz.DateiAbgeschlossen(eintrag.Status, kurzErgebnis(ergebnis))
+	anz.DateiAbgeschlossen(eintrag.Status, kurzErgebnis(ergebnis), ergebnisWerte(eintrag))
 
 	switch eintrag.Status {
 	case StatusErledigt:
@@ -544,6 +577,22 @@ func aenderungText(quelleBytes, ergebnisBytes int64, kurz bool) string {
 
 // kurzErgebnis fasst eine Datei in einer Zeile für den Verlauf der
 // Übersicht zusammen.
+// ergebnisWerte: die Zahlen einer fertigen Datei für die Oberfläche.
+func ergebnisWerte(eintrag Eintrag) map[string]any {
+	w := map[string]any{"vorher": eintrag.QuelleBytes}
+	if eintrag.ErgebnisBytes > 0 {
+		w["nachher"] = eintrag.ErgebnisBytes
+	}
+	if eintrag.Status == StatusErledigt && eintrag.CRF > 0 {
+		w["crf"] = eintrag.CRF
+		w["vmaf"] = eintrag.VMAF
+	}
+	if eintrag.Status != StatusErledigt && eintrag.Status != StatusUmgepackt {
+		w["grund"] = eintrag.Meldung
+	}
+	return w
+}
+
 func kurzErgebnis(ergebnis DateiErgebnis) string {
 	eintrag := ergebnis.Eintrag
 	switch eintrag.Status {
@@ -608,7 +657,7 @@ func analyseAusgeben(ctx context.Context, pfade []string, e kern.Einstellungen) 
 }
 
 func eineDateiAnalysieren(ctx context.Context, anz *Anzeige, nummer, gesamt int, pfad string, e kern.Einstellungen) error {
-	anz.Datei(nummer, gesamt, filepath.Base(pfad))
+	anz.Datei(nummer, gesamt, pfad)
 
 	info, err := kern.KopfdatenLesen(e.FFprobePfad, pfad)
 	if err != nil {
@@ -993,6 +1042,25 @@ AUFRUFE IM TERMINAL
                                  ShrinkForge-Lauf. Vorn kommt eine AAC-Spur
                                  dazu. Was MP4 nicht verlustfrei aufnimmt
                                  (DTS, Bild-Untertitel), bleibt MKV.
+
+  shrinkforge -davinci zerlegen DATEI ...
+                                 fuer DaVinci Resolve: das Bild unveraendert
+                                 als NAME.NoSound.mp4, jede Tonspur so, dass
+                                 Resolve sie liest (sonst AAC), Untertitel
+                                 gereinigt als .srt - alles neben das Original.
+  shrinkforge -davinci zusammen DATEI|ORDNER ...
+                                 fuegt Bild, Ton und Untertitel je Film wieder
+                                 zu NAME.sub.mkv zusammen (nach den Namen).
+                                 Der Reiniger liest untertitel-reiniger.txt
+                                 neben der INI.
+  shrinkforge -davinci split DATEI ...
+                                 verlustfrei 1:1: Bild als NAME.NoSound.mkv
+                                 (MP4 bleibt MP4), jede Tonspur in ihrem
+                                 eigenen Format (.ac3 .dts .m4a ...), jeder
+                                 Untertitel unveraendert (.srt .ass .sup ...).
+  shrinkforge -davinci join DATEI|ORDNER ...
+                                 fuegt die Teile 1:1 zu NAME.joined.mkv
+                                 zusammen, nichts neu gemacht, nichts gereinigt.
 
   shrinkforge -ini PFAD           andere Einstellungsdatei benutzen.
   shrinkforge -hilfe              diese Uebersicht.

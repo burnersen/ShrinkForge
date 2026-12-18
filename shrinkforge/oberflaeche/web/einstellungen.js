@@ -29,6 +29,10 @@ const Einstellungen = {
 
   start() {
     $("einstSpeichern").addEventListener("click", () => this.speichern());
+    $("reinigerSpeichern").addEventListener("click", () => this.reinigerSpeichern($("reiniger").value));
+    $("reinigerStandard").addEventListener("click", () => {
+      if (confirm(T("Die eigene Liste verwerfen und die Standardliste nehmen?"))) this.reinigerSpeichern("");
+    });
     $("adresseKopieren").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("adresse").textContent); melden(T("Kopiert.")); } catch (e) { melden(e.message, true); }
     });
@@ -42,6 +46,17 @@ const Einstellungen = {
     try {
       const e = await Api.holen("/api/einstellungen");
       this.zeigen(e.felder);
+      const r = await Api.holen("/api/reiniger");
+      if (document.activeElement !== $("reiniger")) $("reiniger").value = r.text;
+    } catch (e) { melden(e.message, true); }
+  },
+
+  // Untertitel-Reiniger (seit 1.2.0); leer heißt: zurück zur Standardliste.
+  async reinigerSpeichern(text) {
+    try {
+      const r = await Api.senden("/api/reiniger", { text });
+      $("reiniger").value = r.text;
+      melden(T("Gespeichert."));
     } catch (e) { melden(e.message, true); }
   },
 
@@ -92,6 +107,7 @@ const Einstellungen = {
     try {
       const e = await Api.senden("/api/einstellungen", werte);
       this.zeigen(e.felder);
+      Umwandeln.optionenZeigen(e.felder);
       melden(T("Gespeichert."));
     } catch (e) { melden(e.message, true); }
   },

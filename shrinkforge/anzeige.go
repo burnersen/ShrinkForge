@@ -24,6 +24,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -94,6 +95,7 @@ type platz struct {
 	// Für die Übersicht (bildschirm.go).
 	dateiNummer     int
 	dateiName       string // leer = dieser Platz hat gerade keine Datei
+	dateiPfad       string // wie Datei sie nannte, für die Ereignisse
 	dateiBeginn     time.Time
 	dateiZeilen     []string // Info-Zeile und fertige Schritte der laufenden Datei
 	stand           kern.Stand
@@ -183,10 +185,13 @@ func (a *Anzeige) PlatzFrei() {
 	}
 }
 
-// Datei kündigt die nächste Datei an.
-func (a *Anzeige) Datei(nummer, gesamt int, name string) {
+// Datei kündigt die nächste Datei an. pfad darf ein ganzer Pfad sein (die
+// Oberfläche ordnet ihr Ergebnis damit zu) oder nur der Name.
+func (a *Anzeige) Datei(nummer, gesamt int, pfad string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	name := filepath.Base(pfad)
+	a.dateiPfad = pfad
 
 	kopf := fmt.Sprintf("[%d/%d] %s", nummer, gesamt, name)
 	a.datei = fmt.Sprintf("Datei %d/%d", nummer, gesamt)
@@ -197,7 +202,7 @@ func (a *Anzeige) Datei(nummer, gesamt int, name string) {
 	a.titel(a.datei)
 	a.protokoll.Zeile(kopf) // nennt die Nummer schon selbst
 	a.platz.neueDatei(nummer, name)
-	a.melden("datei", map[string]any{"nummer": nummer, "gesamt": gesamt, "name": name})
+	a.melden("datei", map[string]any{"nummer": nummer, "gesamt": gesamt, "name": name, "pfad": pfad})
 
 	if u := a.uebersicht; u != nil {
 		u.dateiGesamt = gesamt

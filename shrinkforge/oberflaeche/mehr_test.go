@@ -1,0 +1,162 @@
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
+// Copyright (C) 2026 burnersen
+// SPDX-License-Identifier: GPL-3.0-only
+
+package oberflaeche
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+var mitSeite = map[string]string{"Cookie": cookieName + "=" + testSchluessel, "X-ShrinkForge": "1"}
+
+func TestSystemBilanzProfile(t *testing.T) {
+	a := &scheinAnbindung{}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "GET", "/api/system", "", mitSeite); !strings.Contains(w.Body.String(), `"kerne":8`) {
+		t.Errorf("system %s", w.Body.String())
+	}
+	if w := anfrage(t, s, "GET", "/api/bilanz", "", mitSeite); !strings.Contains(w.Body.String(), `"dateien":3`) {
+		t.Errorf("bilanz %s", w.Body.String())
+	}
+	w := anfrage(t, s, "POST", "/api/profile", `{"aktion":"speichern","name":"Filme"}`, mitSeite)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Serien") {
+		t.Errorf("profil %d %s", w.Code, w.Body.String())
+	}
+	if w := anfrage(t, s, "POST", "/api/profile", `{"aktion":"anwenden","name":"falsch"}`, mitSeite); w.Code != 400 {
+		t.Errorf("falsches Profil %d", w.Code)
+	}
+	if strings.Join(a.profil, ",") != "speichern:Filme" {
+		t.Errorf("Aktionen %v", a.profil)
+	}
+}
+
+// Herunterfahren: erst nach dem Ende eines Laufs, nach der Frist, und nur,
+// wenn es noch gewünscht ist.
+func TestHerunterfahrenNachDemLauf(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	alt := abschaltFrist
+	abschaltFrist = 200 * time.Millisecond
+	defer func() { abschaltFrist = alt }()
+
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "true") }, aus: make(chan struct{})}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/herunterfahren", `{"an":true}`, mitSeite); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, mitSeite); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	warteAufEnde(t, s.laeufe)
+	if z := s.abschaltenZeigen(); z["zaehlt"] != true {
+		t.Errorf("zählt nicht: %v", z)
+	}
+	select {
+	case <-a.aus:
+	case <-time.After(5 * time.Second):
+		t.Fatal("nicht heruntergefahren")
+	}
+
+	// Abgebrochen: nach der Frist geschieht nichts.
+	a.aus = make(chan struct{})
+	anfrage(t, s, "POST", "/api/herunterfahren", `{"an":true}`, mitSeite)
+	anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, mitSeite)
+	warteAufEnde(t, s.laeufe)
+	anfrage(t, s, "POST", "/api/herunterfahren", `{"an":false}`, mitSeite)
+	select {
+	case <-a.aus:
+		t.Fatal("trotz Abbrechen heruntergefahren")
+	case <-time.After(500 * time.Millisecond):
+	}
+}
+
+// Eine wartende Datei geht als "ohne PFAD" an den Lauf.
+func TestOhneGehtAnDenLauf(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x; echo \"$x\"") }}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/lauf/ohne", `{"pfad":"/a.mkv"}`, mitSeite); w.Code != 409 {
+		t.Errorf("ohne Lauf: %d", w.Code)
+	}
+	anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, mitSeite)
+	if w := anfrage(t, s, "POST", "/api/lauf/ohne", `{"pfad":"/a b.mkv"}`, mitSeite); w.Code != 200 {
+		t.Fatalf("ohne: %d %s", w.Code, w.Body.String())
+	}
+	warteAufEnde(t, s.laeufe)
+	stand := s.laeufe.Seit(0, 0, nil)
+	gefunden := false
+	for _, e := range stand.Ereignisse {
+		gefunden = gefunden || e.Text == "ohne /a b.mkv"
+	}
+	if !gefunden {
+		t.Errorf("Zeile fehlt: %+v", stand.Ereignisse)
+	}
+}
+
+func TestDavinciSchnittstelle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	ordner := t.TempDir()
+	for _, n := range []string{"a.mkv", "b.mkv", "a.NoSound.mkv", "a.ger.m4a", "notiz.txt"} {
+		os.WriteFile(filepath.Join(ordner, n), nil, 0o644)
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "true") }}
+	s, _ := testServer(t, a)
+	w := anfrage(t, s, "POST", "/api/davinci/spuren", `{"pfade":["`+ordner+`"]}`, mitSeite)
+	var spuren struct {
+		Dateien []struct{ Pfad string }
+	}
+	json.Unmarshal(w.Body.Bytes(), &spuren)
+	if len(spuren.Dateien) != 3 {
+		t.Errorf("spuren %s", w.Body.String())
+	}
+	w = anfrage(t, s, "POST", "/api/davinci/gruppen", `{"pfade":["`+ordner+`"]}`, mitSeite)
+	if !strings.Contains(w.Body.String(), `"bereit":true`) || !strings.Contains(w.Body.String(), "notiz.txt") {
+		t.Errorf("gruppen %s", w.Body.String())
+	}
+	if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"zerlegen","pfade":["`+ordner+`"]}`, mitSeite); w.Code != 200 {
+		t.Fatalf("start %d %s", w.Code, w.Body.String())
+	}
+	warteAufEnde(t, s.laeufe)
+	if len(a.davinciArgs) != 4 || a.davinciArgs[0] != "zerlegen" {
+		t.Errorf("Befehl %v", a.davinciArgs)
+	}
+	if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"quatsch","pfade":["/x"]}`, mitSeite); w.Code != 400 {
+		t.Errorf("falsche Art %d", w.Code)
+	}
+}
+
+// Split und Join gehen wie Zerlegen und Zusammenfügen an das Programm.
+func TestSplitJoinSchnittstelle(t *testing.T) {
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "true") }}
+	s, _ := testServer(t, a)
+	ordner := t.TempDir()
+	video := filepath.Join(ordner, "film.mkv")
+	if err := os.WriteFile(video, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, art := range []string{"split", "join"} {
+		if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"`+art+`","pfade":["`+ordner+`"]}`, mitSeite); w.Code != 200 {
+			t.Fatalf("%s: %d %s", art, w.Code, w.Body)
+		}
+		if a.davinciArgs[0] != art {
+			t.Errorf("Befehl %v", a.davinciArgs)
+		}
+		warteAufEnde(t, s.laeufe)
+	}
+	if w := anfrage(t, s, "POST", "/api/davinci/start", `{"art":"loeschen","pfade":["`+ordner+`"]}`, mitSeite); w.Code != 400 {
+		t.Errorf("unbekannte Art: %d", w.Code)
+	}
+}

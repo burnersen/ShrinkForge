@@ -13,7 +13,6 @@ package main
 
 import (
 	"context"
-	"path/filepath"
 	"sync"
 )
 
@@ -60,7 +59,32 @@ func (s *dateiSchlange) nichtAngefangen() []int64 {
 }
 
 func (s *dateiSchlange) anzahl() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return len(s.pfade)
+}
+
+// auslassen nimmt eine Datei heraus, die noch nicht angefangen ist (seit
+// 1.2.0: das ✕ in der Warteschlange der Oberfläche). Eine angefangene oder
+// unbekannte Datei bleibt, wie sie ist; dann ist das Ergebnis false.
+func (s *dateiSchlange) auslassen(pfad string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := s.weiter; i < len(s.pfade); i++ {
+		if s.pfade[i] == pfad {
+			s.pfade = append(s.pfade[:i:i], s.pfade[i+1:]...)
+			s.groessen = append(s.groessen[:i:i], s.groessen[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
+// liste ist eine Kopie aller Dateien mit ihren Grössen.
+func (s *dateiSchlange) liste() ([]string, []int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.pfade...), append([]int64(nil), s.groessen...)
 }
 
 // stoppen lässt keine neue Datei mehr anfangen; was läuft, läuft zu Ende.
@@ -126,7 +150,7 @@ func platzArbeiten(ctx context.Context, schlange *dateiSchlange, ablauf *Ablauf,
 		if !ok {
 			return
 		}
-		anz.Datei(nummer, schlange.anzahl(), filepath.Base(pfad))
+		anz.Datei(nummer, schlange.anzahl(), pfad)
 		anz.Warteschlange(restDauer(schlange.nichtAngefangen(), ablauf.erfahrung()))
 		ablauf.Naechste = ""
 		if allein {

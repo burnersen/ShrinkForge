@@ -1,6 +1,7 @@
 // ShrinkForge (https://github.com/burnersen/ShrinkForge) - GPL-3.0-only
 // Reiter "Automatik": die Ordner der Automatik (INI quellOrdner, mit |
-// getrennt), "Jetzt abarbeiten" und der Zeitplan.
+// getrennt), "Jetzt abarbeiten", das Profil der Automatik (seit 1.2.0) und
+// der Zeitplan.
 "use strict";
 
 const Automatik = {
@@ -13,12 +14,26 @@ const Automatik = {
     });
     $("autoHinzu").addEventListener("click", () => { $("autoBrowser").hidden = false; this.browser.oeffnen(this.browser.pfad); });
     $("autoJetzt").addEventListener("click", () => Umwandeln.starten({ automatik: true }));
+    $("autoProfil").addEventListener("change", async () => {
+      try {
+        const p = await Api.senden("/api/profile", { aktion: "automatik", name: $("autoProfil").value });
+        Umwandeln.profileLaden(p);
+        melden(T("Gespeichert."));
+      } catch (e) { melden(e.message, true); }
+    });
     $("zeitplan").addEventListener("change", async () => {
       try {
         await Api.senden("/api/zeitplan", { an: $("zeitplan").checked });
       } catch (e) { melden(e.message, true); }
       Stand.laden();
     });
+  },
+
+  // profileZeigen: die Auswahl "Profil der Automatik" (Umwandeln lädt die Liste).
+  profileZeigen(p) {
+    $("autoProfil").replaceChildren(el("option", { value: "" }, T("die Einstellungen, wie sie gerade sind")),
+      ...p.namen.map((n) => el("option", { value: n }, n)));
+    $("autoProfil").value = p.namen.includes(p.automatik) ? p.automatik : "";
   },
 
   async laden() {

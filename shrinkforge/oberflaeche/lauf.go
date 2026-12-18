@@ -51,6 +51,11 @@ type Laeufe struct {
 	ereignisse []Ereignis
 	naechste   int // Nummer des nächsten Ereignisses
 	neu        chan struct{}
+	angehalten bool // "stop" ist geschickt, die Eingabe zu
+
+	// Ende (darf nil sein) erfährt das Ende jedes Laufs mit seinem Code und
+	// ob er angehalten wurde, ausserhalb der Sperre (abschalten.go).
+	Ende func(code int, angehalten bool)
 }
 
 // NeueLaeufe legt die Verwaltung an.
@@ -81,6 +86,7 @@ func (l *Laeufe) Starten(befehl *exec.Cmd, art string) error {
 		return fmt.Errorf("Lauf lässt sich nicht starten: %w", err)
 	}
 	l.befehl, l.eingabe, l.laeuft, l.art, l.beginn = befehl, eingabe, true, art, time.Now()
+	l.angehalten = false
 	l.ereignisse = nil
 	l.dazu(Ereignis{Art: "beginn", Daten: map[string]any{"art": art}})
 	go l.lesen(ausgabe)
@@ -126,7 +132,11 @@ func (l *Laeufe) lesen(ausgabe io.Reader) {
 	l.mu.Lock()
 	l.laeuft = false
 	l.dazu(Ereignis{Art: "ende", Daten: map[string]any{"code": code, "sekunden": int(time.Since(l.beginn).Seconds())}})
+	ende, angehalten := l.Ende, l.angehalten
 	l.mu.Unlock()
+	if ende != nil {
+		ende(code, angehalten)
+	}
 }
 
 // dazu hängt ein Ereignis an und weckt alle, die warten. Der Aufrufer hält l.mu.
@@ -150,6 +160,7 @@ func (l *Laeufe) Anhalten() {
 	}
 	_, _ = io.WriteString(l.eingabe, "stop\n") // endet er gerade selbst, ist das recht
 	_ = l.eingabe.Close()
+	l.angehalten = true
 	befehl := l.befehl
 	l.dazu(Ereignis{Art: "anhalten"})
 	go func() {
