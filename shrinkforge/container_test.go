@@ -86,8 +86,8 @@ func TestVorhandenesErgebnisFindetMP4(t *testing.T) {
 
 func TestStarterListeHatUmschalter(t *testing.T) {
 	liste := starterListe("/home/x/shrinkforge/shrinkforge-fenster.sh")
-	if len(liste) != 4 {
-		t.Fatalf("%d Starter, erwartet 4", len(liste))
+	if len(liste) != 5 {
+		t.Fatalf("%d Starter, erwartet 5", len(liste))
 	}
 	umschalter := liste[3]
 	if umschalter.name != "shrinkforge-container.desktop" ||

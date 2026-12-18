@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -52,8 +53,12 @@ func standardWerte() kern.Einstellungen {
 	heim, _ := os.UserHomeDir()
 	basis := filepath.Join(heim, "shrinkforge")
 	e := kern.Standard()
-	e.FFmpegPfad = filepath.Join(basis, "tools", "ffmpeg")
-	e.FFprobePfad = filepath.Join(basis, "tools", "ffprobe")
+	endung := "" // Windows (seit 1.0.0): ffmpeg.exe, wie werkzeuge.go es auspackt
+	if runtime.GOOS == "windows" {
+		endung = ".exe"
+	}
+	e.FFmpegPfad = filepath.Join(basis, "tools", "ffmpeg"+endung)
+	e.FFprobePfad = filepath.Join(basis, "tools", "ffprobe"+endung)
 	e.ArbeitsOrdner = filepath.Join(basis, "arbeit")
 	e.AusgabeOrdnerName = "output"
 	e.OriginalOrdnerName = "originals"

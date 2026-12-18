@@ -189,6 +189,7 @@ func (a *Anzeige) DateiInfo(quelleBytes int64, geschaetzt time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.quelleBytes, a.dateiSchaetzung = quelleBytes, geschaetzt
+	a.melden("info", map[string]any{"bytes": quelleBytes, "schaetzung": int(geschaetzt.Seconds())})
 }
 
 // Warteschlange nennt die geschätzte Dauer aller Dateien, die noch nicht
@@ -196,6 +197,7 @@ func (a *Anzeige) DateiInfo(quelleBytes int64, geschaetzt time.Duration) {
 func (a *Anzeige) Warteschlange(danach time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.melden("warteschlange", map[string]any{"danach": int(danach.Seconds())})
 	if u := a.uebersicht; u != nil {
 		u.danachSchaetzung = danach
 	}
@@ -208,6 +210,7 @@ func (a *Anzeige) DateiAbgeschlossen(status, kurz string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	a.melden("abgeschlossen", map[string]any{"status": status, "kurz": kurz, "name": a.dateiName})
 	u := a.uebersicht
 	if u == nil {
 		return

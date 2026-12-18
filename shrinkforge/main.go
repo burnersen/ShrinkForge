@@ -28,11 +28,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
@@ -40,7 +39,13 @@ import (
 
 const appVersion = "0.32.0"
 
+// stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
+var stillerLauf bool
+
 func main() {
+	// Windows: ohne Konsole (Doppelklick, Zeitplan) zeigt ein Fehler ein
+	// Meldungsfenster (system_windows.go).
+	keineKonsole := konsoleVorbereiten()
 	err := starten()
 
 	var hinweis Hinweis
@@ -48,8 +53,14 @@ func main() {
 	case err == nil:
 	case errors.As(err, &hinweis):
 		fmt.Printf("\nHINWEIS: %v\n", hinweis)
+		if keineKonsole && !jsonModus && !stillerLauf {
+			fehlerFenster("ShrinkForge", hinweis.Error())
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "\nFEHLER: %v\n", err)
+		if keineKonsole && !jsonModus && !stillerLauf {
+			fehlerFenster("ShrinkForge", err.Error())
+		}
 		os.Exit(1)
 	}
 }
@@ -68,9 +79,13 @@ func starten() error {
 	ausgabe := flag.Bool("ausgabe", false, "Bildformat und Behaelter abfragen und festlegen")
 	av1NachHEVC := flag.Bool("av1nachhevc", false, "alle AV1-Videos im aktuellen Ordner nach H.265 umwandeln")
 	hilfe := flag.Bool("hilfe", false, "Erklaerung der Aufrufe")
+	flag.BoolVar(&jsonModus, "json", false, "Ereignisse fuer die Oberflaeche ausgeben, Stopp ueber die Eingabe")
 	iniPfad := flag.String("ini", standardINIPfad(), "Pfad zur Einstellungsdatei")
+	oberflaecheZeigen := flag.Bool("oberflaeche", false, "die Weboberflaeche starten und im Browser oeffnen")
+	adresse := flag.Bool("adresse", false, "die Adresse der Oberflaeche zeigen (\"-adresse neu\": neuer Schluessel)")
 	flag.Parse()
 
+	stillerLauf = *hintergrund
 	if *hilfe {
 		hilfeAusgeben()
 		return nil
@@ -80,6 +95,15 @@ func starten() error {
 	}
 
 	kopfAusgeben()
+
+	// Die Oberfläche (seit 1.0.0); unter Windows auch ohne jedes Argument,
+	// also beim Doppelklick.
+	if *adresse {
+		return adresseZeigen(*iniPfad, flag.Arg(0) == "neu")
+	}
+	if *oberflaecheZeigen || (runtime.GOOS == "windows" && len(os.Args) == 1) {
+		return oberflaecheStarten(*iniPfad)
+	}
 
 	e, iniHinweise, err := EinstellungenLaden(*iniPfad)
 	if err != nil {
@@ -108,7 +132,7 @@ func starten() error {
 		return AusgabeFestlegen(*iniPfad, e, os.Stdin)
 	}
 	if *protokollZeigen {
-		ctx, aufhoeren := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		ctx, aufhoeren := laufKontext()
 		defer aufhoeren()
 		return ProtokollVerfolgen(ctx, ProtokollOrdner(e), os.Stdout)
 	}
@@ -129,7 +153,7 @@ func starten() error {
 		return mkv2mp4Starten(flag.Args(), e)
 	}
 	if *av1NachHEVC {
-		ctx, aufhoeren := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		ctx, aufhoeren := laufKontext()
 		defer aufhoeren()
 		return av1NachHEVCStarten(ctx, flag.Args(), e)
 	}
@@ -157,7 +181,7 @@ func starten() error {
 	// Fenster schliessen, Strg+C oder Herunterfahren beenden den Lauf
 	// geordnet: die angefangene Datei wird verworfen und aufgeräumt, alles
 	// Fertige bleibt vermerkt.
-	ctx, aufhoeren := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, aufhoeren := laufKontext()
 	defer aufhoeren()
 
 	if *analyse {
@@ -700,11 +724,16 @@ func WerkzeugePruefen(e kern.Einstellungen) error {
 
 // fehlendeBausteine fragt ffmpeg, was es kann, und meldet, was fehlt.
 func fehlendeBausteine(ffmpegPfad string) ([]string, error) {
-	filter, err := exec.Command(ffmpegPfad, "-hide_banner", "-filters").Output()
+	abfrage := func(was string) *exec.Cmd {
+		b := exec.Command(ffmpegPfad, "-hide_banner", was)
+		ohneFenster(b)
+		return b
+	}
+	filter, err := abfrage("-filters").Output()
 	if err != nil {
 		return nil, fmt.Errorf("ffmpeg laesst sich nicht starten: %w", err)
 	}
-	encoder, err := exec.Command(ffmpegPfad, "-hide_banner", "-encoders").Output()
+	encoder, err := abfrage("-encoders").Output()
 	if err != nil {
 		return nil, fmt.Errorf("ffmpeg laesst sich nicht starten: %w", err)
 	}
@@ -878,11 +907,21 @@ func kuerzen(text string, laenge int) string {
 }
 
 func hilfeAusgeben() {
-	fmt.Printf(`ShrinkForge %s - wandelt Videos nach AV1 um und spart Cloud-Platz
+	fmt.Printf(`ShrinkForge %s - wandelt Videos nach H.265 oder AV1 um und spart Platz
 
 AM EINFACHSTEN
-  Videodateien oder ganze Ordner mit der Maus auf das Schreibtisch-Symbol
-  "ShrinkForge: Dateien umwandeln" ziehen. Der Rest geht von allein.
+  Die Oberflaeche: Symbol "ShrinkForge: Oberflaeche" (Windows: Doppelklick
+  auf shrinkforge.exe). Ordner waehlen, pruefen, starten.
+  Oder Videodateien und Ordner mit der Maus auf das Schreibtisch-Symbol
+  "ShrinkForge: Dateien umwandeln" ziehen (Linux).
+
+OBERFLAECHE
+  shrinkforge -oberflaeche        startet die Oberflaeche und oeffnet sie im
+                                 Browser (nur auf diesem Rechner erreichbar,
+                                 feste Adresse mit Schluessel). Laeuft sie
+                                 schon, oeffnet sich nur die Seite.
+  shrinkforge -adresse            zeigt ihre Adresse.
+  shrinkforge -adresse neu        gibt ihr einen neuen Schluessel.
 
 AUFRUFE IM TERMINAL
   shrinkforge DATEI|ORDNER ...    verarbeitet genau das Uebergebene.

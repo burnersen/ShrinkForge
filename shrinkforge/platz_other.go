@@ -2,11 +2,11 @@
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
-//go:build !linux
+//go:build !linux && !windows
 
 package main
 
-// Das Programm läuft im Betrieb ausschliesslich unter Linux. Diese Fassung
+// Das Programm läuft im Betrieb unter Linux und Windows. Diese Fassung
 // gibt es nur, damit sich der Quelltext auf dem Entwicklungsrechner
 // übersetzen und prüfen lässt.
 //

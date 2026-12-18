@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
@@ -74,14 +75,16 @@ WantedBy=timers.target
 }
 
 // ZeitplanSchalten richtet den Zeitplan ein oder entfernt ihn.
+// Unter Windows ist es eine Aufgabe der Aufgabenplanung (aufgabe.go).
 func ZeitplanSchalten(an bool, iniPfad string, e kern.Einstellungen) error {
-	konfig, err := os.UserConfigDir()
-	if err != nil {
-		return fmt.Errorf("Konfigurationsordner nicht ermittelbar: %w", err)
+	if runtime.GOOS == "windows" {
+		return aufgabeSchalten(an, iniPfad, e)
 	}
-	ordner := filepath.Join(konfig, "systemd", "user")
-	dienst := filepath.Join(ordner, zeitplanName+".service")
-	timer := filepath.Join(ordner, zeitplanName+".timer")
+	dienst, timer, err := zeitplanDateien()
+	if err != nil {
+		return err
+	}
+	ordner := filepath.Dir(dienst)
 
 	if !an {
 		return zeitplanAus(dienst, timer)
@@ -131,6 +134,29 @@ func ZeitplanSchalten(an bool, iniPfad string, e kern.Einstellungen) error {
 	fmt.Println("pCloud-App laeuft. Zusehen: Symbol \"ShrinkForge: Protokoll ansehen\".")
 	fmt.Println("Ausschalten:  shrinkforge -zeitplan aus")
 	return nil
+}
+
+// zeitplanDateien sind Dienst und Timer des Benutzerdienstes.
+func zeitplanDateien() (dienst, timer string, err error) {
+	konfig, err := os.UserConfigDir()
+	if err != nil {
+		return "", "", fmt.Errorf("Konfigurationsordner nicht ermittelbar: %w", err)
+	}
+	ordner := filepath.Join(konfig, "systemd", "user")
+	return filepath.Join(ordner, zeitplanName+".service"), filepath.Join(ordner, zeitplanName+".timer"), nil
+}
+
+// zeitplanAn sagt, ob der Zeitplan eingerichtet ist (für die Oberfläche).
+func zeitplanAn() (bool, error) {
+	if runtime.GOOS == "windows" {
+		return aufgabeDa(), nil
+	}
+	_, timer, err := zeitplanDateien()
+	if err != nil {
+		return false, err
+	}
+	_, err = os.Stat(timer)
+	return err == nil, nil
 }
 
 // zeitplanAus hält einen laufenden Hintergrundlauf an (geordnet: die

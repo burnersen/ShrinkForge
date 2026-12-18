@@ -87,7 +87,8 @@ func StarterAnlegen() error {
 		fmt.Println("Keinen Schreibtisch gefunden - die Starter liegen nur im Anwendungsmenue.")
 		return nil
 	}
-	fmt.Println("Auf dem Schreibtisch liegen jetzt vier Symbole:")
+	fmt.Println("Auf dem Schreibtisch liegen jetzt fuenf Symbole:")
+	fmt.Println("  \"ShrinkForge: Oberflaeche\"         - alles im Browser bedienen")
 	fmt.Println("  \"ShrinkForge: Dateien umwandeln\"    - Videos oder Ordner mit der Maus darauf ziehen")
 	fmt.Println("  \"ShrinkForge: Automatik\"            - arbeitet einen festen Ordner ab")
 	fmt.Println("  \"ShrinkForge: Protokoll ansehen\"    - zeigt laufend, was ShrinkForge tut")
@@ -204,6 +205,20 @@ read -r
 
 // starterListe liefert die .desktop-Dateien, immer in derselben Reihenfolge.
 func starterListe(huellePfad string) []starterDatei {
+	// Seit 1.0.0: die Oberfläche im Browser, ohne Terminal. Das Programm
+	// liegt neben der Hülle.
+	programm := filepath.Join(filepath.Dir(huellePfad), "shrinkforge")
+	oberflaeche := `[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ShrinkForge: Oberfläche
+Comment=ShrinkForge im Browser bedienen
+Exec="` + programm + `" -oberflaeche
+Icon=video-x-generic
+Terminal=false
+Categories=AudioVideo;Video;
+`
+
 	// %F uebergibt alle hineingezogenen Dateien und Ordner an das Programm.
 	// Ohne diesen Platzhalter nimmt der Starter nichts entgegen.
 	ziehen := `[Desktop Entry]
@@ -260,5 +275,6 @@ Categories=AudioVideo;Video;
 		{"shrinkforge-automatik.desktop", automatik},
 		{"shrinkforge-protokoll.desktop", protokoll},
 		{"shrinkforge-container.desktop", container},
+		{"shrinkforge-oberflaeche.desktop", oberflaeche},
 	}
 }

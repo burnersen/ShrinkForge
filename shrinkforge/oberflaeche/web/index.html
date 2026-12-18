@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShrinkForge</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="i18n.js" defer></script>
+<script src="app.js" defer></script>
+<script src="umwandeln.js" defer></script>
+<script src="automatik.js" defer></script>
+<script src="einstellungen.js" defer></script>
+</head>
+<body>
+<header class="kopf">
+  <div class="marke"><img src="icon.svg" alt=""><b>ShrinkForge</b> <span id="version" class="leise"></span></div>
+  <nav class="reiter" id="reiter">
+    <button data-reiter="umwandeln" class="an" data-t="Umwandeln"></button>
+    <button data-reiter="automatik" data-t="Automatik"></button>
+    <button data-reiter="einstellungen" data-t="Einstellungen"></button>
+    <button data-reiter="protokoll" data-t="Protokoll"></button>
+  </nav>
+  <div class="rechts">
+    <button id="sprache" class="klein" title="Deutsch / English">EN</button>
+    <button id="beenden" class="klein gefahr" data-t="Beenden"></button>
+  </div>
+</header>
+
+<div id="werkzeugHinweis" class="hinweis" hidden></div>
+<div id="meldung" class="meldung" hidden></div>
+
+<main>
+  <section id="s-umwandeln" class="seite">
+    <div id="lauf" class="karte" hidden>
+      <div class="zeile">
+        <h2 id="laufTitel" data-t="Lauf"></h2>
+        <span class="wachsen"></span>
+        <button id="laufStop" class="gefahr" data-t="Anhalten"></button>
+        <button id="laufSchliessen" class="klein" data-t="Ausblenden" hidden></button>
+      </div>
+      <div id="laufDatei" class="gross"></div>
+      <div id="laufSchritt" class="leise"></div>
+      <div class="balken"><div id="laufBalken"></div></div>
+      <div id="laufZahlen" class="zahlen"></div>
+      <div id="laufMessungen" class="messungen"></div>
+      <ul id="laufFertig" class="fertigliste"></ul>
+      <details>
+        <summary data-t="Alle Zeilen"></summary>
+        <pre id="laufZeilen" class="zeilen"></pre>
+      </details>
+    </div>
+
+    <div class="spalten">
+      <div class="karte">
+        <div class="zeile"><h2 data-t="Videos auswählen"></h2></div>
+        <div id="browser"></div>
+      </div>
+      <div class="karte">
+        <div class="zeile">
+          <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
+          <button id="auswahlLeeren" class="klein" data-t="Leeren"></button>
+        </div>
+        <ul id="auswahl" class="auswahl"></ul>
+        <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen."></p>
+        <div class="zeile knoepfe">
+          <button id="pruefen" data-t="Prüfen"></button>
+          <button id="starten" class="haupt" data-t="Umwandeln starten"></button>
+        </div>
+        <div id="bericht"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-automatik" class="seite" hidden>
+    <div class="karte">
+      <h2 data-t="Automatik-Ordner"></h2>
+      <p class="leise" data-t="Diese Ordner arbeitet die Automatik ab: alles darin, auch in Unterordnern, was sich lohnt."></p>
+      <ul id="autoOrdner" class="auswahl"></ul>
+      <p id="autoLeer" class="leise" data-t="Noch kein Ordner eingetragen."></p>
+      <div class="zeile knoepfe">
+        <button id="autoHinzu" data-t="Ordner hinzufügen"></button>
+        <button id="autoJetzt" class="haupt" data-t="Jetzt abarbeiten"></button>
+      </div>
+      <div id="autoBrowser" hidden></div>
+    </div>
+    <div class="karte">
+      <h2 data-t="Zeitplan"></h2>
+      <p class="leise" data-t="Alle 30 Minuten arbeitet ShrinkForge die Automatik-Ordner von selbst ab, auch ohne diese Seite. Wer am Rechner arbeitet, hat Vorrang."></p>
+      <label class="schalter"><input type="checkbox" id="zeitplan"> <span data-t="Zeitplan an"></span></label>
+      <p id="zeitplanFehler" class="fehler" hidden></p>
+    </div>
+  </section>
+
+  <section id="s-einstellungen" class="seite" hidden>
+    <div class="karte">
+      <div class="zeile"><h2 data-t="Einstellungen"></h2><span class="wachsen"></span>
+        <button id="einstSpeichern" class="haupt" data-t="Speichern"></button></div>
+      <p class="leise" data-t="Gilt ab dem nächsten Lauf. Ein Lauf, der gerade arbeitet, bleibt bei seinen Einstellungen."></p>
+      <div id="einstHaupt" class="felder"></div>
+      <details id="einstMehr">
+        <summary data-t="Für Fortgeschrittene"></summary>
+        <div id="einstRest" class="felder"></div>
+      </details>
+    </div>
+    <div class="karte">
+      <h2 data-t="Adresse dieser Seite"></h2>
+      <p class="leise" data-t="Fest, damit ein Lesezeichen immer passt. Wer die Adresse samt Schlüssel kennt, kann ShrinkForge auf diesem Rechner bedienen; von anderen Geräten ist sie nicht erreichbar."></p>
+      <div class="zeile"><code id="adresse" class="adresse"></code><button id="adresseKopieren" class="klein" data-t="Kopieren"></button></div>
+      <p class="leise"><span data-t="Gespeichert in"></span> <code id="adressPfad"></code>. <span data-t="Im Terminal:"></span> <code>shrinkforge -adresse</code></p>
+      <div class="zeile knoepfe">
+        <label><span data-t="Port"></span> <input id="port" type="number" min="1024" max="65535"></label>
+        <button id="portSetzen" data-t="Port ändern"></button>
+        <button id="schluesselNeu" data-t="Neuer Schlüssel"></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-protokoll" class="seite" hidden>
+    <div class="karte">
+      <div class="zeile"><h2 data-t="Protokoll von heute"></h2><span class="wachsen"></span>
+        <button id="protokollNeu" class="klein" data-t="Neu laden"></button></div>
+      <pre id="protokoll" class="zeilen hoch"></pre>
+    </div>
+  </section>
+</main>
+</body>
+</html>

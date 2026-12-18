@@ -21,7 +21,9 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"math"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +70,9 @@ type anzeigeKern struct {
 
 	plaetze  []*platz // in der Reihenfolge, in der sie angelegt wurden
 	parallel int      // so viele Dateien laufen höchstens gleichzeitig (Plaetze), 0 = eine
+
+	// Seit 1.0.0: Ereignisse für die Oberfläche (ereignisse.go), nil = keine.
+	ereignisse io.Writer
 }
 
 // platz ist alles, was zu genau einer laufenden Datei gehört.
@@ -98,6 +103,7 @@ type platz struct {
 	prognoseBytes   float64 // geglättete Hochrechnung der Ergebnisgrösse
 	quelleBytes     int64
 	dateiSchaetzung time.Duration // für die ganze laufende Datei
+	letzterStand    time.Time     // zuletzt an die Oberfläche gemeldet
 }
 
 // ProtokollSetzen lässt alles, was die Anzeige ausgibt, auch ins Protokoll
@@ -137,6 +143,9 @@ func (a *Anzeige) mehrerePlaetze() bool {
 // NeueAnzeige prüft einmal, wohin geschrieben wird, und richtet sich danach.
 func NeueAnzeige() *Anzeige {
 	kern := &anzeigeKern{amTerminal: schreibtAufTerminal()}
+	if jsonModus {
+		kern.amTerminal, kern.ereignisse = false, os.Stdout
+	}
 	p := &platz{}
 	kern.plaetze = []*platz{p}
 	return &Anzeige{anzeigeKern: kern, platz: p}
@@ -188,6 +197,7 @@ func (a *Anzeige) Datei(nummer, gesamt int, name string) {
 	a.titel(a.datei)
 	a.protokoll.Zeile(kopf) // nennt die Nummer schon selbst
 	a.platz.neueDatei(nummer, name)
+	a.melden("datei", map[string]any{"nummer": nummer, "gesamt": gesamt, "name": name})
 
 	if u := a.uebersicht; u != nil {
 		u.dateiGesamt = gesamt
@@ -217,6 +227,7 @@ func (a *Anzeige) Schritt(nummer, gesamt int, name string) {
 	a.protokolliere(fmt.Sprintf("  %s ...", a.schritt))
 
 	a.platz.neuerSchritt()
+	a.melden("schritt", map[string]any{"nummer": nummer, "gesamt": gesamt, "name": name})
 	switch {
 	case a.uebersicht != nil:
 		a.uebersichtZeichnen()
@@ -233,6 +244,9 @@ func (a *Anzeige) Stand(s kern.Stand) {
 	defer a.mu.Unlock()
 
 	prozent := int(math.Round(begrenzt(s.Anteil) * 100))
+	a.standMelden(s.Anteil, map[string]any{"anteil": begrenzt(s.Anteil), "tempo": s.Tempo,
+		"rest": int(s.Rest.Seconds()), "text": s.Text, "fps": s.BilderProSek,
+		"kbps": s.BitrateKbps, "bytes": s.Bytes, "zeile": standText(s)})
 
 	// Ins Protokoll nur alle 10 % — sonst stünden dort Tausende Zeilen je Film.
 	if stufe := prozent / logStufeProzent; stufe > a.protokollStufe {
@@ -273,6 +287,7 @@ func (a *Anzeige) Messung(crf int, vmaf, mittel float64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	a.melden("messung", map[string]any{"crf": crf, "vmaf": vmaf, "mittel": mittel})
 	if vmaf < 0 {
 		switch {
 		case a.uebersicht != nil:
@@ -309,6 +324,7 @@ func (a *Anzeige) SchrittFertig(ergebnis string) {
 
 	text := fmt.Sprintf("%s (%s)", ergebnis, uhrText(time.Since(a.beginn)))
 	a.schrittLaeuft = false
+	a.melden("fertig", map[string]any{"schritt": a.schritt, "text": text})
 	a.protokolliere(fmt.Sprintf("  %-*s %s", schrittSpalte, a.schritt, text))
 
 	switch {
@@ -331,6 +347,7 @@ func (a *Anzeige) Zeile(format string, werte ...any) {
 
 	text := fmt.Sprintf(format, werte...)
 	a.protokolliere(text)
+	a.melden("zeile", map[string]any{"text": text})
 	if a.uebersicht != nil {
 		for _, zeile := range strings.Split(text, "\n") {
 			a.dateiZeile(zeile)
