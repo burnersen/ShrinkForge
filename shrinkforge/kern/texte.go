@@ -38,6 +38,9 @@ func VMAFZielText(e Einstellungen) string {
 
 // AutoCQText fasst die Wahl von Auto-CQ für die Anzeige zusammen.
 func AutoCQText(a AutoCQErgebnis) string {
+	if a.Fest {
+		return fmt.Sprintf("entfaellt, fester Wert %d (eingestellt statt Auto-CQ)", a.CRF)
+	}
 	if a.OhneMessung {
 		return fmt.Sprintf("entfaellt (zu kurz zum Messen), fester CRF %d", a.CRF)
 	}

@@ -124,6 +124,16 @@ type Einstellungen struct {
 	// Nachschaerfen (seit 0.30.0, bildformat.go): Stärke von cas nach dem
 	// Verkleinern, 0 = aus (Standard), NVENCForge nimmt 0,4.
 	Nachschaerfen float64
+
+	// RaenderAbschneiden (seit 1.4.0, raender.go, NVENCForges autoCrop):
+	// schwarze Ränder vor dem Messen und Umwandeln abschneiden. Standard aus.
+	RaenderAbschneiden bool
+
+	// FesterCRF und FesterCQ (seit 1.4.0, NVENCForges "Fixed CQ"): ein fester
+	// Wert statt Auto-CQ, FesterCRF für den Prozessor (x265, SVT-AV1),
+	// FesterCQ für die Grafikkarte (NVENC). 0 = Auto-CQ misst (Standard).
+	FesterCRF int
+	FesterCQ  int
 	// MessfensterGezielt (seit 0.30.0, fenster.go): die Fenster liegen auf
 	// den schwersten Stellen der Quelle, wie in NVENCForge.
 	MessfensterGezielt bool

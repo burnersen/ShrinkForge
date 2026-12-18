@@ -4,14 +4,21 @@
 
 package main
 
-// ffmpeg und ffprobe für Windows (seit 1.0.0): ein Klick in der Oberfläche
-// holt das gepinnte Paket von gyan.dev, genau das, das auch CryptBridge-v2
-// nimmt (Grösse und SHA-256 fest, erst der eigene Spiegel, dann die Quelle),
-// und packt nur ffmpeg.exe und ffprobe.exe aus. Unter Linux richtet der
-// Installer ffmpeg ein (BtbN), dort gibt es hier nichts zu holen.
+// ffmpeg und ffprobe (seit 1.0.0 Windows, seit 1.4.0 auch Linux): ein
+// Klick in der Oberfläche holt das gepinnte Paket, genau das, das auch
+// CryptBridge-v2 nimmt (Grösse und SHA-256 fest, erst der eigene Spiegel im
+// Release "ffmpeg-9.1" von CryptBridge-v2, dann die Quelle), und packt nur
+// ffmpeg und ffprobe aus.
+//
+// Vorrang hat immer, was im Ordner tools liegt (Nutzerwunsch 18.12.2026):
+// Wer eine andere Fassung hineinlegt, ältere oder neuere, bekommt genau
+// diese. Das Programm tauscht sie nie von selbst; nur der Knopf "Auf die
+// geprüfte Fassung zurücksetzen" holt das gepinnte Paket wieder.
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -23,6 +30,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/ulikunitz/xz"
 )
 
 // WerkzeugPaket ist ein gepinntes ffmpeg-Paket.
@@ -35,23 +44,66 @@ type WerkzeugPaket struct {
 	FFprobe string
 }
 
-// ffmpegPaket: gyan.dev "full build" 9.0.2 (libvmaf, libx265, libsvtav1,
-// NVENC). Werte wie runtime.json von CryptBridge-v2, dessen Release
-// "ffmpeg-9.0.2" der Spiegel ist. Läuft auch auf Windows ARM64 (Emulation).
-var ffmpegPaket = WerkzeugPaket{
-	Fassung: "9.0.2 (gyan.dev)",
-	Groesse: 257736868,
-	SHA256:  "759d0a9831c436a0eb331ad36f236c06cb04aaa0005da46571f0e9d3d9206f6b",
-	Quellen: []string{
-		"https://github.com/burnersen/cryptbridge-v2/releases/download/ffmpeg-9.0.2/ffmpeg-9.0.2-full_build.zip",
-		"https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build.zip",
+// geprueftFassung ist die gepinnte Fassung, so wie ffmpeg -version sie
+// nennt (ffmpegFassungLesen). Weicht die Fassung im Ordner tools davon ab,
+// sagt die Seite es und bietet den Knopf zum Zurücksetzen an.
+const geprueftFassung = "9.1"
+
+const ffmpegSpiegel = "https://github.com/burnersen/cryptbridge-v2/releases/download/ffmpeg-9.1/"
+
+// ffmpegPakete: die Werte von runtime.json in CryptBridge-v2, dessen Release
+// "ffmpeg-9.1" der Spiegel ist. Windows: gyan.dev "full build" 9.1 (libvmaf,
+// libx265, libsvtav1, NVENC), läuft auch auf Windows ARM64 (Emulation).
+// Linux: gyan.dev baut nicht für Linux, darum die statischen GPL-Pakete von
+// BtbN vom Monatsende November 2026 (Zweig release/9.1); BtbN behält seine
+// Monatsend-Pakete für immer.
+var ffmpegPakete = map[string]WerkzeugPaket{
+	"windows": {
+		Fassung: "9.1 (gyan.dev)",
+		Groesse: 264268459,
+		SHA256:  "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
+		Quellen: []string{
+			ffmpegSpiegel + "ffmpeg-9.1-full_build.zip",
+			"https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
+		},
+		FFmpeg:  "/bin/ffmpeg.exe",
+		FFprobe: "/bin/ffprobe.exe",
 	},
-	FFmpeg:  "/bin/ffmpeg.exe",
-	FFprobe: "/bin/ffprobe.exe",
+	"linux/amd64": {
+		Fassung: "9.1 (BtbN)",
+		Groesse: 64532092,
+		SHA256:  "1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173",
+		Quellen: []string{
+			ffmpegSpiegel + "ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz",
+			"https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz",
+		},
+		FFmpeg:  "/bin/ffmpeg",
+		FFprobe: "/bin/ffprobe",
+	},
+	"linux/arm64": {
+		Fassung: "9.1 (BtbN)",
+		Groesse: 54513760,
+		SHA256:  "4d1269102e02fc809d6564c8c914b955e8210c7cda4a0ae6abaa8601a6388c0f",
+		Quellen: []string{
+			ffmpegSpiegel + "ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1.tar.xz",
+			"https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1.tar.xz",
+		},
+		FFmpeg:  "/bin/ffmpeg",
+		FFprobe: "/bin/ffprobe",
+	},
 }
 
-// werkzeugeLadbar: nur unter Windows holt das Programm ffmpeg selbst.
-var werkzeugeLadbar = runtime.GOOS == "windows"
+// ffmpegPaketFuer: das Paket für dieses System; Windows ARM64 nimmt das
+// x64-Paket.
+func ffmpegPaketFuer(goos, goarch string) (WerkzeugPaket, bool) {
+	if goos == "windows" {
+		return ffmpegPakete["windows"], true
+	}
+	p, ok := ffmpegPakete[goos+"/"+goarch]
+	return p, ok
+}
+
+var ffmpegPaket, werkzeugeLadbar = ffmpegPaketFuer(runtime.GOOS, runtime.GOARCH)
 
 // ffmpegFassung nennt die Seite neben dem Knopf.
 var ffmpegFassung = func() string {
@@ -67,7 +119,7 @@ func WerkzeugeHolen(ctx context.Context, ordner string, paket WerkzeugPaket, mel
 	if err := os.MkdirAll(ordner, 0o755); err != nil {
 		return "", "", err
 	}
-	zipPfad := filepath.Join(ordner, "ffmpeg-download.zip")
+	zipPfad := filepath.Join(ordner, "ffmpeg-download"+paketEndung(paket))
 	defer os.Remove(zipPfad)
 
 	var fehler []string
@@ -89,7 +141,12 @@ func WerkzeugeHolen(ctx context.Context, ordner string, paket WerkzeugPaket, mel
 
 	ffmpeg = filepath.Join(ordner, filepath.Base(paket.FFmpeg))
 	ffprobe = filepath.Join(ordner, filepath.Base(paket.FFprobe))
-	if err := auspacken(zipPfad, map[string]string{paket.FFmpeg: ffmpeg, paket.FFprobe: ffprobe}); err != nil {
+	ziele := map[string]string{paket.FFmpeg: ffmpeg, paket.FFprobe: ffprobe}
+	auspacker := auspacken
+	if paketEndung(paket) == ".tar.xz" {
+		auspacker = tarXZAuspacken
+	}
+	if err := auspacker(zipPfad, ziele); err != nil {
 		return "", "", err
 	}
 	return ffmpeg, ffprobe, nil
@@ -174,12 +231,68 @@ func auspacken(zipPfad string, ziele map[string]string) error {
 	return nil
 }
 
+// paketEndung: ".tar.xz" für die Linux-Pakete, sonst ".zip".
+func paketEndung(paket WerkzeugPaket) string {
+	if len(paket.Quellen) > 0 && strings.HasSuffix(paket.Quellen[0], ".tar.xz") {
+		return ".tar.xz"
+	}
+	return ".zip"
+}
+
+// tarXZAuspacken: wie auspacken, für die .tar.xz-Pakete von BtbN.
+func tarXZAuspacken(pfad string, ziele map[string]string) error {
+	datei, err := os.Open(pfad)
+	if err != nil {
+		return err
+	}
+	defer datei.Close()
+	entpackt, err := xz.NewReader(bufio.NewReader(datei))
+	if err != nil {
+		return err
+	}
+	archiv := tar.NewReader(entpackt)
+	gefunden := map[string]bool{}
+	for {
+		kopf, err := archiv.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if kopf.Typeflag != tar.TypeReg {
+			continue
+		}
+		for endung, ziel := range ziele {
+			if gefunden[endung] || !strings.HasSuffix(kopf.Name, endung) {
+				continue
+			}
+			if err := dateiSchreiben(archiv, ziel); err != nil {
+				return err
+			}
+			gefunden[endung] = true
+		}
+	}
+	for endung := range ziele {
+		if !gefunden[endung] {
+			return errors.New("im Paket fehlt " + endung)
+		}
+	}
+	return nil
+}
+
 func eintragSchreiben(eintrag *zip.File, ziel string) error {
 	quelle, err := eintrag.Open()
 	if err != nil {
 		return err
 	}
 	defer quelle.Close()
+	return dateiSchreiben(quelle, ziel)
+}
+
+// dateiSchreiben legt den Inhalt erst neben dem Ziel an und schiebt ihn dann
+// an seinen Platz: ein abgebrochenes Auspacken lässt das alte ffmpeg stehen.
+func dateiSchreiben(quelle io.Reader, ziel string) error {
 	neu := ziel + ".neu"
 	datei, err := os.OpenFile(neu, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {

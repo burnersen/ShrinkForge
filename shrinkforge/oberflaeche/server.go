@@ -358,6 +358,12 @@ func (s *Server) apiZeitplan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiWerkzeugeLaden(w http.ResponseWriter, r *http.Request) {
+	// Nicht unter einem laufenden Lauf tauschen: unter Windows liesse sich
+	// ein laufendes ffmpeg.exe ohnehin nicht ersetzen.
+	if s.laeufe.Laeuft() {
+		fehlerAntwort(w, http.StatusConflict, errLaeuft)
+		return
+	}
 	s.werkzeugMu.Lock()
 	if s.werkzeugLaedt {
 		s.werkzeugMu.Unlock()
@@ -428,7 +434,19 @@ func (s *Server) apiAdresse(w http.ResponseWriter, r *http.Request) {
 	jsonAntwort(w, map[string]string{"adresse": neu.URL()})
 }
 
+// errNochAmUmwandeln: Beenden ohne "abbrechen", während ein Lauf arbeitet
+// (seit 1.4.0). Die Seite fragt dann nach.
+var errNochAmUmwandeln = errors.New("es wird noch umgewandelt")
+
 func (s *Server) apiBeenden(w http.ResponseWriter, r *http.Request) {
+	var wunsch struct {
+		Abbrechen bool `json:"abbrechen"`
+	}
+	_ = jsonLesen(r, &wunsch) // ein leerer Rumpf heisst: nicht abbrechen
+	if s.laeufe.Laeuft() && !wunsch.Abbrechen {
+		fehlerAntwort(w, http.StatusConflict, errNochAmUmwandeln)
+		return
+	}
 	jsonAntwort(w, map[string]bool{"ok": true})
 	if s.Beenden != nil {
 		go func() {

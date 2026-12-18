@@ -171,7 +171,8 @@ func lohntNichtVorab(info VideoInfo, e Einstellungen) Uebersprungen {
 	if unter720p(info.Breite, info.Hoehe) {
 		return KleineAufloesung
 	}
-	if info.DauerSek < mindestDauerSek {
+	// Mit festem Wert (seit 1.4.0) wird nicht gemessen: kurz ist dann egal.
+	if _, fest := FesterWert(e); info.DauerSek < mindestDauerSek && !fest {
 		return ZuKurz
 	}
 	// Die Untergrenze richtet sich nach der Grösse des ERGEBNISSES (seit

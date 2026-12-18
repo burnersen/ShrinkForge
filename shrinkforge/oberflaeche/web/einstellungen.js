@@ -5,6 +5,13 @@
 "use strict";
 
 // Die wichtigsten Einstellungen, in dieser Reihenfolge. wahl: feste Werte.
+// festeWahl: 0 = Auto-CQ, dann die festen Werte von bis.
+function festeWahl(von, bis, auto, art) {
+  const wahl = [["0", auto]];
+  for (let w = von; w <= bis; w++) wahl.push([String(w), art + " " + w]);
+  return wahl;
+}
+
 const Hauptfelder = [
   { s: "codec", name: "Bildformat", wahl: [["hevc", "H.265 (HEVC)"], ["av1", "AV1"]] },
   { s: "container", name: "Behälter", wahl: [["mp4", "MP4"], ["mkv", "MKV"]] },
@@ -17,6 +24,10 @@ const Hauptfelder = [
   { s: "tonArt", name: "Ton", wahl: [["beides", "AAC vorn + alle Originale 1:1 (Standard)"], ["kopieren", "nur 1:1 kopieren"], ["aac", "nur AAC, spielt überall"]] },
   { s: "tonSprache", name: "Sprache des Standardtons" },
   { s: "bittiefe", name: "Bittiefe", wahl: [["10", "10 Bit"], ["8", "8 Bit"]] },
+  // Seit 1.4.0 (NVENCForges AutoCrop und "Fixed CQ"), beide ab Werk aus.
+  { s: "raenderAbschneiden", name: "Schwarze Ränder", wahl: [["nein", "bleiben (Standard)"], ["ja", "abschneiden"]] },
+  { s: "festerCRF", name: "Qualität (Prozessor)", wahl: festeWahl(14, 40, "Auto-CQ misst (Standard)", "CRF") },
+  { s: "festerCQ", name: "Qualität (Grafikkarte)", wahl: festeWahl(16, 40, "Auto-CQ misst (Standard)", "CQ") },
   { s: "parallelDateien", name: "Dateien gleichzeitig" },
   { s: "ausgabeOrdnerName", name: "Ergebnisordner" },
   { s: "originalOrdnerName", name: "Ordner der Originale" },

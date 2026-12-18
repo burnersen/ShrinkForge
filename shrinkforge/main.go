@@ -291,6 +291,13 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 	}
 	defer freigeben()
 
+	// Solange umgewandelt wird: kein Ruhezustand, und Abmelden oder
+	// Herunterfahren fragt erst (wachhalten_windows.go). Sagt der Mensch
+	// trotzdem ja, endet der Lauf geordnet wie bei Strg+C.
+	ctx, laufAbbrechen := context.WithCancel(ctx)
+	defer laufAbbrechen()
+	defer wachHalten(laufAbbrechen)()
+
 	// Erst jetzt, mit der Sperre in der Hand, ist sicher, dass liegengebliebene
 	// Reste niemandem mehr gehören.
 	reste := ArbeitsresteEntfernen(e.ArbeitsOrdner)

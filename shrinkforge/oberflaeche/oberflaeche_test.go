@@ -474,13 +474,55 @@ func TestKeinUpdateWaehrendEinesLaufs(t *testing.T) {
 		t.Fatalf("Start: %d", w.Code)
 	}
 	defer func() { s.laeufe.Anhalten(); warteAufEnde(t, s.laeufe) }()
-	for _, ziel := range []string{"/api/update/start", "/api/update/zurueck"} {
+	for _, ziel := range []string{"/api/update/start", "/api/update/zurueck", "/api/werkzeuge/laden"} {
 		if w := anfrage(t, s, "POST", ziel, "", kopf); w.Code != 409 {
 			t.Errorf("%s während eines Laufs: %d", ziel, w.Code)
 		}
 	}
 	if a.zurueck || a.neustart {
 		t.Error("trotz Lauf getauscht")
+	}
+}
+
+// TestBeendenFragtWaehrendEinesLaufs (seit 1.4.0): Beenden ohne
+// "abbrechen" sagt während eines Laufs nein; mit "abbrechen" ist Schluss.
+// Ohne Lauf geht es gleich.
+func TestBeendenFragtWaehrendEinesLaufs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x") }}
+	s, _ := testServer(t, a)
+	beendet := make(chan struct{}, 3)
+	s.Beenden = func() { beendet <- struct{}{} }
+	kopf := map[string]string{"Cookie": cookieName + "=" + testSchluessel, "X-ShrinkForge": "1"}
+
+	if w := anfrage(t, s, "POST", "/api/beenden", "{}", kopf); w.Code != 200 {
+		t.Fatalf("ohne Lauf: %d", w.Code)
+	}
+	<-beendet
+
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, kopf); w.Code != 200 {
+		t.Fatalf("Start: %d", w.Code)
+	}
+	defer func() { s.laeufe.Anhalten(); warteAufEnde(t, s.laeufe) }()
+	for _, koerper := range []string{"", "{}", `{"abbrechen":false}`} {
+		if w := anfrage(t, s, "POST", "/api/beenden", koerper, kopf); w.Code != 409 {
+			t.Errorf("Beenden %q während eines Laufs: %d", koerper, w.Code)
+		}
+	}
+	select {
+	case <-beendet:
+		t.Fatal("trotz Lauf beendet")
+	case <-time.After(500 * time.Millisecond):
+	}
+	if w := anfrage(t, s, "POST", "/api/beenden", `{"abbrechen":true}`, kopf); w.Code != 200 {
+		t.Fatalf("mit abbrechen: %d", w.Code)
+	}
+	select {
+	case <-beendet:
+	case <-time.After(5 * time.Second):
+		t.Fatal("nicht beendet")
 	}
 }
 

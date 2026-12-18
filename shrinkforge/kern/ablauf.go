@@ -182,12 +182,26 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		anz.SchrittFertig("entfaellt")
 		return umpacken(ctx, a, warumBleibt{UmpackGrund(a.Kandidat, e), BleibtSchon, 0}, vorDemWandeln)
 	}
+	// Schwarze Ränder (seit 1.4.0, raender.go) vor dem Messen: VMAF soll nur
+	// das echte Bild sehen.
+	if e.RaenderAbschneiden {
+		info = raenderAnwenden(ctx, anz, a.Quelle, info, e)
+		if ctx.Err() != nil {
+			return Ergebnis{}, fehlschlag("", ErrAbgebrochen)
+		}
+	}
 	var autoCQ AutoCQErgebnis
 	var err error
-	if a.Kandidat.OhneMessung {
+	fest, istFest := FesterWert(e)
+	switch {
+	case istFest:
+		autoCQ = fest
+	case a.Kandidat.OhneMessung:
 		autoCQ = FesterCRF(e)
-	} else if autoCQ, err = CRFFinden(ctx, a.Quelle, info, a.Arbeitsplatz, e, anz.Messung); err != nil {
-		return Ergebnis{}, fehlschlag("Qualitaetsmessung fehlgeschlagen", err)
+	default:
+		if autoCQ, err = CRFFinden(ctx, a.Quelle, info, a.Arbeitsplatz, e, anz.Messung); err != nil {
+			return Ergebnis{}, fehlschlag("Qualitaetsmessung fehlgeschlagen", err)
+		}
 	}
 	anz.SchrittFertig(AutoCQText(autoCQ))
 	if autoCQ.Gezielt {
@@ -320,6 +334,22 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 	}
 	anz.SchrittFertig("alles in Ordnung")
 	return Ergebnis{Ausgang: Umgewandelt, Datei: lokalesErgebnis, Endung: endung, Bytes: ergebnisBytes, AutoCQ: autoCQ}, nil
+}
+
+// raenderAnwenden sucht die Ränder und trägt den Schnitt in info ein; was
+// gefunden wurde oder warum nicht, steht im Protokoll.
+func raenderAnwenden(ctx context.Context, anz Melder, quelle string, info VideoInfo, e Einstellungen) VideoInfo {
+	pruefling := info
+	pruefling.Pfad = quelle
+	z, warum := RaenderFinden(ctx, e.FFmpegPfad, pruefling)
+	if !z.Gesetzt() {
+		anz.Zeile("  Ränder: das ganze Bild bleibt (%s).", warum)
+		return info
+	}
+	info.Zuschnitt = z
+	anz.Zeile("  Ränder: schwarze Balken gefunden, abgeschnitten %s -> %dx%d (%.0f %% weniger Bildpunkte).",
+		z.Beschreibung(info.Breite, info.Hoehe), z.Breite, z.Hoehe, z.WegProzent(info.Breite, info.Hoehe))
+	return info
 }
 
 // endungWaehlen entscheidet, ob das Ergebnis MKV oder MP4 wird

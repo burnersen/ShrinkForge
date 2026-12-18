@@ -20,13 +20,16 @@ ZIEL="$HOME/shrinkforge"
 WERKZEUGE="$ZIEL/tools"
 QUELLE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ffmpeg kommt von BtbN - dieselbe Quelle, die NVENCForge unter Windows nutzt.
-# Das ffmpeg aus den Paketquellen von Ubuntu taugt NICHT: ihm fehlt libvmaf,
-# ohne das die Qualitaetsmessung nicht geht (geprueft auf Ubuntu 26.04).
-BTBN_API="https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest"
-BTBN_LADEN="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
-# Mit dieser Fassung wurden die Qualitaetswerte gemessen.
-BEVORZUGTE_FASSUNG="8.1"
+# ffmpeg ist gepinnt (seit 1.4.0, Nutzerwunsch 18.12.2026: nur geprueft
+# und stabil, keine Betas, nie "latest"): FFmpeg 9.1, die statischen
+# GPL-Pakete von BtbN vom Monatsende November 2026, dieselben Dateien wie im
+# Programm (werkzeuge.go) und in CryptBridge-v2 (runtime.json). Erst der
+# eigene Spiegel, dann BtbN; genommen wird nur eine Datei mit genau dieser
+# Pruefsumme. Das ffmpeg aus den Paketquellen von Ubuntu taugt NICHT: ihm
+# fehlt libvmaf, ohne das die Qualitaetsmessung nicht geht.
+FFMPEG_FASSUNG="9.1"
+FFMPEG_SPIEGEL="https://github.com/burnersen/cryptbridge-v2/releases/download/ffmpeg-9.1"
+FFMPEG_BTBN="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45"
 
 AUFRAEUMEN=""
 trap '[ -n "$AUFRAEUMEN" ] && rm -rf "$AUFRAEUMEN"' EXIT
@@ -79,6 +82,7 @@ else
 fi
 command -v tar >/dev/null 2>&1 || fehler "tar fehlt." "  sudo apt install tar"
 command -v xz  >/dev/null 2>&1 || fehler "xz fehlt (zum Entpacken von ffmpeg)." "  sudo apt install xz-utils"
+command -v sha256sum >/dev/null 2>&1 || fehler "sha256sum fehlt (zum Pruefen von ffmpeg)." "  sudo apt install coreutils"
 ok "$LADER, tar und xz sind da"
 
 # ---------------------------------------------------------------------------
@@ -148,10 +152,6 @@ ffmpeg_taugt() {
         && grep -q libsvtav1 <<<"$encoder"
 }
 
-text_laden() {
-    if [ "$LADER" = "curl" ]; then curl -fsSL "$1"; else wget -qO- "$1"; fi
-}
-
 datei_laden() {
     if [ "$LADER" = "curl" ]; then
         curl -fL --progress-bar -o "$2" "$1"
@@ -160,28 +160,32 @@ datei_laden() {
     fi
 }
 
-# Sucht die passende ffmpeg-Fassung: bevorzugt 8.1, sonst die neueste
-# stabile. Nie die "master"-Fassung - das ist ein Entwicklungsstand, der
-# schon einmal eine Option entfernt hat, auf die sich das Programm verliess.
-ffmpeg_adresse() {
-    local bevorzugt namen neueste
-    bevorzugt="ffmpeg-n${BEVORZUGTE_FASSUNG}-latest-${BTBN_SYSTEM}-gpl-${BEVORZUGTE_FASSUNG}.tar.xz"
-    namen=$(text_laden "$BTBN_API" 2>/dev/null \
-        | grep -o "ffmpeg-n[0-9][0-9.]*-latest-${BTBN_SYSTEM}-gpl-[0-9.]*\.tar\.xz" \
-        | sort -u) || true
+# Das gepinnte Paket fuer diesen Rechnertyp: Name, Groesse, SHA-256.
+ffmpeg_paket() {
+    case "$BTBN_SYSTEM" in
+        linux64)
+            FFMPEG_DATEI="ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"
+            FFMPEG_SHA256="1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173" ;;
+        linuxarm64)
+            FFMPEG_DATEI="ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1.tar.xz"
+            FFMPEG_SHA256="4d1269102e02fc809d6564c8c914b955e8210c7cda4a0ae6abaa8601a6388c0f" ;;
+    esac
+}
 
-    if grep -qxF "$bevorzugt" <<<"$namen"; then
-        echo "$BTBN_LADEN/$bevorzugt"
-        return
-    fi
-    neueste=$(sort -V <<<"$namen" | tail -1)
-    if [ -n "$neueste" ]; then
-        echo "$BTBN_LADEN/$neueste"
-        return
-    fi
-    # GitHub hat nicht geantwortet (etwa zu viele Anfragen) - dann den
-    # bekannten Namen direkt versuchen.
-    echo "$BTBN_LADEN/$bevorzugt"
+# Laedt das Paket nach $1: erst vom Spiegel, dann von BtbN, jedes Mal mit
+# Pruefsumme. Eine falsche Datei wird verworfen.
+ffmpeg_laden() {
+    local ziel="$1" quelle
+    for quelle in "$FFMPEG_SPIEGEL/$FFMPEG_DATEI" "$FFMPEG_BTBN/$FFMPEG_DATEI"; do
+        rm -f "$ziel"
+        echo "    von $quelle"
+        if datei_laden "$quelle" "$ziel" \
+            && [ "$(sha256sum "$ziel" | cut -d' ' -f1)" = "$FFMPEG_SHA256" ]; then
+            return 0
+        fi
+        echo "    (diese Quelle ging nicht oder die Pruefsumme stimmt nicht)"
+    done
+    return 1
 }
 
 schritt "Pruefe ffmpeg"
@@ -189,16 +193,16 @@ schritt "Pruefe ffmpeg"
 if ffmpeg_taugt "$WERKZEUGE/ffmpeg" && [ -x "$WERKZEUGE/ffprobe" ]; then
     ok "schon da und tauglich: $("$WERKZEUGE/ffmpeg" -hide_banner -version | head -1 | cut -d' ' -f1-3)"
 else
-    ADRESSE=$(ffmpeg_adresse)
-    echo "    Lade $(basename "$ADRESSE")"
-    echo "    (rund 140 MB - je nach Leitung einige Sekunden bis Minuten)"
+    ffmpeg_paket
+    echo "    Lade FFmpeg $FFMPEG_FASSUNG ($FFMPEG_DATEI)"
+    echo "    (rund 60 MB - je nach Leitung einige Sekunden bis Minuten)"
 
     AUFRAEUMEN=$(mktemp -d "$ZIEL/.installation-XXXXXX") \
         || fehler "Kein Platz fuer die Zwischendateien in $ZIEL."
 
-    datei_laden "$ADRESSE" "$AUFRAEUMEN/ffmpeg.tar.xz" \
+    ffmpeg_laden "$AUFRAEUMEN/ffmpeg.tar.xz" \
         || fehler "Herunterladen fehlgeschlagen." \
-                  "Adresse: $ADRESSE" \
+                  "Datei: $FFMPEG_DATEI" \
                   "Bitte die Internetverbindung pruefen."
     tar -xJf "$AUFRAEUMEN/ffmpeg.tar.xz" -C "$AUFRAEUMEN" \
         || fehler "Entpacken fehlgeschlagen - die Datei ist vermutlich unvollstaendig."
