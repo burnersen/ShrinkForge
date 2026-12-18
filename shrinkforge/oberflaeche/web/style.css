@@ -1,4 +1,5 @@
 /* ShrinkForge (https://github.com/burnersen/ShrinkForge) - GPL-3.0-only */
+[hidden] { display: none !important; }
 /* Seit 1.2.0 im Stil von NVENCForgeGUI: dunkel, Seitenleiste links, Pillen
    oben. Tag/Nacht über data-thema, die Akzentfarbe über data-akzent. */
 :root, [data-thema="dunkel"] {
@@ -187,3 +188,40 @@ details summary { cursor: pointer; color: var(--akzent); margin: .6em 0; }
 .gruppe.nicht { color: var(--leise); }
 .gruppe ul { margin: .2em 0 0; padding-left: 1.3em; font-size: .9em; color: var(--leise); }
 .spuren td:nth-child(2), .spuren td:nth-child(3), .spuren td:nth-child(6), .spuren td:nth-child(7) { white-space: nowrap; }
+
+/* Seit 1.3.0: Werkzeugleiste, Warteschlange in der Mitte, Optionen rechts,
+   Ordnerbrowser als Fenster, Statusleiste unten (wie HandBrake und die alte
+   NVENCForgeGUI). */
+.werkzeugleiste { display: flex; gap: .6em; align-items: center; flex-wrap: wrap; margin-bottom: 1em;
+  padding: .7em .9em; background: var(--karte); border: 1px solid var(--linie); border-radius: var(--rund);
+  position: sticky; top: 3.4em; z-index: 1; }
+button.gross { padding: .55em 1.3em; font-size: 1em; }
+button.haupt-umriss { border-color: var(--akzent); color: var(--akzent); font-weight: 600; background: var(--akzent-hell); }
+.arbeitsflaeche { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1em; align-items: start; }
+@media (max-width: 1100px) { .arbeitsflaeche { grid-template-columns: 1fr; } }
+.platz { min-width: 0; }
+.platz > .karte { margin-bottom: 0; }
+#laufPlatzDavinci > .karte { margin-bottom: 1em; }
+.schlange-karte .schlange-rahmen { max-height: none; }
+#laufPlatzUmwandeln .schlange-rahmen { max-height: calc(100vh - 17em); min-height: 8em; }
+/* Mitlaufen nur, wenn die ganze Spalte ins Fenster passt. */
+@media (min-height: 980px) and (min-width: 1101px) { .optionen-spalte { position: sticky; top: 8.4em; } }
+.optionen-spalte .optionen { grid-template-columns: 1fr; gap: .55em; }
+@media (max-width: 1100px) { .optionen-spalte .optionen { grid-template-columns: 1fr 1fr; } }
+.optionen-spalte label.feld { display: grid; gap: .2em; font-size: .9em; color: var(--leise); border: none; padding: 0; }
+.optionen-spalte label.feld select { width: 100%; color: var(--text); min-width: 0; }
+.optionen-spalte .profilzeile { margin: .4em 0 .9em; }
+.ablage { display: grid; justify-items: center; gap: .5em; text-align: center; padding: 2.5em 1em;
+  border: 2px dashed var(--linie); border-radius: var(--rund); margin: .6em 0; }
+.ablage b { font-size: 1.1em; }
+.schlange td.technik { white-space: nowrap; font-size: .88em; }
+.schlange tr.bereit td.ergebnis { font-size: .9em; }
+.schlange .name img.symbol { width: 1.1em; height: 1.1em; vertical-align: -.15em; margin-right: .35em; }
+dialog.fenster { width: min(1100px, 94vw); max-height: 88vh; border: 1px solid var(--linie); border-radius: var(--rund);
+  background: var(--karte); color: var(--text); padding: 1em 1.2em; display: none; flex-direction: column; }
+dialog.fenster[open] { display: flex; }
+dialog.fenster::backdrop { background: rgb(0 0 0 / .55); }
+dialog.fenster #browser { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+dialog.fenster .liste { max-height: calc(88vh - 11em); }
+dialog.fenster h2 { margin: 0; }
+.fuss { position: sticky; bottom: 0; background: var(--leiste); z-index: 1; }

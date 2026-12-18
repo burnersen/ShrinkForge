@@ -5,28 +5,42 @@
 "use strict";
 
 const Umwandeln = {
+  // gewaehlt: die Warteschlange vor dem Start (Pfade von Videos und Ordnern).
   gewaehlt: new Set(JSON.parse(localStorage.getItem("sf.auswahl") || "[]")),
+  info: new Map(), // pfad -> {bytes, ordner} aus dem Ordnerbrowser, nach "Prüfen" das Urteil
+  angehakt: new Set(), // was im Fenster "+ Videos oder Ordner" gerade angehakt ist
 
   start() {
+    // Seit 1.3.0 öffnet der Ordnerbrowser als Fenster (wie "Dateien
+    // hinzufügen" bei HandBrake), statt dauernd Platz zu nehmen.
     this.browser = new Browser($("browser"), "auswahl", {
-      gewaehlt: (p) => this.gewaehlt.has(p),
-      wechsel: (p, an) => { an ? this.gewaehlt.add(p) : this.gewaehlt.delete(p); this.auswahlZeigen(); },
+      gewaehlt: (p) => this.angehakt.has(p) || this.gewaehlt.has(p),
+      wechsel: (p, an) => {
+        an ? this.angehakt.add(p) : (this.angehakt.delete(p), this.gewaehlt.delete(p));
+        const e = (this.browser.liste?.eintraege || []).find((x) => x.pfad === p);
+        if (e && an) this.info.set(p, { bytes: e.bytes, ordner: e.ordner });
+        this.fensterZahl();
+        if (!an) this.auswahlZeigen();
+      },
     });
-    this.browser.oeffnen(this.browser.pfad);
+    for (const id of ["plus", "plusLeer"]) $(id).addEventListener("click", () => this.fensterAuf());
+    $("waehlenOk").addEventListener("click", () => this.fensterOk());
+    for (const id of ["waehlenAbbrechen", "waehlenZu"]) $(id).addEventListener("click", () => { this.angehakt.clear(); $("waehlen").close(); });
+    Ziehen.ziel($("lauf"), (p) => this.hinzu([p]));
+    Lauf.platzieren();
     this.auswahlZeigen();
-    Ziehen.ziel($("auswahlKarte"), (p) => this.hinzu([p]));
     // Eine zweite offene Seite hat etwas aufgenommen (vorgemerkt, gezogen).
     window.addEventListener("storage", (ev) => {
       if (ev.key !== "sf.auswahl") return;
       this.gewaehlt = new Set(JSON.parse(ev.newValue || "[]"));
-      this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad);
+      this.auswahlZeigen();
     });
     $("auswahlLeeren").addEventListener("click", () => {
-      this.gewaehlt.clear(); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad);
+      this.gewaehlt.clear(); this.info.clear(); Lauf.vergessen(); this.auswahlZeigen();
     });
     $("pruefen").addEventListener("click", () => this.pruefen());
-    $("starten").addEventListener("click", () => Lauf.nachschiebbar() ? this.nachschieben() : this.starten({ pfade: [...this.gewaehlt] }));
-    $("laufStop").addEventListener("click", async () => {
+    $("starten").addEventListener("click", () => this.starten({ pfade: [...this.gewaehlt] }));
+    for (const id of ["laufStop", "leisteStop"]) $(id).addEventListener("click", async () => {
       try { await Api.senden("/api/lauf/stop"); } catch (e) { melden(e.message, true); }
     });
     $("laufSchliessen").addEventListener("click", () => { $("lauf").hidden = true; Lauf.ausgeblendet = true; });
@@ -110,9 +124,32 @@ const Umwandeln = {
   },
 
   hinzu(pfade) {
+    if (Lauf.nachschiebbar()) { this.nachschieben(pfade); return; }
+    if (!this.gewaehlt.size) Lauf.vergessen(); // eine neue Warteschlange beginnt
     for (const p of pfade) this.gewaehlt.add(p);
     this.auswahlZeigen();
-    if (this.browser.liste) this.browser.zeichnen(this.browser.liste);
+  },
+
+  // ---- Das Fenster "+ Videos oder Ordner" (seit 1.3.0).
+  fensterAuf() {
+    this.angehakt.clear();
+    this.browser.oeffnen(this.browser.pfad);
+    this.fensterZahl();
+    $("waehlen").showModal();
+  },
+
+  fensterZahl() {
+    const n = this.angehakt.size;
+    $("waehlenZahl").textContent = n ? T("{n} angehakt", { n }) : T("Videos oder Ordner anhaken");
+    $("waehlenOk").disabled = !n;
+    $("waehlenOk").textContent = Lauf.nachschiebbar() ? T("Zur Warteschlange hinzufügen") : T("Hinzufügen");
+  },
+
+  fensterOk() {
+    const neu = [...this.angehakt];
+    this.angehakt.clear();
+    $("waehlen").close();
+    if (neu.length) this.hinzu(neu);
   },
 
   // vormerkungen: auf exe oder Symbol gezogen (Stand.laden holt sie ab).
@@ -124,68 +161,82 @@ const Umwandeln = {
 
   auswahlZeigen() {
     localStorage.setItem("sf.auswahl", JSON.stringify([...this.gewaehlt]));
-    const ul = $("auswahl");
-    ul.replaceChildren(...[...this.gewaehlt].sort().map((p) => el("li", {},
-      el("span", {}, umbrechbar(p)),
-      el("button", { class: "klein", onclick: () => { this.gewaehlt.delete(p); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad); } }, T("Entfernen")))));
-    $("auswahlLeer").hidden = this.gewaehlt.size > 0;
     this.knopf();
+    Lauf.zeichnen();
   },
 
-  // knopf: "Umwandeln starten", während eines Laufs "Zur Warteschlange
-  // hinzufügen" (seit 1.2.0).
+  // knopf: Start, im Lauf Anhalten (seit 1.3.0 in der Werkzeugleiste).
   knopf() {
     const leer = this.gewaehlt.size === 0;
-    const nach = Lauf.nachschiebbar();
-    $("pruefen").disabled = leer;
-    $("starten").textContent = nach ? T("Zur Warteschlange hinzufügen") : T("Umwandeln starten");
-    $("starten").disabled = leer || (Lauf.laeuft && !nach);
+    $("pruefen").disabled = leer || Lauf.laeuft;
+    $("auswahlLeeren").disabled = Lauf.laeuft || (leer && !Lauf.dateien.size);
+    $("starten").hidden = Lauf.laeuft;
+    $("leisteStop").hidden = !Lauf.laeuft;
+    $("starten").disabled = leer;
   },
 
-  async nachschieben() {
-    try {
-      await Api.senden("/api/lauf/dazu", { pfade: [...this.gewaehlt] });
-      window.scrollTo(0, 0);
-    } catch (e) { melden(e.message, true); }
+  async nachschieben(pfade) {
+    try { await Api.senden("/api/lauf/dazu", { pfade }); } catch (e) { melden(e.message, true); }
   },
 
+  entfernen(pfad) {
+    this.gewaehlt.delete(pfad);
+    this.auswahlZeigen();
+  },
+
+  // pruefen: aus Ordnern werden ihre Videos, jedes mit seinem Urteil. Die
+  // Warteschlange zeigt danach die einzelnen Videos.
   async pruefen() {
-    const ziel = $("bericht");
-    ziel.replaceChildren(el("p", { class: "leise" }, T("Prüfe ...")));
     $("pruefen").disabled = true;
+    $("schlangeFuss").textContent = T("Prüfe ...");
     try {
       const b = await Api.senden("/api/pruefen", { pfade: [...this.gewaehlt] });
-      this.berichtZeigen(b.videos);
+      const videos = b.videos || [];
+      if (!videos.length) { $("schlangeFuss").textContent = T("Keine Videos gefunden."); return; }
+      videos.sort((a, b) => (b.umwandeln - a.umwandeln) || (b.umpacken - a.umpacken) || (b.sparMB - a.sparMB));
+      this.gewaehlt = new Set(videos.map((v) => v.pfad));
+      for (const v of videos) this.info.set(v.pfad, { bytes: v.bytes, urteil: v });
+      this.auswahlZeigen();
     } catch (e) {
-      ziel.replaceChildren(el("p", { class: "fehler" }, e.message));
+      $("schlangeFuss").textContent = e.message;
     } finally {
-      $("pruefen").disabled = this.gewaehlt.size === 0;
+      this.knopf();
     }
   },
 
-  berichtZeigen(videos) {
-    const ziel = $("bericht");
-    if (!videos.length) { ziel.replaceChildren(el("p", { class: "leise" }, T("Keine Videos gefunden."))); return; }
-    videos.sort((a, b) => (b.umwandeln - a.umwandeln) || (b.umpacken - a.umpacken) || (b.sparMB - a.sparMB));
-    let n = 0, u = 0, bl = 0;
-    const zeilen = videos.map((v) => {
-      let was;
-      if (v.umwandeln) { n++; was = el("span", { class: "marke-gut" }, T("wird umgewandelt")); }
-      else if (v.umpacken) { u++; was = el("span", { class: "marke-umpacken" }, T("wird nur umgepackt") + (v.grund ? ": " + T(v.grund) : "")); }
-      else { bl++; was = el("span", { class: "marke-bleibt" }, T("bleibt") + (v.grund ? ": " + T(v.grund) : "")); }
-      return el("tr", {},
-        el("td", { title: v.pfad }, v.name),
-        el("td", { class: "zahl" }, groesse(v.bytes)),
-        el("td", {}, [v.codec, v.hoehe ? v.hoehe + "p" : ""].filter(Boolean).join(" ")),
-        el("td", {}, was),
-        el("td", { class: "zahl" }, v.sparMB > 0 ? "~" + groesse(v.sparMB * 1e6) : ""));
+  // vorZeilen: die Warteschlange vor dem Start, eine Zeile je Eintrag.
+  vorZeilen() {
+    let n = 0, u = 0, bl = 0, bytes = 0, spar = 0, geprueft = false;
+    const zeilen = [...this.gewaehlt].map((pfad, i) => {
+      const inf = this.info.get(pfad) || {};
+      const v = inf.urteil;
+      const name = pfad.split(/[\\/]/).pop() || pfad;
+      const ordner = pfad.slice(0, Math.max(pfad.length - name.length - 1, 0));
+      bytes += inf.bytes || 0;
+      let marke = el("span", { class: "st" }, T(inf.ordner ? "Ordner" : "bereit"));
+      let was = inf.ordner ? T("alle Videos darin, auch in Unterordnern") : "";
+      if (v) {
+        geprueft = true;
+        if (v.umwandeln) { n++; spar += v.sparMB || 0; marke = el("span", { class: "st gut" }, T("umwandeln")); was = v.sparMB > 0 ? T("spart ca. {g}", { g: groesse(v.sparMB * 1e6) }) : ""; }
+        else if (v.umpacken) { u++; marke = el("span", { class: "st umpacken" }, T("umpacken")); was = v.grund ? T(v.grund) : ""; }
+        else { bl++; marke = el("span", { class: "st" }, T("bleibt")); was = v.grund ? T(v.grund) : ""; }
+      }
+      const technik = v ? [v.codec, v.hoehe ? v.hoehe + "p" : ""].filter(Boolean).join(" · ") : "";
+      return el("tr", { class: "bereit" + (inf.ordner ? " ordnerzeile" : "") },
+        el("td", { class: "nummer leise" }, String(i + 1)),
+        el("td", { class: "status" }, marke),
+        el("td", { class: "name", title: pfad },
+          el("div", {}, inf.ordner ? el("img", { class: "symbol", src: "ordner.svg", alt: "" }) : "", umbrechbar(name)),
+          ordner ? el("div", { class: "ordner" }, umbrechbar(ordner)) : ""),
+        el("td", { class: "leise technik" }, technik),
+        el("td", { class: "zahl leise" }, inf.bytes ? groesse(inf.bytes) : ""),
+        el("td", { class: "ergebnis" }, was),
+        el("td", {}, el("button", { class: "x", title: T("Aus der Warteschlange nehmen"), onclick: () => this.entfernen(pfad) }, "✕")));
     });
-    ziel.replaceChildren(
-      el("p", {}, T("{n} werden umgewandelt, {u} umgepackt, {b} bleiben, wie sie sind.", { n, u, b: bl })),
-      el("table", {},
-        el("thead", {}, el("tr", {}, el("th", {}, T("Video")), el("th", { class: "zahl" }, T("Größe")),
-          el("th", {}, T("Bild")), el("th", {}, T("Was geschieht")), el("th", { class: "zahl" }, T("spart ca.")))),
-        el("tbody", {}, zeilen)));
+    const gesamt = T("{n} Einträge", { n: this.gewaehlt.size }) + (bytes ? " · " + groesse(bytes) : "");
+    const fuss = geprueft ? T("{n} werden umgewandelt, {u} umgepackt, {b} bleiben, wie sie sind.", { n, u, b: bl }) + (spar > 0 ? " " + T("Spart zusammen ca. {g}.", { g: groesse(spar * 1e6) }) : "")
+      : T("„Prüfen“ zeigt vorher für jedes Video, ob es umgewandelt wird und was es spart.");
+    return { zeilen, gesamt, fuss };
   },
 
   async starten(wunsch) {
@@ -195,6 +246,8 @@ const Umwandeln = {
     try {
       await Api.senden("/api/lauf/start", wunsch);
       Lauf.ausgeblendet = false;
+      // Die Auswahl steht jetzt im Lauf; die Warteschlange zeigt ihn.
+      this.gewaehlt.clear(); this.info.clear(); this.auswahlZeigen();
       Reiter.zeigen("umwandeln");
       window.scrollTo(0, 0);
     } catch (e) { melden(e.message, true); }
@@ -227,19 +280,41 @@ const Lauf = {
       this.kopf(s);
       this.zeichnen();
       if (vorher && !s.laeuft) { System.bilanz(); Stand.laden(); this.fertigZeichen(); }
+      if (vorher !== s.laeuft) Umwandeln.knopf();
     }
   },
 
   kopf(s) {
-    if (!s || !s.seit) return;
+    this.platzieren();
+    if (!s || !s.seit) { Umwandeln.knopf(); return; }
     this.letzter = s;
-    // Der Lauf steht über Umwandeln und DaVinci, nicht über den anderen Reitern.
-    $("lauf").hidden = (this.ausgeblendet && !s.laeuft) || !["umwandeln", "davinci"].includes(Reiter.aktiv);
-    $("laufStop").hidden = !s.laeuft;
-    $("laufSchliessen").hidden = s.laeuft;
+    // Unter DaVinci steht der Lauf oben (wegklickbar), unter Umwandeln ist
+    // die Karte die Warteschlange selbst (seit 1.3.0).
+    const davinci = Reiter.aktiv === "davinci";
+    if (davinci) $("lauf").hidden = this.ausgeblendet && !s.laeuft;
+    $("laufStop").hidden = !s.laeuft || !davinci;
+    $("laufSchliessen").hidden = s.laeuft || !davinci;
     Umwandeln.knopf();
     $("autoJetzt").disabled = s.laeuft || Automatik.ordner.length === 0;
     Davinci.knoepfe();
+  },
+
+  // platzieren: die Karte des Laufs steht unter Umwandeln als Warteschlange
+  // in der Mitte, unter DaVinci oben, sonst nirgends.
+  platzieren() {
+    const karte = $("lauf");
+    const platz = { umwandeln: "laufPlatzUmwandeln", davinci: "laufPlatzDavinci" }[Reiter.aktiv];
+    if (!platz) { karte.hidden = true; return; }
+    if (karte.parentElement.id !== platz) { $(platz).append(karte); this.zeichnen(); }
+    karte.hidden = Reiter.aktiv === "davinci" && (!this.letzter || !this.letzter.seit || (this.ausgeblendet && !this.laeuft));
+  },
+
+  // vergessen: die Ergebnisse des letzten Laufs aus der Warteschlange nehmen
+  // (im Protokoll bleiben sie).
+  vergessen() {
+    if (this.laeuft) return;
+    this.dateien = new Map(); this.plaetze = new Map(); this.fertigTitel = "";
+    this.zeichnen();
   },
 
   zeile(pfad, bytes) {
@@ -360,6 +435,8 @@ const Lauf = {
       wartet: ["", "wartet"], laeuft: ["laeuft", "läuft"], erledigt: ["gut", "fertig"], umgepackt: ["umpacken", "umgepackt"],
       uebersprungen: ["", "bleibt"], ausgelassen: ["", "ausgelassen"], einzeln: ["", "abgebrochen"], abgebrochen: ["fehler", "abgebrochen"],
     }[z.status] || ["fehler", "Fehler"];
+    // Nach dem Anhalten wartet nichts mehr: die Datei kam nicht dran.
+    if (z.status === "wartet" && !this.laeuft && this.letzter && this.letzter.seit) return el("span", { class: "st" }, T("nicht begonnen"));
     return el("span", { class: "st " + klasse }, T(text));
   },
 
@@ -369,6 +446,23 @@ const Lauf = {
   },
 
   jetztZeichnen() {
+    // Vor dem Start (oder nach dem Lauf mit neuer Auswahl) zeigt die
+    // Warteschlange die Auswahl.
+    if (!this.laeuft && Umwandeln.gewaehlt.size && Reiter.aktiv !== "davinci") {
+      const v = Umwandeln.vorZeilen();
+      $("laufTitel").textContent = T("Warteschlange");
+      $("laufGesamt").textContent = v.gesamt;
+      $("laufBalken").style.width = "0%";
+      $("schlangeFuss").textContent = v.fuss;
+      $("schlangeLeer").hidden = true;
+      $("schlange").replaceChildren(...v.zeilen);
+      document.title = this.fertigTitel || "ShrinkForge";
+      $("reiterProzent").textContent = "";
+      return;
+    }
+    $("schlangeFuss").textContent = "";
+    $("schlangeLeer").hidden = this.dateien.size > 0;
+    if (!this.dateien.size && !this.laeuft) $("laufTitel").textContent = T("Warteschlange");
     const alle = [...this.dateien.values()];
     const zaehlen = alle.filter((z) => z.status !== "ausgelassen");
     const fertig = zaehlen.filter((z) => !["wartet", "laeuft"].includes(z.status)).length;
@@ -408,7 +502,7 @@ const Lauf = {
           onclick: () => { if (confirm(T("Nur diese Datei abbrechen? Das Original bleibt, das bis dahin Umgewandelte wird als Vorschau behalten."))) this.auslassen(z.pfad); } }, "✕");
       }
       return el("tr", { class: z.status }, el("td", { class: "nummer leise" }, String(i + 1)), el("td", { class: "status" }, this.statusMarke(z)), name,
-        el("td", { class: "zahl leise" }, groesse(z.bytes)),
+        el("td", { class: "leise technik" }), el("td", { class: "zahl leise" }, groesse(z.bytes)),
         el("td", { class: "ergebnis" }, z.ergebnis ? this.ergebnisText(z) : ""), el("td", {}, weg));
     });
     $("schlange").replaceChildren(...zeilen);

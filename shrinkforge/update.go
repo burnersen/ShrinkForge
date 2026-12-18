@@ -82,7 +82,7 @@ func (p *programmAnbindung) Aktualisieren(ctx context.Context, melde func(float6
 		return err
 	}
 	if aktualisierung.Decide(appVersion, rel.Tag) != aktualisierung.Available {
-		return errors.New("das ist schon die neueste Fassung")
+		return oberflaeche.ErrSchonNeueste
 	}
 	neu, err := aktualisierung.Fetch(ctx, updateClient(), rel, asset, exe, func(geholt, gesamt int64) {
 		if gesamt > 0 {
