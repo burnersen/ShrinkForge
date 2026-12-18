@@ -90,6 +90,7 @@ const Stand = {
     $("zeitplanFehler").hidden = !s.zeitplanFehler;
     $("zeitplanFehler").textContent = s.zeitplanFehler || "";
     this.werkzeuge(s.werkzeuge, s.laden);
+    if (s.vorgemerkt && s.vorgemerkt.length) Umwandeln.vormerkungen(s.vorgemerkt);
   },
   werkzeuge(w, laden) {
     const h = $("werkzeugHinweis");
@@ -136,29 +137,56 @@ class Browser {
     this.zeichnen(liste);
   }
   zeichnen(liste) {
+    this.liste = liste;
     const kopf = el("div", { class: "pfad" },
       el("button", { class: "klein", onclick: () => this.oeffnen("") }, T("Startpunkte")),
       liste.pfad ? el("button", { class: "klein", onclick: () => this.oeffnen(liste.oben) }, "↑ " + T("Nach oben")) : null,
       liste.pfad ? el("code", {}, liste.pfad) : null);
-    const ul = el("ul", { class: "liste" });
-    for (const e of liste.eintraege) {
-      if (this.modus === "ordner" && !e.ordner) continue;
-      const li = el("li", { class: e.ordner ? "ordner" : "video" });
-      if (this.modus === "auswahl" && liste.pfad) {
-        const kreuz = el("input", { type: "checkbox" });
+    const eintraege = liste.eintraege.filter((e) => this.modus !== "ordner" || e.ordner);
+    const waehlbar = this.modus === "auswahl" && !!liste.pfad;
+    if (liste.pfad) Sortierung.ordnen(eintraege);
+    const zeilen = eintraege.map((e) => {
+      const tr = el("tr", { class: e.ordner ? "ordner" : "video" });
+      if (waehlbar) {
+        const kreuz = el("input", { type: "checkbox", "aria-label": e.name });
         kreuz.checked = this.o.gewaehlt(e.pfad);
         kreuz.addEventListener("change", () => this.o.wechsel(e.pfad, kreuz.checked));
-        li.append(kreuz);
+        tr.append(el("td", { class: "kreuz" }, kreuz));
+        // Ziehen (seit 1.1.0): eine Zeile auf "Ausgewählt" ziehen nimmt sie auf.
+        tr.draggable = true;
+        tr.addEventListener("dragstart", (ev) => {
+          ev.dataTransfer.setData(Ziehen.art, e.pfad);
+          ev.dataTransfer.setData("text/plain", e.pfad);
+          ev.dataTransfer.effectAllowed = "copy";
+        });
       }
-      li.append(el("span", { class: "symbol" }, e.ordner ? "📁" : "🎬"));
-      const name = el("span", { class: "name" }, e.name);
+      const name = el("span", { class: "name" }, el("span", { class: "symbol" }, e.ordner ? "📁 " : "🎬 "), e.name);
       if (e.ordner) name.addEventListener("click", () => this.oeffnen(e.pfad));
-      li.append(name);
-      if (!e.ordner) li.append(el("span", { class: "groesse" }, groesse(e.bytes)));
-      ul.append(li);
+      tr.append(el("td", {}, name));
+      if (liste.pfad) {
+        tr.append(el("td", { class: "leise" }, Sortierung.typ(e)),
+          el("td", { class: "leise datum" }, e.zeit ? datumText(e.zeit) : ""),
+          el("td", { class: "zahl leise" }, e.ordner ? "" : groesse(e.bytes)));
+      }
+      return tr;
+    });
+    let tabelle = null;
+    if (zeilen.length) {
+      const spalten = [];
+      if (waehlbar) spalten.push(el("th", { class: "kreuz" }));
+      const sk = (spalte, text, klasse) => {
+        if (!liste.pfad) return el("th", {}, T(text));
+        const pfeil = Sortierung.spalte === spalte ? (Sortierung.ab ? " ▼" : " ▲") : "";
+        return el("th", { class: "sortierbar " + (klasse || ""), title: T("Klick sortiert"),
+          onclick: () => { Sortierung.wechseln(spalte); this.zeichnen(this.liste); } }, T(text) + pfeil);
+      };
+      spalten.push(sk("name", "Name"));
+      if (liste.pfad) spalten.push(sk("typ", "Typ"), sk("zeit", "Datum"), sk("groesse", "Größe", "zahl"));
+      tabelle = el("div", { class: "liste" }, el("table", {}, el("thead", {}, el("tr", {}, spalten)), el("tbody", {}, zeilen)));
     }
-    const teile = [kopf, ul];
-    if (!ul.children.length && liste.pfad) teile.push(el("p", { class: "leise" }, T("Dieser Ordner ist leer (keine Unterordner, keine Videos).")));
+    const teile = [kopf];
+    if (tabelle) teile.push(tabelle);
+    if (!zeilen.length && liste.pfad) teile.push(el("p", { class: "leise" }, T("Dieser Ordner ist leer (keine Unterordner, keine Videos).")));
     if (this.modus === "ordner") {
       teile.push(el("div", { class: "zeile knoepfe" },
         el("button", { class: "haupt", disabled: !liste.pfad, onclick: () => this.o.gewaehlt(liste.pfad) }, T("Diesen Ordner wählen")),
@@ -167,6 +195,80 @@ class Browser {
     this.ziel.replaceChildren(...teile);
   }
 }
+
+// ---- Sortieren (seit 1.1.0) --------------------------------------------------
+// Wie in CryptBridge-v2: ein Klick auf eine Spalte sortiert, ein zweiter dreht
+// um. Ordner stehen immer oben. Gemerkt je Gerät.
+
+const Sortierung = {
+  spalte: "name", ab: false,
+  laden() {
+    try {
+      const s = JSON.parse(localStorage.getItem("sf.sortierung") || "{}");
+      if (["name", "typ", "zeit", "groesse"].includes(s.spalte)) { this.spalte = s.spalte; this.ab = !!s.ab; }
+    } catch (e) { /* kaputt gemerkt: Standard */ }
+  },
+  wechseln(spalte) {
+    if (this.spalte === spalte) this.ab = !this.ab;
+    else { this.spalte = spalte; this.ab = spalte === "zeit" || spalte === "groesse"; } // Neuestes und Größtes zuerst
+    localStorage.setItem("sf.sortierung", JSON.stringify({ spalte: this.spalte, ab: this.ab }));
+  },
+  typ(e) {
+    if (e.ordner) return T("Ordner");
+    const punkt = e.name.lastIndexOf(".");
+    return punkt > 0 ? e.name.slice(punkt + 1).toUpperCase() : "";
+  },
+  ordnen(eintraege) {
+    const namen = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    const wert = {
+      name: (a, b) => namen.compare(a.name, b.name),
+      typ: (a, b) => namen.compare(this.typ(a), this.typ(b)),
+      zeit: (a, b) => (a.zeit || 0) - (b.zeit || 0),
+      groesse: (a, b) => (a.bytes || 0) - (b.bytes || 0),
+    }[this.spalte];
+    eintraege.sort((a, b) => {
+      if (a.ordner !== b.ordner) return a.ordner ? -1 : 1;
+      const v = wert(a, b) || namen.compare(a.name, b.name);
+      return this.ab ? -v : v;
+    });
+  },
+};
+Sortierung.laden();
+
+function datumText(sek) {
+  const d = new Date(sek * 1000);
+  return d.toLocaleDateString(I18n.sprache === "de" ? "de-DE" : "en-GB") + " " +
+    d.toLocaleTimeString(I18n.sprache === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+// ---- Ziehen (seit 1.1.0) -----------------------------------------------------
+// Zeilen der Ordnerliste lassen sich auf "Ausgewählt" ziehen. Aus dem
+// Dateimanager geht das nicht: der Browser verrät dabei keinen Pfad. Dafür
+// zieht man auf shrinkforge.exe oder das Symbol (vormerken.go).
+
+const Ziehen = {
+  art: "application/x-shrinkforge-pfad",
+  ziel(element, nehmen) {
+    element.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      const eigen = ev.dataTransfer.types.includes(this.art);
+      ev.dataTransfer.dropEffect = eigen ? "copy" : "none";
+      element.classList.add("ziehziel");
+    });
+    element.addEventListener("dragleave", (ev) => {
+      if (!element.contains(ev.relatedTarget)) element.classList.remove("ziehziel");
+    });
+    element.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      element.classList.remove("ziehziel");
+      const pfad = ev.dataTransfer.getData(this.art);
+      if (pfad) { nehmen(pfad); return; }
+      if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
+        melden(T("Aus dem Dateimanager geht das im Browser nicht. Zieh die Dateien auf shrinkforge.exe (Windows) oder das Symbol „ShrinkForge: Oberfläche“ (Linux), dann landen sie hier."), true);
+      }
+    });
+  },
+};
 
 // ---- Protokoll --------------------------------------------------------------
 

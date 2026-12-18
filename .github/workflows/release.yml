@@ -114,7 +114,12 @@ jobs:
             CloudForge-Installer/LICENSE \
             CloudForge-Installer/shrinkforge-x86_64 \
             CloudForge-Installer/shrinkforge-aarch64
-          sha256sum ShrinkForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe > SHA256SUMS.txt
+          # Seit 1.1.0 auch die Linux-Programme einzeln: das Update auf Klick
+          # holt genau eine Datei und prüft sie gegen SHA256SUMS.txt.
+          cp ShrinkForge-Installer/shrinkforge-x86_64 shrinkforge-linux-x86_64
+          cp ShrinkForge-Installer/shrinkforge-aarch64 shrinkforge-linux-aarch64
+          sha256sum ShrinkForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe \
+            shrinkforge-linux-x86_64 shrinkforge-linux-aarch64 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       # gh ist auf den GitHub-Runnern vorinstalliert und meldet sich mit dem
@@ -145,7 +150,7 @@ jobs:
             # GitHub sein Release zum Entwurf, und den sieht nur der Besitzer.
             echo "Release $TAG gibt es schon - Text und Paket werden aufgefrischt."
             gh release edit "$TAG" --title "$titel" --notes-file release-notes.md --draft=false
-            gh release upload "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe SHA256SUMS.txt --clobber
+            gh release upload "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe shrinkforge-linux-x86_64 shrinkforge-linux-aarch64 SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe SHA256SUMS.txt --title "$titel" --notes-file release-notes.md
+            gh release create "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz shrinkforge-windows-x64.exe shrinkforge-windows-arm64.exe shrinkforge-linux-x86_64 shrinkforge-linux-aarch64 SHA256SUMS.txt --title "$titel" --notes-file release-notes.md
           fi

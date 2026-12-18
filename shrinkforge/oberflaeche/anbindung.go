@@ -47,6 +47,23 @@ type Anbindung interface {
 	// Programm das kann (Windows), und meldet den Anteil.
 	Werkzeuge() Werkzeugstand
 	WerkzeugeLaden(ctx context.Context, melde func(anteil float64)) error
+	// Update auf Klick (seit 1.1.0): Neuigkeit fragt nach der neuesten
+	// Fassung, Aktualisieren holt, prüft und tauscht die Datei, Zurueckholen
+	// tauscht mit der vorigen, Neustart startet die Datei als neue Oberfläche
+	// (danach beendet sich diese).
+	Neuigkeit(ctx context.Context) (Neuigkeit, error)
+	Aktualisieren(ctx context.Context, melde func(anteil float64)) error
+	Zurueckholen() error
+	Neustart() error
+}
+
+// Neuigkeit beschreibt, ob es eine neuere Fassung gibt.
+type Neuigkeit struct {
+	Aktuell string `json:"aktuell"`
+	Neueste string `json:"neueste"`
+	Neu     bool   `json:"neu"`     // lässt sich jetzt aktualisieren
+	Zurueck bool   `json:"zurueck"` // die vorige Fassung liegt noch da
+	Hinweis string `json:"hinweis,omitempty"`
 }
 
 // Feld ist eine Einstellung.

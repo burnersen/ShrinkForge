@@ -37,15 +37,18 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "1.0.0"
+const appVersion = "1.1.0"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
 
+// keineKonsole: niemand liest die Ausgabe (Windows: Doppelklick, Draufziehen).
+var keineKonsole bool
+
 func main() {
 	// Windows: ohne Konsole (Doppelklick, Zeitplan) zeigt ein Fehler ein
 	// Meldungsfenster (system_windows.go).
-	keineKonsole := konsoleVorbereiten()
+	keineKonsole = konsoleVorbereiten()
 	err := starten()
 
 	var hinweis Hinweis
@@ -83,7 +86,14 @@ func starten() error {
 	iniPfad := flag.String("ini", standardINIPfad(), "Pfad zur Einstellungsdatei")
 	oberflaecheZeigen := flag.Bool("oberflaeche", false, "die Weboberflaeche starten und im Browser oeffnen")
 	adresse := flag.Bool("adresse", false, "die Adresse der Oberflaeche zeigen (\"-adresse neu\": neuer Schluessel)")
+	version := flag.Bool("version", false, "nur die Fassung nennen")
+	nach := flag.Int("nach", 0, "mit -oberflaeche: erst warten, bis dieser Prozess endet (nach einem Update)")
 	flag.Parse()
+
+	if *version {
+		fmt.Printf("ShrinkForge %s\n", appVersion)
+		return nil
+	}
 
 	stillerLauf = *hintergrund
 	if *hilfe {
@@ -101,8 +111,16 @@ func starten() error {
 	if *adresse {
 		return adresseZeigen(*iniPfad, flag.Arg(0) == "neu")
 	}
-	if *oberflaecheZeigen || (runtime.GOOS == "windows" && len(os.Args) == 1) {
-		return oberflaecheStarten(*iniPfad)
+	// Unter Windows ohne Konsole mit Dateien: auf die exe gezogen (seit 1.1.0).
+	gezogen := runtime.GOOS == "windows" && keineKonsole && flag.NFlag() == 0
+	if *oberflaecheZeigen || (runtime.GOOS == "windows" && len(os.Args) == 1) || gezogen {
+		if *nach > 0 {
+			if err := nachAltemWarten(*nach); err != nil {
+				return err
+			}
+			return oberflaecheStarten(*iniPfad, nil, false)
+		}
+		return oberflaecheStarten(*iniPfad, flag.Args(), true)
 	}
 
 	e, iniHinweise, err := EinstellungenLaden(*iniPfad)

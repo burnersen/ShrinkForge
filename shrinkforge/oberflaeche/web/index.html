@@ -11,6 +11,7 @@
 <script src="umwandeln.js" defer></script>
 <script src="automatik.js" defer></script>
 <script src="einstellungen.js" defer></script>
+<script src="update.js" defer></script>
 </head>
 <body>
 <header class="kopf">
@@ -27,6 +28,7 @@
   </div>
 </header>
 
+<div id="updateHinweis" class="hinweis" hidden></div>
 <div id="werkzeugHinweis" class="hinweis" hidden></div>
 <div id="meldung" class="meldung" hidden></div>
 
@@ -56,13 +58,13 @@
         <div class="zeile"><h2 data-t="Videos auswählen"></h2></div>
         <div id="browser"></div>
       </div>
-      <div class="karte">
+      <div class="karte" id="auswahlKarte">
         <div class="zeile">
           <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
           <button id="auswahlLeeren" class="klein" data-t="Leeren"></button>
         </div>
         <ul id="auswahl" class="auswahl"></ul>
-        <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen."></p>
+        <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen oder hierher ziehen."></p>
         <div class="zeile knoepfe">
           <button id="pruefen" data-t="Prüfen"></button>
           <button id="starten" class="haupt" data-t="Umwandeln starten"></button>
@@ -102,6 +104,14 @@
         <summary data-t="Für Fortgeschrittene"></summary>
         <div id="einstRest" class="felder"></div>
       </details>
+    </div>
+    <div class="karte">
+      <h2 data-t="Programm"></h2>
+      <p><span data-t="Fassung"></span> <b id="updateAktuell"></b> <span id="updateText" class="leise"></span></p>
+      <div class="zeile knoepfe">
+        <button id="updateSehen" data-t="Nach Updates sehen"></button>
+        <button id="updateZurueck" hidden data-t="Vorige Fassung zurückholen"></button>
+      </div>
     </div>
     <div class="karte">
       <h2 data-t="Adresse dieser Seite"></h2>

@@ -90,3 +90,9 @@ func FreierPlatzBytes(pfad string) (int64, error) {
 	}
 	return int64(frei), nil
 }
+
+// abkoppeln: der Neustart lebt ohne Konsole und eigene Prozessgruppe weiter.
+func abkoppeln(b *exec.Cmd) {
+	const detachedProcess, newProcessGroup = 0x00000008, 0x00000200
+	b.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: detachedProcess | newProcessGroup}
+}

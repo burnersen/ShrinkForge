@@ -22,6 +22,7 @@ type Eintrag struct {
 	Pfad   string `json:"pfad"`
 	Ordner bool   `json:"ordner"`
 	Bytes  int64  `json:"bytes,omitempty"`
+	Zeit   int64  `json:"zeit,omitempty"` // letzte Änderung, Unix-Sekunden (seit 1.1.0, zum Sortieren)
 }
 
 // Liste ist der Inhalt eines Ordners.
@@ -88,16 +89,17 @@ func ordnerLesen(pfad string, istVideo func(string) bool) (Liste, error) {
 				ordner = st.IsDir()
 			}
 		}
-		switch {
-		case ordner:
-			liste.Eintraege = append(liste.Eintraege, Eintrag{Name: name, Pfad: voll, Ordner: true})
-		case istVideo(name):
-			var bytes int64
-			if info, err := e.Info(); err == nil {
-				bytes = info.Size()
-			}
-			liste.Eintraege = append(liste.Eintraege, Eintrag{Name: name, Pfad: voll, Bytes: bytes})
+		if !ordner && !istVideo(name) {
+			continue
 		}
+		eintrag := Eintrag{Name: name, Pfad: voll, Ordner: ordner}
+		if info, err := e.Info(); err == nil {
+			eintrag.Zeit = info.ModTime().Unix()
+			if !ordner {
+				eintrag.Bytes = info.Size()
+			}
+		}
+		liste.Eintraege = append(liste.Eintraege, eintrag)
 	}
 	sort.SliceStable(liste.Eintraege, func(a, b int) bool {
 		ea, eb := liste.Eintraege[a], liste.Eintraege[b]

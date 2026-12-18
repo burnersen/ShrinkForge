@@ -9,6 +9,7 @@ package main
 import (
 	"os/exec"
 	"runtime"
+	"syscall"
 )
 
 // konsoleVorbereiten: unter Linux gibt es nichts vorzubereiten.
@@ -32,4 +33,10 @@ func seiteOeffnen(adresse string) error {
 	}
 	go b.Wait() // der Browser lebt für sich
 	return nil
+}
+
+// abkoppeln: der Neustart lebt in einer eigenen Sitzung weiter, wenn dieser
+// Prozess endet.
+func abkoppeln(b *exec.Cmd) {
+	b.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }

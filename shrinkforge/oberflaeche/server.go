@@ -47,6 +47,8 @@ type Server struct {
 	werkzeugLaedt  bool
 	werkzeugAnteil float64
 	werkzeugFehler string
+
+	update updateStand
 }
 
 // NeuerServer legt die Oberfläche an.
@@ -118,6 +120,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/werkzeuge/laden", s.apiWerkzeugeLaden)
 	mux.HandleFunc("POST /api/adresse", s.apiAdresse)
 	mux.HandleFunc("POST /api/beenden", s.apiBeenden)
+	mux.HandleFunc("GET /api/update", s.apiUpdate)
+	mux.HandleFunc("POST /api/update/start", s.apiUpdateStart)
+	mux.HandleFunc("POST /api/update/zurueck", s.apiUpdateZurueck)
 	mux.Handle("/", dateien)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostErlaubt(r.Host) {
@@ -221,6 +226,9 @@ func (s *Server) apiStand(w http.ResponseWriter, r *http.Request) {
 	}
 	if zeitplanFehler != nil {
 		stand["zeitplanFehler"] = zeitplanFehler.Error()
+	}
+	if pfade := Abholen(VormerkPfad(s.AdressPfad)); len(pfade) > 0 {
+		stand["vorgemerkt"] = pfade
 	}
 	jsonAntwort(w, stand)
 }

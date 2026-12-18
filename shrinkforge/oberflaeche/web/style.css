@@ -45,13 +45,20 @@ main { max-width: 1300px; margin: 0 auto; padding: 1em; }
 .meldung.fehler { background: #fde8ea; border-color: var(--rot); color: var(--rot); }
 .pfad { display: flex; gap: .3em; align-items: center; flex-wrap: wrap; margin-bottom: .5em; }
 .pfad code { word-break: break-all; }
-.liste { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--linie); border-radius: 8px; }
-.liste li { display: flex; align-items: center; gap: .5em; padding: .35em .6em; border-bottom: 1px solid var(--linie); }
-.liste li:last-child { border-bottom: none; }
-.liste li:hover { background: var(--akzent-hell); }
-.liste .name { flex: 1; word-break: break-all; }
+.liste { max-height: 55vh; overflow: auto; border: 1px solid var(--linie); border-radius: 8px; }
+.liste table { font-size: 1em; }
+.liste thead th { position: sticky; top: 0; background: var(--karte); z-index: 1; white-space: nowrap; user-select: none; }
+.liste th.sortierbar { cursor: pointer; }
+.liste th.sortierbar:hover { color: var(--akzent); }
+.liste td { vertical-align: middle; }
+.liste tbody tr:hover { background: var(--akzent-hell); }
+.liste tbody tr:last-child td { border-bottom: none; }
+.liste tr[draggable="true"] { cursor: grab; }
+.liste .kreuz { width: 1.8em; }
+.liste .name { word-break: break-all; }
 .liste .ordner .name { cursor: pointer; font-weight: 500; }
-.liste .groesse { color: var(--leise); font-size: .9em; white-space: nowrap; }
+.liste .datum { white-space: nowrap; }
+.ziehziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
 .auswahl { list-style: none; margin: 0; padding: 0; }
 .auswahl li { display: flex; gap: .5em; align-items: center; padding: .25em 0; border-bottom: 1px dashed var(--linie); }
 .auswahl li span { flex: 1; word-break: break-all; }
