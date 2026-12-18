@@ -25,7 +25,7 @@ const Umwandeln = {
       this.gewaehlt.clear(); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad);
     });
     $("pruefen").addEventListener("click", () => this.pruefen());
-    $("starten").addEventListener("click", () => this.starten({ pfade: [...this.gewaehlt] }));
+    $("starten").addEventListener("click", () => Lauf.nachschiebbar() ? this.nachschieben() : this.starten({ pfade: [...this.gewaehlt] }));
     $("laufStop").addEventListener("click", async () => {
       try { await Api.senden("/api/lauf/stop"); } catch (e) { melden(e.message, true); }
     });
@@ -129,7 +129,24 @@ const Umwandeln = {
       el("span", {}, umbrechbar(p)),
       el("button", { class: "klein", onclick: () => { this.gewaehlt.delete(p); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad); } }, T("Entfernen")))));
     $("auswahlLeer").hidden = this.gewaehlt.size > 0;
-    $("pruefen").disabled = $("starten").disabled = this.gewaehlt.size === 0;
+    this.knopf();
+  },
+
+  // knopf: "Umwandeln starten", während eines Laufs "Zur Warteschlange
+  // hinzufügen" (seit 1.2.0).
+  knopf() {
+    const leer = this.gewaehlt.size === 0;
+    const nach = Lauf.nachschiebbar();
+    $("pruefen").disabled = leer;
+    $("starten").textContent = nach ? T("Zur Warteschlange hinzufügen") : T("Umwandeln starten");
+    $("starten").disabled = leer || (Lauf.laeuft && !nach);
+  },
+
+  async nachschieben() {
+    try {
+      await Api.senden("/api/lauf/dazu", { pfade: [...this.gewaehlt] });
+      window.scrollTo(0, 0);
+    } catch (e) { melden(e.message, true); }
   },
 
   async pruefen() {
@@ -172,6 +189,9 @@ const Umwandeln = {
   },
 
   async starten(wunsch) {
+    // Die Fertig-Meldung des Browsers braucht einmal ein Ja, und fragen darf
+    // die Seite nur nach einem Klick (seit 1.2.0).
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
     try {
       await Api.senden("/api/lauf/start", wunsch);
       Lauf.ausgeblendet = false;
@@ -200,12 +220,13 @@ const Lauf = {
       }
       if (s.naechste < this.ab) this.ab = 0; // ShrinkForge wurde neu gestartet
       for (const e of s.ereignisse) this.ereignis(e);
+      this.live = true; // was jetzt kommt, ist neu (nicht aus der Geschichte)
       this.ab = s.naechste;
       const vorher = this.laeuft;
       this.laeuft = s.laeuft;
       this.kopf(s);
       this.zeichnen();
-      if (vorher && !s.laeuft) { System.bilanz(); Stand.laden(); }
+      if (vorher && !s.laeuft) { System.bilanz(); Stand.laden(); this.fertigZeichen(); }
     }
   },
 
@@ -216,7 +237,7 @@ const Lauf = {
     $("lauf").hidden = (this.ausgeblendet && !s.laeuft) || !["umwandeln", "davinci"].includes(Reiter.aktiv);
     $("laufStop").hidden = !s.laeuft;
     $("laufSchliessen").hidden = s.laeuft;
-    $("starten").disabled = s.laeuft || Umwandeln.gewaehlt.size === 0;
+    Umwandeln.knopf();
     $("autoJetzt").disabled = s.laeuft || Automatik.ordner.length === 0;
     Davinci.knoepfe();
   },
@@ -236,7 +257,7 @@ const Lauf = {
     const d = e.daten || {};
     switch (e.art) {
       case "beginn":
-        this.zeilen = []; this.dateien = new Map(); this.plaetze = new Map(); this.art = d.art || "";
+        this.zeilen = []; this.dateien = new Map(); this.plaetze = new Map(); this.art = d.art || ""; this.fertigTitel = ""; this.angehalten = false;
         $("laufZeilen").textContent = "";
         $("laufTitel").textContent = T("Läuft") + ": " + this.artName(this.art);
         break;
@@ -270,20 +291,49 @@ const Lauf = {
         for (const [p, pfad] of this.plaetze) if (pfad === z.pfad) this.plaetze.delete(p);
         break;
       }
-      case "ausgelassen":
-        if (this.dateien.has(d.pfad)) this.dateien.get(d.pfad).status = "ausgelassen";
+      case "ausgelassen": {
+        const z = this.dateien.get(d.pfad);
+        if (!z) break;
+        if (z.status === "laeuft") { // allein abgebrochen (das ✕ an der laufenden Zeile)
+          z.status = "einzeln"; z.ergebnis = { status: "einzeln", grund: "abgebrochen, das Original bleibt" };
+          for (const [p, pfad] of this.plaetze) if (pfad === z.pfad) this.plaetze.delete(p);
+        } else z.status = "ausgelassen";
         break;
+      }
       case "anhalten":
+        this.angehalten = true;
         $("laufTitel").textContent = T("Wird angehalten ...");
         break;
+      case "dazu": // die Antwort auf "Zur Warteschlange hinzufügen"
+        if (!this.live) break;
+        if (d.neu < 0) melden(T("Der Lauf war schon am Ende. Bitte neu starten."), true);
+        else melden(d.neu ? T("{n} zur Warteschlange hinzugefügt.", { n: d.neu }) : T("Nichts Neues zum Hinzufügen gefunden."));
+        break;
       case "ende":
-        $("laufTitel").textContent = (d.code === 0 ? T("Fertig") : (d.code === 130 || d.code === -1 ? T("Angehalten") : T("Mit Fehler beendet"))) + ": " + this.artName(this.art);
+        this.endeCode = this.angehalten && d.code === 0 ? 130 : d.code; // angehalten endet der Lauf trotzdem mit 0
+        $("laufTitel").textContent = (this.endeCode === 0 ? T("Fertig") : (this.endeCode === 130 || this.endeCode === -1 ? T("Angehalten") : T("Mit Fehler beendet"))) + ": " + this.artName(this.art);
         for (const z of this.dateien.values()) if (z.status === "laeuft") z.status = "abgebrochen";
         break;
       case "text": // die Zeilen des Laufs; "zeile" und "fertig" stehen auch darin
         this.textZeile(e.text);
         break;
     }
+  },
+
+  // nachschiebbar: In einen laufenden Umwandel-Lauf lassen sich weitere
+  // Videos hinten anhängen, in DaVinci-Läufe nicht.
+  nachschiebbar() { return this.laeuft && !this.art.startsWith("davinci"); },
+
+  // fertigZeichen: Tab-Titel und, wenn erlaubt, eine Meldung des Browsers,
+  // wie das Blinken der Taskleiste in der alten GUI (seit 1.2.0).
+  fertigZeichen() {
+    const gut = this.endeCode === 0;
+    this.fertigTitel = (gut ? "✓ " + T("Fertig") : T("Angehalten")) + " · ShrinkForge";
+    this.zeichnen();
+    if (!gut || !("Notification" in window) || Notification.permission !== "granted" || document.hasFocus()) return;
+    const alle = [...this.dateien.values()];
+    const n = alle.filter((z) => z.status === "erledigt").length;
+    try { new Notification("ShrinkForge", { body: T("Fertig: {n} von {g} Videos umgewandelt.", { n, g: alle.length }), icon: "icon.svg" }); } catch { /* manche Browser erlauben es nur über einen Service Worker */ }
   },
 
   artName(art) {
@@ -308,7 +358,7 @@ const Lauf = {
   statusMarke(z) {
     const [klasse, text] = {
       wartet: ["", "wartet"], laeuft: ["laeuft", "läuft"], erledigt: ["gut", "fertig"], umgepackt: ["umpacken", "umgepackt"],
-      uebersprungen: ["", "bleibt"], ausgelassen: ["", "ausgelassen"], abgebrochen: ["fehler", "abgebrochen"],
+      uebersprungen: ["", "bleibt"], ausgelassen: ["", "ausgelassen"], einzeln: ["", "abgebrochen"], abgebrochen: ["fehler", "abgebrochen"],
     }[z.status] || ["fehler", "Fehler"];
     return el("span", { class: "st " + klasse }, T(text));
   },
@@ -325,12 +375,15 @@ const Lauf = {
     const anteil = zaehlen.length ? zaehlen.reduce((n, z) => n + (z.status === "laeuft" ? (z.anteil || 0) : (z.status === "wartet" ? 0 : 1)), 0) / zaehlen.length : 0;
     const prozent = Math.floor(anteil * 100);
     $("laufBalken").style.width = (this.laeuft ? prozent : (zaehlen.length && fertig === zaehlen.length ? 100 : prozent)) + "%";
-    $("laufGesamt").textContent = zaehlen.length ? T("{f} von {g} fertig", { f: fertig, g: zaehlen.length }) : "";
-    document.title = this.laeuft ? `${prozent} % · ShrinkForge` : "ShrinkForge";
+    const bytes = zaehlen.reduce((n, z) => n + (z.bytes || 0), 0);
+    $("laufGesamt").textContent = zaehlen.length ? T("{f} von {g} fertig", { f: fertig, g: zaehlen.length }) + (bytes ? " · " + groesse(bytes) : "") : "";
+    document.title = this.laeuft ? `${prozent} % · ShrinkForge` : (this.fertigTitel || "ShrinkForge");
     $("reiterProzent").textContent = this.laeuft ? prozent + " %" : "";
 
-    const zeilen = alle.map((z) => {
-      const name = el("td", { class: "name", title: z.pfad }, umbrechbar(z.name));
+    const zeilen = alle.map((z, i) => {
+      const ordner = z.pfad.slice(0, Math.max(z.pfad.length - z.name.length - 1, 0));
+      const name = el("td", { class: "name", title: z.pfad }, el("div", {}, umbrechbar(z.name)),
+        ordner ? el("div", { class: "ordner" }, umbrechbar(ordner)) : "");
       if (z.status === "laeuft") {
         const st = z.stand || {};
         const teile = [el("span", {}, el("b", {}, Math.round((z.anteil || 0) * 100) + " %"))];
@@ -339,15 +392,22 @@ const Lauf = {
         if (st.fps) teile.push(el("span", {}, el("b", {}, Math.round(st.fps)), " " + T("Bilder/s")));
         if (st.rest) teile.push(el("span", {}, T("noch") + " ", el("b", {}, dauer(st.rest))));
         if (st.text) teile.push(el("span", {}, st.text));
+        // Die erwartete Endgröße, sobald ffmpeg schreibt (wie die alte GUI).
+        if (st.kbps > 0 && st.bytes > 0 && z.anteil >= 0.03) teile.push(el("span", {}, T("Ergebnis ca.") + " ", el("b", {}, groesse(st.bytes / z.anteil))));
         const fuellung = el("div");
         fuellung.style.width = Math.round((z.anteil || 0) * 100) + "%"; // per Skript: die CSP verbietet style=""
         name.append(el("div", { class: "balken duenn" }, fuellung),
           el("div", { class: "stand" }, teile));
         if (z.messungen.length) name.append(el("div", { class: "messungen" }, z.messungen.map((m) => el("span", {}, m))));
       }
-      const weg = z.status === "wartet" && this.laeuft
-        ? el("button", { class: "x", title: T("Diese Datei auslassen"), onclick: () => this.auslassen(z.pfad) }, "✕") : "";
-      return el("tr", { class: z.status }, el("td", { class: "status" }, this.statusMarke(z)), name,
+      let weg = "";
+      if (this.laeuft && z.status === "wartet") {
+        weg = el("button", { class: "x", title: T("Diese Datei auslassen"), onclick: () => this.auslassen(z.pfad) }, "✕");
+      } else if (this.nachschiebbar() && z.status === "laeuft") {
+        weg = el("button", { class: "x", title: T("Nur diese Datei abbrechen: das Original bleibt, das bis dahin Umgewandelte wird als Vorschau behalten."),
+          onclick: () => { if (confirm(T("Nur diese Datei abbrechen? Das Original bleibt, das bis dahin Umgewandelte wird als Vorschau behalten."))) this.auslassen(z.pfad); } }, "✕");
+      }
+      return el("tr", { class: z.status }, el("td", { class: "nummer leise" }, String(i + 1)), el("td", { class: "status" }, this.statusMarke(z)), name,
         el("td", { class: "zahl leise" }, groesse(z.bytes)),
         el("td", { class: "ergebnis" }, z.ergebnis ? this.ergebnisText(z) : ""), el("td", {}, weg));
     });

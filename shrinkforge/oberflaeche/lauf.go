@@ -28,8 +28,9 @@ const ereignisVorsilbe = "SF:"
 // hoechstensEreignisse: so viele hebt die Seite auf, ältere fallen weg.
 const hoechstensEreignisse = 5000
 
-// stopFrist: so lange darf ein Lauf nach "stop" aufräumen.
-var stopFrist = 60 * time.Second
+// stopFrist: so lange darf ein Lauf nach "stop" aufräumen. Seit 1.2.0 fünf
+// Minuten: ffmpeg schliesst die Vorschau ab, und sie wird abgelegt.
+var stopFrist = 5 * time.Minute
 
 // Ereignis ist eine Zeile des Laufs. Art "text" ist eine gewöhnliche Zeile,
 // "ende" das Ende des Laufs; alles andere kommt so vom Lauf.

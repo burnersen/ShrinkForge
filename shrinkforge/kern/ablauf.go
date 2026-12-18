@@ -17,6 +17,7 @@ package kern
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -257,6 +258,7 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		MitFilmKorn:         true, // nur hier, nie in den Proben (filmKorn=0 = aus)
 		KarteEntpacken:      KarteEntpacken(e, info),
 		Hinweis:             zeilenHinweis(anz),
+		Sanft:               e.VorschauBeimAbbruch,
 	}
 	if info.Halbbilder {
 		anz.Zeile("  Halbbilder (interlaced): werden mit bwdif zu Vollbildern, wie in NVENCForge.")
@@ -271,6 +273,9 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		anz.Zeile("  Die Grafikkarte entpackt die Quelle (klappt das nicht, der Prozessor).")
 	}
 	if err := Kodieren(encodeCtx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
+		if auftrag.Sanft && (errors.Is(err, ErrAbgebrochen) || ctx.Err() != nil) {
+			vorschauBehalten(a.Arbeitsplatz, lokalesErgebnis)
+		}
 		return Ergebnis{}, fehlschlag("Umwandeln fehlgeschlagen", err)
 	}
 	ergebnisBytes := DateiGroesse(lokalesErgebnis)
@@ -428,4 +433,28 @@ func umpacken(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln f
 // zeilenHinweis gibt die Hinweise der Rückfall-Kaskade als Zeilen aus.
 func zeilenHinweis(anz Melder) func(string) {
 	return func(text string) { anz.Zeile("  %s", text) }
+}
+
+// vorschauName: so heisst das bis zum Abbruch Umgewandelte im Arbeitsplatz.
+const vorschauName = "vorschau"
+
+// vorschauBehalten legt das sanft beendete Ergebnis als Vorschau beiseite;
+// nur eine Datei, die ffprobe-tauglich wirkt (nicht leer), zählt.
+func vorschauBehalten(arbeitsplatz, ergebnis string) {
+	if DateiGroesse(ergebnis) <= 0 {
+		return
+	}
+	_ = os.Rename(ergebnis, filepath.Join(arbeitsplatz, vorschauName+filepath.Ext(ergebnis))) // ohne Vorschau ist auch recht
+}
+
+// VorschauDatei (seit 1.2.0, VorschauBeimAbbruch) nennt die Vorschau eines
+// abgebrochenen Umwandelns im Arbeitsplatz; leer, wenn es keine gibt.
+func VorschauDatei(arbeitsplatz string) string {
+	for _, endung := range ErgebnisEndungen {
+		pfad := filepath.Join(arbeitsplatz, vorschauName+endung)
+		if DateiGroesse(pfad) > 0 {
+			return pfad
+		}
+	}
+	return ""
 }

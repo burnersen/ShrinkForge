@@ -138,6 +138,8 @@ td.zahl, th.zahl { text-align: right; white-space: nowrap; }
 .schlange td { vertical-align: middle; }
 .schlange td.status { width: 7.5em; white-space: nowrap; }
 .schlange td.name { overflow-wrap: anywhere; }
+.schlange td.nummer { width: 2em; text-align: right; font-variant-numeric: tabular-nums; }
+.schlange .ordner { font-size: .82em; color: var(--leise); }
 .schlange td.ergebnis { color: var(--leise); }
 .schlange tr.laeuft { background: var(--akzent-hell); }
 .schlange tr.ausgelassen td.name { text-decoration: line-through; color: var(--leise); }

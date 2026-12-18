@@ -38,6 +38,12 @@ type Einstellungen struct {
 	// TonKopieren (jede Spur 1:1) oder TonAAC (alles AAC, spielt überall).
 	TonArt string
 
+	// VorschauBeimAbbruch (seit 1.2.0, wie NVENCForges .preview.mkv): wird
+	// das Umwandeln abgebrochen, endet ffmpeg sanft ("q") und das bis dahin
+	// Umgewandelte bleibt als abspielbare Datei im Arbeitsplatz liegen
+	// (VorschauDatei). Ab Werk aus; ShrinkForge selbst schaltet es ein.
+	VorschauBeimAbbruch bool
+
 	// Bildformat des Ergebnisses: CodecHEVC oder CodecAV1 (seit 0.24.0,
 	// codec.go). Die HEVC-Werte stehen getrennt in der INI; Auto-CQ rechnet
 	// aber nur mit AnkerNiedrig bis CRFMax — CodecWerteAnwenden setzt dort

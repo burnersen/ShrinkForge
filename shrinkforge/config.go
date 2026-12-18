@@ -63,6 +63,7 @@ func standardWerte() kern.Einstellungen {
 	e.AusgabeOrdnerName = "output"
 	e.OriginalOrdnerName = "originals"
 	e.OriginalBehandlung = OriginalVerschieben
+	e.VorschauBeimAbbruch = true // seit 1.2.0, wie NVENCForges .preview.mkv
 	return e
 }
 

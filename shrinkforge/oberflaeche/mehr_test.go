@@ -104,6 +104,33 @@ func TestOhneGehtAnDenLauf(t *testing.T) {
 	}
 }
 
+// Nachschieben geht als "dazu PFAD" an den Lauf (seit 1.2.0).
+func TestDazuGehtAnDenLauf(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x; echo \"$x\"") }}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/lauf/dazu", `{"pfade":["/a.mkv"]}`, mitSeite); w.Code != 409 {
+		t.Errorf("ohne Lauf: %d", w.Code)
+	}
+	anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, mitSeite)
+	if w := anfrage(t, s, "POST", "/api/lauf/dazu", `{"pfade":[]}`, mitSeite); w.Code != 400 {
+		t.Errorf("leer: %d", w.Code)
+	}
+	if w := anfrage(t, s, "POST", "/api/lauf/dazu", `{"pfade":["/Neue Filme"]}`, mitSeite); w.Code != 200 {
+		t.Fatalf("dazu: %d %s", w.Code, w.Body.String())
+	}
+	warteAufEnde(t, s.laeufe)
+	gefunden := false
+	for _, e := range s.laeufe.Seit(0, 0, nil).Ereignisse {
+		gefunden = gefunden || e.Text == "dazu /Neue Filme"
+	}
+	if !gefunden {
+		t.Error("Zeile fehlt")
+	}
+}
+
 func TestDavinciSchnittstelle(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("braucht sh")

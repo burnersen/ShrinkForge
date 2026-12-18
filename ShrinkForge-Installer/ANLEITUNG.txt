@@ -54,7 +54,14 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
             Minute Zeit zum Abbrechen (Knopf oben), dann fährt er herunter.
     Die Warteschlange oben zeigt jede Datei: wartet, läuft (mit Messungen),
     fertig mit Ergebnis (zum Beispiel "1,80 GB -> 640 MB · 65 % kleiner").
-    Mit dem X rechts lässt du eine wartende Datei aus.
+    Mit dem X rechts lässt du eine wartende Datei aus oder brichst die
+    laufende allein ab. Das bis dahin Umgewandelte bleibt dann als
+    NAME.preview.mp4 im Ordner output liegen (auch beim Anhalten), das
+    Original ist unangetastet. Wird die Datei später fertig, verschwindet
+    die Vorschau wieder.
+    Während des Laufs heißt der Knopf "Zur Warteschlange hinzufügen":
+    weitere Videos oder Ordner anhaken und klicken, sie kommen hinten dran.
+    Am Ende steht "Fertig" im Tab, und der Browser meldet sich.
 
   Reiter "DaVinci · Split · Join" (seit 1.2.0), oben vier Knöpfe:
     "DaVinci: zerlegen"   für DaVinci Resolve: das Bild unverändert als

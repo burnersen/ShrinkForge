@@ -55,6 +55,7 @@ func (s *Server) mehrRouten(mux *http.ServeMux) {
 		}
 		jsonAntwort(w, map[string]string{"text": s.Anbindung.Reiniger()})
 	})
+	mux.HandleFunc("POST /api/lauf/dazu", s.apiDazu)
 	mux.HandleFunc("POST /api/lauf/ohne", func(w http.ResponseWriter, r *http.Request) {
 		var wunsch struct{ Pfad string }
 		if !anfrageLesen(w, r, &wunsch) {
@@ -66,6 +67,25 @@ func (s *Server) mehrRouten(mux *http.ServeMux) {
 		}
 		jsonAntwort(w, map[string]bool{"ok": true})
 	})
+}
+
+// apiDazu hängt Videos oder Ordner an den laufenden Lauf (seit 1.2.0).
+func (s *Server) apiDazu(w http.ResponseWriter, r *http.Request) {
+	var wunsch struct{ Pfade []string }
+	if !anfrageLesen(w, r, &wunsch) {
+		return
+	}
+	if len(wunsch.Pfade) == 0 {
+		fehlerAntwort(w, http.StatusBadRequest, errors.New("nichts ausgewählt"))
+		return
+	}
+	for _, pfad := range wunsch.Pfade {
+		if err := s.laeufe.Dazu(pfad); err != nil {
+			fehlerAntwort(w, http.StatusConflict, err)
+			return
+		}
+	}
+	jsonAntwort(w, map[string]bool{"ok": true})
 }
 
 // anfrageLesen liest den JSON-Körper; geht das nicht, ist die Antwort schon 400.
@@ -92,9 +112,16 @@ func (s *Server) apiProfile(w http.ResponseWriter, r *http.Request) {
 // ErrKeinLauf: es läuft gerade nichts.
 var ErrKeinLauf = errors.New("es läuft gerade nichts")
 
-// Auslassen nimmt eine wartende Datei aus dem laufenden Lauf ("ohne PFAD"
-// auf seiner Eingabe). Ob es klappte, meldet der Lauf mit "ausgelassen".
-func (l *Laeufe) Auslassen(pfad string) error {
+// Auslassen nimmt eine wartende Datei aus dem laufenden Lauf oder bricht
+// eine laufende allein ab ("ohne PFAD" auf seiner Eingabe). Ob es klappte,
+// meldet der Lauf mit "ausgelassen".
+func (l *Laeufe) Auslassen(pfad string) error { return l.zeileSenden("ohne", pfad) }
+
+// Dazu hängt eine Datei oder einen Ordner an den laufenden Lauf ("dazu
+// PFAD"); die Antwort kommt als Ereignis "dazu".
+func (l *Laeufe) Dazu(pfad string) error { return l.zeileSenden("dazu", pfad) }
+
+func (l *Laeufe) zeileSenden(wort, pfad string) error {
 	if pfad == "" || strings.ContainsAny(pfad, "\r\n") {
 		return errors.New("kein gültiger Pfad")
 	}
@@ -103,6 +130,6 @@ func (l *Laeufe) Auslassen(pfad string) error {
 	if !l.laeuft || l.eingabe == nil || l.angehalten {
 		return ErrKeinLauf
 	}
-	_, err := l.eingabe.Write([]byte("ohne " + pfad + "\n"))
+	_, err := l.eingabe.Write([]byte(wort + " " + pfad + "\n"))
 	return err
 }

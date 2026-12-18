@@ -95,8 +95,9 @@ func laufKontext() (context.Context, context.CancelFunc) {
 }
 
 // aufStopWarten bricht ab, sobald die Eingabe "stop" sagt oder endet. Eine
-// Zeile "ohne PFAD" (seit 1.2.0) nimmt eine noch wartende Datei aus der
-// Warteschlange.
+// Zeile "ohne PFAD" (seit 1.2.0) nimmt eine wartende Datei aus der
+// Warteschlange oder bricht eine laufende allein ab; "dazu PFAD" hängt eine
+// Datei oder einen Ordner hinten an.
 func aufStopWarten(eingabe io.Reader, abbrechen context.CancelFunc) {
 	leser := bufio.NewScanner(eingabe)
 	leser.Buffer(make([]byte, 4096), 64*1024)
@@ -108,14 +109,19 @@ func aufStopWarten(eingabe io.Reader, abbrechen context.CancelFunc) {
 		if pfad, ok := strings.CutPrefix(zeile, "ohne "); ok {
 			auslassenWuenschen(pfad)
 		}
+		if pfad, ok := strings.CutPrefix(zeile, "dazu "); ok {
+			dazuWuenschen(pfad)
+		}
 	}
 	abbrechen()
 }
 
-// Wer gerade eine Warteschlange abarbeitet, nimmt "ohne PFAD" entgegen.
+// Wer gerade eine Warteschlange abarbeitet, nimmt "ohne PFAD" und
+// "dazu PFAD" entgegen.
 var (
 	auslassenMu sync.Mutex
 	auslassenFn func(pfad string)
+	dazuFn      func(pfad string)
 )
 
 // auslassenSetzen meldet die Warteschlange an (nil: keine mehr).
@@ -125,12 +131,32 @@ func auslassenSetzen(f func(pfad string)) {
 	auslassenFn = f
 }
 
+// dazuSetzen meldet an, wer "dazu PFAD" annimmt (nil: keiner mehr).
+func dazuSetzen(f func(pfad string)) {
+	auslassenMu.Lock()
+	defer auslassenMu.Unlock()
+	dazuFn = f
+}
+
 func auslassenWuenschen(pfad string) {
 	auslassenMu.Lock()
 	defer auslassenMu.Unlock()
 	if auslassenFn != nil {
 		auslassenFn(pfad)
 	}
+}
+
+// dazuWuenschen: ohne Warteschlange (ein anderer Lauf, schon zu Ende) sagt
+// die Oberfläche "zu spät", damit sie einen neuen Lauf anbieten kann.
+func dazuWuenschen(pfad string) {
+	auslassenMu.Lock()
+	f := dazuFn
+	auslassenMu.Unlock()
+	if f != nil {
+		f(pfad) // ausserhalb der Sperre: sucht im Ordner, das dauert
+		return
+	}
+	NeueAnzeige().Dazu(pfad, -1)
 }
 
 // Liste nennt der Oberfläche alle Dateien des Laufs mit ihren Grössen.
@@ -149,4 +175,12 @@ func (a *Anzeige) Ausgelassen(pfad string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.melden("ausgelassen", map[string]any{"pfad": pfad})
+}
+
+// Dazu meldet, wie viele Dateien unter pfad hinten angehängt wurden; -1:
+// zu spät, der Lauf geht schon zu Ende.
+func (a *Anzeige) Dazu(pfad string, neu int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.melden("dazu", map[string]any{"pfad": pfad, "neu": neu})
 }

@@ -105,3 +105,35 @@ func TestDateiSchlangeReihenfolgeUndVorschau(t *testing.T) {
 		t.Error("nach der letzten darf nichts mehr kommen")
 	}
 }
+
+// Seit 1.2.0: eine laufende Datei lässt sich allein abbrechen, Neues hängt
+// sich hinten an (ohne Doppelte), und nach dem letzten Platz ist zu.
+func TestSchlangeEinzelnUndDazu(t *testing.T) {
+	s := neueDateiSchlange([]string{"a", "b"}, []int64{2, 1})
+	s.aktiv = 1
+	_, pfad, _ := s.naechste()
+	ctx := s.anfangen(context.Background(), pfad)
+	if s.einzelnStoppen("b") {
+		t.Error("b läuft noch nicht und lässt sich nicht einzeln stoppen")
+	}
+	if !s.einzelnStoppen("a") || ctx.Err() == nil {
+		t.Fatal("a nicht abgebrochen")
+	}
+	if !s.fertig("a") || s.fertig("a") {
+		t.Error("einzeln wird genau einmal gemeldet")
+	}
+	if neu := s.dazu([]string{"b", "c", "c"}, []int64{1, 3, 3}); neu != 1 {
+		t.Errorf("dazu %d, erwartet 1 (b steht schon drin, c doppelt)", neu)
+	}
+	for _, erwartet := range []string{"b", "c"} {
+		if _, p, ok := s.naechste(); !ok || p != erwartet {
+			t.Fatalf("naechste %q %v, erwartet %q", p, ok, erwartet)
+		}
+	}
+	if _, _, ok := s.naechste(); ok {
+		t.Fatal("Schlange sollte leer sein")
+	}
+	if s.dazu([]string{"d"}, []int64{1}) != -1 {
+		t.Error("nach dem letzten Platz darf nichts mehr dazukommen")
+	}
+}

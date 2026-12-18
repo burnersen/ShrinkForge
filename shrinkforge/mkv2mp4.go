@@ -245,6 +245,9 @@ func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e kern
 		os.Remove(ziel)
 		return "", fmt.Errorf("am Ziel kamen %d statt %d Bytes an - MP4 verworfen", angekommen, ergebnisBytes)
 	}
+	if err := datumUebernehmen(pfad, ziel); err != nil {
+		anz.Zeile("Datum des Originals nicht übernommen: " + err.Error())
+	}
 	if err := os.Remove(pfad); err != nil {
 		return "", fmt.Errorf("die MP4 liegt fertig in %s, aber das Original liess sich nicht loeschen: %w",
 			filepath.Base(ausgabe), err)

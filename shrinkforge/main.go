@@ -224,6 +224,29 @@ func starten() error {
 	return verarbeitenStarten(ctx, pfade, e, *hintergrund, *automatik || *hintergrund)
 }
 
+// dazuNehmen hängt die Videos unter pfad an die laufende Schlange (seit
+// 1.2.0, "dazu PFAD" von der Oberfläche): dieselbe Suche wie beim Start,
+// Erledigtes bleibt draussen, Doppelte auch.
+func dazuNehmen(anz *Anzeige, schlange *dateiSchlange, pfad string, e kern.Einstellungen, automatik bool) {
+	dateien, err := VideoDateienSuchen([]string{pfad}, e)
+	if err != nil {
+		anz.Zeile("Nicht dazugenommen: %s - %v", filepath.Base(pfad), err)
+		anz.Dazu(pfad, 0)
+		return
+	}
+	if automatik {
+		dateien, _ = ruhendeDateien(dateien, time.Now(), ruhezeit)
+	}
+	offen, _ := nachOrdnernAufteilen(dateien, e)
+	offen, groessen := nachGroesseOrdnen(offen)
+	neu := schlange.dazu(offen, groessen)
+	if neu > 0 {
+		anz.Liste(schlange.liste())
+		anz.Zeile("Dazugenommen: %d Datei(en) aus %s", neu, filepath.Base(pfad))
+	}
+	anz.Dazu(pfad, neu)
+}
+
 // verarbeitenStarten arbeitet die Warteschlange ab. Nach jeder Datei wird der
 // Stand gesichert, damit ein Abbruch nichts kostet.
 //
@@ -346,12 +369,17 @@ func verarbeitenStarten(ctx context.Context, pfade []string, e kern.Einstellunge
 	schlange := neueDateiSchlange(offen, groessen)
 	anz.Liste(schlange.liste())
 	auslassenSetzen(func(pfad string) {
-		if schlange.auslassen(pfad) {
+		switch {
+		case schlange.auslassen(pfad):
 			anz.Ausgelassen(pfad)
 			anz.Zeile("Aus der Warteschlange genommen: %s", filepath.Base(pfad))
+		case schlange.einzelnStoppen(pfad):
+			anz.Zeile("Wird abgebrochen: %s", filepath.Base(pfad))
 		}
 	})
 	defer auslassenSetzen(nil)
+	dazuSetzen(func(pfad string) { dazuNehmen(anz, schlange, pfad, e, automatik) })
+	defer dazuSetzen(nil)
 	abgebrochen, vorfahrt := false, false
 	dateienAbarbeiten(ctx, schlange, ablaeufe, func(platzAnzeige *Anzeige, pfad string, ergebnis DateiErgebnis) bool {
 		// Ein Abbruch durch den Nutzer ist kein Fehler der Datei und wird
