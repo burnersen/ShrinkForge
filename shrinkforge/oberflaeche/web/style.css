@@ -28,10 +28,10 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
 .reiter button { border: none; background: none; border-radius: 8px; }
 .reiter button.an { background: var(--akzent-hell); color: var(--akzent); font-weight: 600; }
 .rechts { margin-left: auto; display: flex; gap: .5em; }
-main { max-width: 1300px; margin: 0 auto; padding: 1em; }
+main { max-width: 2400px; margin: 0 auto; padding: 1em; }
 .karte { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--rund); padding: 1em 1.2em; margin-bottom: 1em; }
 .karte h2 { font-size: 1.05em; margin: 0 0 .4em; }
-.spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+.spalten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1em; align-items: start; }
 @media (max-width: 900px) { .spalten { grid-template-columns: 1fr; } }
 .spalten > .karte { margin-bottom: 0; min-width: 0; }
 .zeile { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; }
@@ -40,12 +40,12 @@ main { max-width: 1300px; margin: 0 auto; padding: 1em; }
 .leise { color: var(--leise); }
 .fehler { color: var(--rot); }
 .gross { font-size: 1.1em; font-weight: 600; word-break: break-all; }
-.hinweis, .meldung { max-width: 1300px; margin: 1em auto 0; padding: .8em 1.2em; border-radius: var(--rund);
+.hinweis, .meldung { max-width: min(2368px, calc(100% - 2em)); margin: 1em auto 0; padding: .8em 1.2em; border-radius: var(--rund);
   background: var(--akzent-hell); border: 1px solid var(--akzent); }
 .meldung.fehler { background: #fde8ea; border-color: var(--rot); color: var(--rot); }
 .pfad { display: flex; gap: .3em; align-items: center; flex-wrap: wrap; margin-bottom: .5em; }
 .pfad code { word-break: break-all; }
-.liste { max-height: 55vh; overflow: auto; border: 1px solid var(--linie); border-radius: 8px; }
+.liste { max-height: max(300px, calc(100vh - 230px)); overflow: auto; border: 1px solid var(--linie); border-radius: 8px; }
 .liste table { font-size: 1em; }
 .liste thead th { position: sticky; top: 0; background: var(--karte); z-index: 1; white-space: nowrap; user-select: none; }
 .liste th.sortierbar { cursor: pointer; }
@@ -55,13 +55,15 @@ main { max-width: 1300px; margin: 0 auto; padding: 1em; }
 .liste tbody tr:last-child td { border-bottom: none; }
 .liste tr[draggable="true"] { cursor: grab; }
 .liste .kreuz { width: 1.8em; }
-.liste .name { word-break: break-all; }
+.liste .name { overflow-wrap: anywhere; display: inline-flex; align-items: flex-start; gap: .45em; }
+.liste .name > img.symbol { width: 1.25em; height: 1.25em; flex: none; margin-top: .1em; }
+.liste td:nth-child(n+3) { white-space: nowrap; }
 .liste .ordner .name { cursor: pointer; font-weight: 500; }
 .liste .datum { white-space: nowrap; }
 .ziehziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
 .auswahl { list-style: none; margin: 0; padding: 0; }
 .auswahl li { display: flex; gap: .5em; align-items: center; padding: .25em 0; border-bottom: 1px dashed var(--linie); }
-.auswahl li span { flex: 1; word-break: break-all; }
+.auswahl li span { flex: 1; overflow-wrap: anywhere; }
 table { width: 100%; border-collapse: collapse; font-size: .92em; }
 th, td { text-align: left; padding: .35em .4em; border-bottom: 1px solid var(--linie); vertical-align: top; }
 td.zahl, th.zahl { text-align: right; white-space: nowrap; }

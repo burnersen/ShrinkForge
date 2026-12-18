@@ -160,7 +160,9 @@ class Browser {
           ev.dataTransfer.effectAllowed = "copy";
         });
       }
-      const name = el("span", { class: "name" }, el("span", { class: "symbol" }, e.ordner ? "📁 " : "🎬 "), e.name);
+      // Eigene Symbole statt Emoji: einem Server fehlt oft die Emoji-Schrift.
+      const name = el("span", { class: "name" },
+        el("img", { class: "symbol", src: e.ordner ? "ordner.svg" : "video.svg", alt: "" }), umbrechbar(e.name));
       if (e.ordner) name.addEventListener("click", () => this.oeffnen(e.pfad));
       tr.append(el("td", {}, name));
       if (liste.pfad) {
@@ -234,6 +236,15 @@ const Sortierung = {
   },
 };
 Sortierung.laden();
+
+// umbrechbar: Namen wie Film.Name.2020.1080p.mp4 umbrechen an Punkten,
+// Strichen und Schrägstrichen statt mitten im Wort.
+function umbrechbar(text) {
+  const teile = [];
+  for (const stueck of text.split(/(?<=[._\-/\\])/)) teile.push(stueck, el("wbr"));
+  teile.pop();
+  return teile;
+}
 
 function datumText(sek) {
   const d = new Date(sek * 1000);
