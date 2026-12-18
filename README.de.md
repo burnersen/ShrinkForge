@@ -77,7 +77,7 @@ Zuerst entscheidet ein kurzer Blick auf den Inhalt, was mit einer Datei passiert
 |---|---|
 | H.265 in MP4 (mit `hvc1` und AAC Stereo vorn) | nichts, ist fertig und bleibt liegen |
 | H.265 sonst | nur umpacken: richtiger Behälter, Kennung `hvc1`, AAC Stereo vorn (bei Surround dazu AAC 5.1) |
-| H.264 | umwandeln, wenn es mindestens `mindestErsparnisProzent` kleiner wird; sonst bleibt das Bild, eine MKV wird umgepackt, eine MP4 bleibt liegen und heißt danach `NAME.h264.mp4`, damit sie beim nächsten Mal nicht wieder gemessen wird |
+| H.264 | umwandeln, wenn es mindestens `mindestErsparnisProzent` kleiner wird; sonst bleibt das Bild, eine MKV wird umgepackt, eine MP4 bleibt liegen; so oder so bekommt der Name das Zeichen `.cf` vor Auflösung und Codec (`NAME.cf.h264.mp4`), damit sie beim nächsten Mal nicht wieder gemessen wird. Soll sie doch umgewandelt werden, nimm das `cf` aus dem Namen |
 | AV1 | immer nach H.265 umwandeln, mit strengeren Zielen (`wechselZielVMAF`, `wechselZielVMAFPerzentil`) und höchstens `wechselMaxProzent` (140 %) des alten Bildes |
 | alles andere (MPEG-2, VC-1, XviD …) | immer umwandeln, auch ohne Ersparnis |
 
@@ -105,7 +105,7 @@ Daten/
 
 Der Name sagt, was drin ist: `Film.h265.mp4`, mit AV1 `Film.av1.mp4`, mit MKV `.mkv` am Ende. Nur umgepackte Dateien heißen nach ihrem Bildformat, zum Beispiel `Film.h264.mp4`. Einen Verlauf zeigt der Name nie: Wird `Film.av1.mp4` nach H.265 umgewandelt, heißt das Ergebnis `Film.h265.mp4`, nicht `Film.av1.h265.mp4`.
 
-Der Name des Ergebnisses wird dabei aufgeräumt wie in NVENCForge: Leer- und Sonderzeichen werden zu Punkten, Angaben wie `720p` stehen am Ende. Aus `Mein Film (2020) [1080p].mkv` wird `Mein.Film.2020.1080p.h265.mp4`. Das Original behält seinen Namen.
+Der Name des Ergebnisses wird dabei aufgeräumt: Leer- und Sonderzeichen werden zu Punkten, der Titel bleibt, dahinter stehen Auflösung und HDR genau einmal, dann der Codec. Aus `Mein Film (2020) [1080p].mkv` wird `Mein.Film.2020.1080p.h265.mp4`. Wörter der Liste `namensfilter` in der INI (`bluray`, `web`, `dl`, `german`, `10bit`, `dts` …) fallen weg, aber nur hinter dem Titel (nach dem Jahr, einer Folge wie `S01E01` oder der ersten Angabe wie `1080p`) und nur neben einer anderen Angabe oder ganz am Ende. So wird `Charlottes Web (2006) German DL 1080p BluRay x264-GRP.mkv` zu `Charlottes.Web.2006.1080p.h265.mp4`, und kein Wort eines Titels geht verloren. Das Original behält seinen Namen.
 
 ## 📋 Voraussetzungen
 
@@ -210,7 +210,7 @@ So ist CloudForge gebaut. Eine eigene Sicherung von allem, was unersetzlich ist,
 - **Auf dem Cloud-Ordner wird nie gerechnet:** erst herunterkopieren, dann arbeiten, dann hochkopieren.
 - **Ein abgebrochener Upload sieht nie wie ein fertiges Ergebnis aus:** Dateien erscheinen erst vollständig unter ihrem richtigen Namen.
 - **Das Original wird erst bewegt, wenn das Ergebnis die Prüfkette bestanden hat** – und ab Werk nur nach `originals/` verschoben, nicht gelöscht.
-- **Nichts wird doppelt gemacht:** Was schon ein Ergebnis in `output/` hat, wird übersprungen, und in die Ordner `output/` und `originals/` schaut CloudForge nicht, wenn du einen Ordner reinziehst. Was schon fertig ist, bleibt unangetastet (der Inhalt entscheidet, nicht der Name). Eine H.264-Datei, bei der sich das Umwandeln nicht lohnt, heißt danach `NAME.h264.mp4` und wird nicht noch einmal gemessen.
+- **Nichts wird doppelt gemacht:** Was schon ein Ergebnis in `output/` hat, wird übersprungen, und in die Ordner `output/` und `originals/` schaut CloudForge nicht, wenn du einen Ordner reinziehst. Was schon fertig ist, bleibt unangetastet (der Inhalt entscheidet, nicht der Name). Eine Datei, bei der sich das Umwandeln nicht lohnt, trägt danach das Zeichen `.cf` (`NAME.cf.h264.mp4`) und wird nicht noch einmal gemessen; `.h264` allein sagt nur, was drin ist.
 - **Platz in der Cloud wird erst frei, wenn du die `originals/`-Ordner löschst.** Schau dir vorher ein paar Ergebnisse an.
 
 ## 🔨 Selbst bauen

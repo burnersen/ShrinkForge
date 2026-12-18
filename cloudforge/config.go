@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/burnersen/cloudForge/cloudforge/kern"
+	"github.com/burnersen/cloudForge/cloudforge/namen"
 )
 
 // Behandlung des Originals nach erfolgreicher Umwandlung.
@@ -84,6 +85,9 @@ func iniAufbau() []iniZeile {
 			"Unterordner neben der Quelldatei fuer das Ergebnis."},
 		{"originalOrdnerName", func(e kern.Einstellungen) string { return e.OriginalOrdnerName },
 			"Unterordner neben der Quelldatei fuer das Original."},
+
+		{"namensfilter", func(e kern.Einstellungen) string { return namen.FilterText(e.NamensFilter) },
+			"Woerter, die aus den Namen der Ergebnisse fallen (seit 0.28.0), mit Komma\n# getrennt. Sie fallen nur hinter dem Titel weg (nach Jahr, Folge S01E01\n# oder der ersten Angabe wie 1080p) und nur neben einer anderen Angabe\n# oder ganz am Ende: \"Charlottes.Web.2006.German.DL.1080p.BluRay\" wird\n# \"Charlottes.Web.2006.1080p\". Aufloesung, Codec und mp4/mkv fallen\n# immer weg und stehen danach genau einmal hinten. Leer = keine Woerter."},
 
 		{"originalBehandlung", func(e kern.Einstellungen) string { return e.OriginalBehandlung },
 			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb der Cloud (spart sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
@@ -311,6 +315,8 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		e.AusgabeOrdnerName = wert
 	case "originalOrdnerName":
 		e.OriginalOrdnerName = wert
+	case "namensfilter":
+		e.NamensFilter = namen.FilterLesen(wert)
 	case "originalBehandlung":
 		return behandlungLesen(e, wert)
 	case "container":

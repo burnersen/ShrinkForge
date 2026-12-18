@@ -42,6 +42,17 @@ func zielSuffixFuer(e kern.Einstellungen) string {
 // (namen.Kennungen).
 var ergebnisSuffixe = namen.Kennungen
 
+// ergebnisSuffixeMitZeichen: die Kennungen, und jede auch mit dem
+// Prüfzeichen davor (".cf.h264": umgepackt, weil sich das Umwandeln nach der
+// Messung nicht lohnte; seit 0.28.0).
+func ergebnisSuffixeMitZeichen() []string {
+	alle := append([]string{}, ergebnisSuffixe...)
+	for _, suffix := range ergebnisSuffixe {
+		alle = append(alle, "."+namen.Pruefzeichen+suffix)
+	}
+	return alle
+}
+
 // umpackSuffix benennt ein umgepacktes Ergebnis nach dem Codec, den es
 // unverändert behält — genau wie NVENCForge (remuxSuffix).
 func umpackSuffix(videoCodec string) string {
@@ -138,9 +149,12 @@ func eigenerOrdner(name string, e kern.Einstellungen) bool {
 // auch mehrere hintereinander (seit 0.24.0, Nutzerwunsch 05.12.2026): Der
 // Name soll zeigen, was JETZT drin ist, nicht den Verlauf. Aus
 // "film.av1.mp4" wird so "film.h265.mp4", nie "film.av1.h265.mp4".
-func ergebnisName(quellPfad string) string {
-	roh := kennungenEntfernen(kern.RohName(quellPfad))
-	if bereinigt := kennungenEntfernen(namenBereinigen(roh)); bereinigt != "" {
+//
+// Ein Prüfzeichen (".cf") fällt auch weg (seit 0.28.0): Ein Ergebnis ist
+// gerechnet, nicht gemessen und liegen gelassen.
+func ergebnisName(quellPfad string, e kern.Einstellungen) string {
+	roh := kennungenEntfernen(namen.OhnePruefzeichen(kern.RohName(quellPfad)))
+	if bereinigt := kennungenEntfernen(namensRegeln(e).Ergebnisname(roh)); bereinigt != "" {
 		return bereinigt
 	}
 	if roh != "" {
@@ -156,7 +170,7 @@ func kennungenEntfernen(name string) string { return namen.KennungenEntfernen(na
 // Quelldatei, so wie beim Windows-Pendant. endung ist ".mkv" oder ".mp4"
 // (ergebnisEndung).
 func ZielPfadFuer(quellPfad, endung string, e kern.Einstellungen) string {
-	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad)+zielSuffixFuer(e)+endung)
+	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad, e)+zielSuffixFuer(e)+endung)
 }
 
 // ausgabeOrdnerFuer: wohin das Ergebnis einer Quelle kommt. Liegt die Quelle
@@ -174,7 +188,7 @@ func ausgabeOrdnerFuer(quellPfad string, e kern.Einstellungen) string {
 // UmpackPfadFuer liefert den Ort eines umgepackten Ergebnisses:
 // "film.mp4" mit H.264 wird zu "output/film.h264.mkv" (oder ".mp4").
 func UmpackPfadFuer(quellPfad, videoCodec, endung string, e kern.Einstellungen) string {
-	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad)+umpackSuffix(videoCodec)+endung)
+	return filepath.Join(ausgabeOrdnerFuer(quellPfad, e), ergebnisName(quellPfad, e)+umpackSuffix(videoCodec)+endung)
 }
 
 // VorhandenesErgebnis liefert den Pfad eines Ergebnisses, das für diese
@@ -191,13 +205,13 @@ func UmpackPfadFuer(quellPfad, videoCodec, endung string, e kern.Einstellungen) 
 // Namen, gilt die zweite deshalb als erledigt und bleibt unangetastet liegen
 // (Nutzerentscheidung 27.09.2026): lieber das, als ein Ergebnis überschreiben.
 func VorhandenesErgebnis(quellPfad string, e kern.Einstellungen) string {
-	namen := []string{ergebnisName(quellPfad)}
+	namen := []string{ergebnisName(quellPfad, e)}
 	if roh := kern.RohName(quellPfad); roh != namen[0] {
 		namen = append(namen, roh)
 	}
 	ausgabe := ausgabeOrdnerFuer(quellPfad, e)
 	for _, name := range namen {
-		for _, suffix := range ergebnisSuffixe {
+		for _, suffix := range ergebnisSuffixeMitZeichen() {
 			for _, endung := range kern.ErgebnisEndungen {
 				kandidat := filepath.Join(ausgabe, name+suffix+endung)
 				if gleicherPfad(kandidat, quellPfad) {

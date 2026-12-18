@@ -124,7 +124,7 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 	// Bild bleibt, und die Datei liegt schon richtig: nichts holen, nichts
 	// rechnen (seit 0.25.0, entscheidung.go).
 	if kandidat.NurUmpacken() && kandidat.LiegtRichtig {
-		return fertig(liegenLassen(info, kern.UmpackGrund(kandidat, e)))
+		return fertig(liegenLassen(info, kern.UmpackGrund(kandidat, e), false))
 	}
 	// Umwandeln ohne Mindestersparnis, Bildrate, 10 Bit für HDR und die
 	// HDR10-Angaben stellt der Kern ein (kern/ablauf.go).
@@ -224,15 +224,18 @@ func (a *Ablauf) abschliessen(ctx context.Context, k kern.Ergebnis, d geholteDat
 		return fertig(fehlerEintrag(d.info.GroesseBytes, meldung, err))
 	}
 
+	// Lohnte sich das Umwandeln nach der Messung nicht, trägt der Name danach
+	// das Prüfzeichen: beim nächsten Mal wird nicht wieder gemessen.
+	geprueft := k.Bleibt == kern.BleibtLohntNicht
 	var zielPfad string
 	switch k.Ausgang {
 	case kern.LiegtRichtig:
 		// Das Bild bleibt, und die Datei liegt schon richtig (seit 0.25.0).
-		return fertig(liegenLassen(d.info, k.Grund))
+		return fertig(liegenLassen(d.info, k.Grund, geprueft))
 	case kern.NichtAngefasst:
 		return fertig(Eintrag{Status: StatusUebersprungen, QuelleBytes: d.info.GroesseBytes, Meldung: k.Grund})
 	case kern.Umgepackt:
-		zielPfad = UmpackPfadFuer(d.quellPfad, d.info.VideoCodec, k.Endung, e)
+		zielPfad = mitPruefzeichen(UmpackPfadFuer(d.quellPfad, d.info.VideoCodec, k.Endung, e), geprueft)
 	case kern.Umgewandelt:
 		zielPfad = ZielPfadFuer(d.quellPfad, k.Endung, e)
 	default:
