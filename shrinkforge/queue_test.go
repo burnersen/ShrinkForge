@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -27,7 +27,7 @@ func fertigeUmwandlung(bilderProSek float64) Eintrag {
 
 func testZustand(t *testing.T) *Zustand {
 	t.Helper()
-	return &Zustand{Fassung: zustandFassung, pfad: filepath.Join(t.TempDir(), "cloudforge-zustand.json")}
+	return &Zustand{Fassung: zustandFassung, pfad: filepath.Join(t.TempDir(), "shrinkforge-zustand.json")}
 }
 
 func TestErfahrungOhneTempoNimmtStartwerte(t *testing.T) {
@@ -99,7 +99,7 @@ func TestDateiFertigZaehltSummenUndTempo(t *testing.T) {
 // Die Dateiliste bis 0.10.0 wird beim ersten Laden umgerechnet: Summen und
 // Tempo bleiben, die Liste mit Namen, Zeiten und Fehlern verschwindet.
 func TestAlteDateilisteWirdUmgerechnet(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge-zustand.json")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge-zustand.json")
 	um := func(stunde int) time.Time { return time.Date(2026, 9, 26, stunde, 0, 0, 0, time.Local) }
 	alt := struct {
 		Fassung   int                        `json:"fassung"`
@@ -164,7 +164,7 @@ func TestErfahrungSchaetztDauer(t *testing.T) {
 func TestErfahrungLesenFasstKaputteDateiNichtAn(t *testing.T) {
 	// -bericht darf nichts verändern — auch keine kaputte Zustandsdatei
 	// beiseitelegen, wie es ZustandLaden tut.
-	pfad := filepath.Join(t.TempDir(), "cloudforge-zustand.json")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge-zustand.json")
 	if err := os.WriteFile(pfad, []byte("{kaputt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestErfahrungLesenFasstKaputteDateiNichtAn(t *testing.T) {
 
 // -bericht liest auch eine alte Dateiliste — stellt sie aber nicht um.
 func TestErfahrungLesenStelltAlteDateiNichtUm(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge-zustand.json")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge-zustand.json")
 	alt := `{"fassung":1,"eintraege":{"/Daten/a.mp4":{"status":"erledigt","quelleBytes":6000000000,` +
 		`"ergebnisBytes":2000000000,"bilder":120000,"rechenSek":2000}}}`
 	if err := os.WriteFile(pfad, []byte(alt), 0o644); err != nil {

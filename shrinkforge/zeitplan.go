@@ -1,10 +1,10 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
 package main
 
-// Der Zeitplan: CloudForge arbeitet alle 30 Minuten von selbst die
+// Der Zeitplan: ShrinkForge arbeitet alle 30 Minuten von selbst die
 // Automatik-Ordner ab — ohne Fenster, als systemd-Benutzerdienst.
 //
 // Warum ein Benutzerdienst (und nicht cron oder ein Systemdienst): Er läuft
@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	zeitplanName = "cloudforge-zeitplan"
+	zeitplanName = "shrinkforge-zeitplan"
 	// Alle 30 Minuten zur vollen und halben Stunde (Nutzer-Entscheidung 25.09.2026).
 	zeitplanTakt = "*:0/30"
 )
@@ -35,9 +35,9 @@ const (
 // zeitplanDienst ist die Dienst-Datei. Pfade stehen in Anführungszeichen,
 // damit auch Ordner mit Leerzeichen funktionieren.
 func zeitplanDienst(programm, iniPfad string) string {
-	return fmt.Sprintf(`# Von CloudForge angelegt (cloudforge -zeitplan an|aus).
+	return fmt.Sprintf(`# Von ShrinkForge angelegt (shrinkforge -zeitplan an|aus).
 [Unit]
-Description=CloudForge: Automatik-Ordner abarbeiten
+Description=ShrinkForge: Automatik-Ordner abarbeiten
 
 [Service]
 Type=oneshot
@@ -45,12 +45,12 @@ ExecStart="%s" -automatik -hintergrund -ini "%s"
 # Ein Lauf durch den ganzen Bestand dauert Wochen. Ohne diese Zeile bricht
 # systemd einen oneshot-Dienst nach 90 Sekunden ab.
 TimeoutStartSec=infinity
-# Wer am Rechner arbeitet, hat Vorrang (seit 0.23.2): CloudForge rechnet
+# Wer am Rechner arbeitet, hat Vorrang (seit 0.23.2): ShrinkForge rechnet
 # und liest nur, wenn sonst niemand etwas braucht. Geht ohne root.
 Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle
-# Was CloudForge tut, steht im Protokoll (~/cloudforge/protokoll/),
+# Was ShrinkForge tut, steht im Protokoll (~/shrinkforge/protokoll/),
 # nur Fehler gehen zusaetzlich ins Journal.
 StandardOutput=null
 StandardError=journal
@@ -60,9 +60,9 @@ StandardError=journal
 // zeitplanTimer löst den Dienst aus. Läuft er noch (tagelang, durch den
 // Bestand), startet systemd keinen zweiten — der Takt verfällt einfach.
 func zeitplanTimer() string {
-	return `# Von CloudForge angelegt (cloudforge -zeitplan an|aus).
+	return `# Von ShrinkForge angelegt (shrinkforge -zeitplan an|aus).
 [Unit]
-Description=CloudForge alle 30 Minuten
+Description=ShrinkForge alle 30 Minuten
 
 [Timer]
 OnCalendar=` + zeitplanTakt + `
@@ -90,7 +90,7 @@ func ZeitplanSchalten(an bool, iniPfad string, e kern.Einstellungen) error {
 	if len(e.QuellOrdner) == 0 {
 		return Hinweis("fuer den Zeitplan fehlt der Ordner.\n\n" +
 			"  Trag ihn in der Einstellungsdatei bei quellOrdner= ein, oder starte\n" +
-			"  einmal \"CloudForge: Automatik\" - dann wird danach gefragt.")
+			"  einmal \"ShrinkForge: Automatik\" - dann wird danach gefragt.")
 	}
 	programm, err := os.Executable()
 	if err != nil {
@@ -128,8 +128,8 @@ func ZeitplanSchalten(an bool, iniPfad string, e kern.Einstellungen) error {
 	fmt.Println()
 	fmt.Println("Das laeuft ohne Fenster, solange du am Server angemeldet bist")
 	fmt.Println("(Remote-Desktop schliessen ist in Ordnung, Abmelden nicht) und die")
-	fmt.Println("pCloud-App laeuft. Zusehen: Symbol \"CloudForge: Protokoll ansehen\".")
-	fmt.Println("Ausschalten:  cloudforge -zeitplan aus")
+	fmt.Println("pCloud-App laeuft. Zusehen: Symbol \"ShrinkForge: Protokoll ansehen\".")
+	fmt.Println("Ausschalten:  shrinkforge -zeitplan aus")
 	return nil
 }
 
@@ -146,7 +146,7 @@ func zeitplanAus(dienst, timer string) error {
 		return err
 	}
 	fmt.Println()
-	fmt.Println("Zeitplan ist AUS. Draufziehen und \"CloudForge: Automatik\" gehen weiter wie gewohnt.")
+	fmt.Println("Zeitplan ist AUS. Draufziehen und \"ShrinkForge: Automatik\" gehen weiter wie gewohnt.")
 	return nil
 }
 

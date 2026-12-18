@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -42,7 +42,7 @@ func TestSperreVersuchenWartetNicht(t *testing.T) {
 }
 
 func TestVorfahrt(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.vorfahrt")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.vorfahrt")
 
 	if VorfahrtGewuenscht(pfad) {
 		t.Error("ohne Anmeldung darf keine Vorfahrt gelten")

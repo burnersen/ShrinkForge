@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -122,13 +122,13 @@ func automatikOrdnerErfragen(iniPfad string) ([]string, error) {
 func keineDateienHinweis() error {
 	return Hinweis("es wurden keine Dateien uebergeben.\n\n" +
 		"  So geht es: Zieh eine oder mehrere Videodateien - oder einen ganzen\n" +
-		"  Ordner - mit der Maus auf das Symbol \"CloudForge: Dateien umwandeln\".\n" +
+		"  Ordner - mit der Maus auf das Symbol \"ShrinkForge: Dateien umwandeln\".\n" +
 		"  Nur anklicken reicht nicht, das Programm braucht die Dateien.\n\n" +
-		"  Im Terminal geht auch:  cloudforge DATEI_ODER_ORDNER\n" +
-		"  Alle Moeglichkeiten:    cloudforge -hilfe")
+		"  Im Terminal geht auch:  shrinkforge DATEI_ODER_ORDNER\n" +
+		"  Alle Moeglichkeiten:    shrinkforge -hilfe")
 }
 
-// laufSperren wartet, bis kein anderes CloudForge mehr rechnet, und sagt
+// laufSperren wartet, bis kein anderes ShrinkForge mehr rechnet, und sagt
 // dabei, warum gewartet wird. Solange es wartet, hat es Vorfahrt: ein
 // Hintergrundlauf des Zeitplans macht nach seiner aktuellen Datei Platz.
 func laufSperren(ctx context.Context, e kern.Einstellungen, anz *Anzeige) (func(), error) {
@@ -137,7 +137,7 @@ func laufSperren(ctx context.Context, e kern.Einstellungen, anz *Anzeige) (func(
 		abmelden = VorfahrtAnmelden(vorfahrtPfad(e))
 		anz.Titel("wartet")
 		anz.Zeile("")
-		anz.Zeile("CloudForge arbeitet gerade - in einem anderen Fenster oder im Hintergrund (Zeitplan).")
+		anz.Zeile("ShrinkForge arbeitet gerade - in einem anderen Fenster oder im Hintergrund (Zeitplan).")
 		anz.Zeile("Deine Dateien kommen danach von selbst dran - lass dieses Fenster einfach offen.")
 		anz.Zeile("Ein Hintergrundlauf macht nach seiner aktuellen Datei fuer dich Platz.")
 	})
@@ -251,7 +251,7 @@ func fertigMelden(anz *Anzeige, lauf laufBilanz, hintergrund bool) {
 		text = fmt.Sprintf("%d umgewandelt, %d umgepackt, %s gespart.",
 			lauf.umgewandelt, lauf.umgepackt, kern.GroesseText(lauf.gespartBytes))
 	}
-	befehl := exec.Command("notify-send", "--icon=video-x-generic", "CloudForge ist fertig", text)
+	befehl := exec.Command("notify-send", "--icon=video-x-generic", "ShrinkForge ist fertig", text)
 	befehl.Env = sitzungsUmgebung()
 	_ = befehl.Run() // fehlt notify-send, gibt es eben keine Nachricht
 }

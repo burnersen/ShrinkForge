@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -47,7 +47,7 @@ func TestMkvDateienSuchen(t *testing.T) {
 
 func TestMp4NameFuer(t *testing.T) {
 	faelle := map[string]string{
-		"film.av1.mkv":       "film.av1.mp4", // bleibt als CloudForge-Ergebnis erkennbar
+		"film.av1.mkv":       "film.av1.mp4", // bleibt als ShrinkForge-Ergebnis erkennbar
 		"Mein Film.MKV":      "Mein Film.mp4",
 		"a.b.c.mkv":          "a.b.c.mp4",
 		"ohne.punkte.mkv":    "ohne.punkte.mp4",
@@ -87,7 +87,7 @@ func TestMkv2mp4AnkuendigungKuerztLangeListen(t *testing.T) {
 	}
 }
 
-// Ein CloudForge-Lauf, der parallel startet, darf die Arbeitsordner von
+// Ein ShrinkForge-Lauf, der parallel startet, darf die Arbeitsordner von
 // mkv2mp4 nicht wegräumen.
 func TestArbeitsresteLassenMkv2mp4InRuhe(t *testing.T) {
 	ordner := t.TempDir()
@@ -103,7 +103,7 @@ func TestArbeitsresteLassenMkv2mp4InRuhe(t *testing.T) {
 		t.Error("ArbeitsresteEntfernen hat den Arbeitsordner von mkv2mp4 geloescht")
 	}
 	if istOrdner(alt) {
-		t.Error("eigene Reste von CloudForge muessen weiter verschwinden")
+		t.Error("eigene Reste von ShrinkForge muessen weiter verschwinden")
 	}
 }
 
@@ -112,10 +112,10 @@ func TestArbeitsresteLassenMkv2mp4InRuhe(t *testing.T) {
 // liegen; eine schon vorhandene MP4 wird nicht überschrieben und ihr
 // Original nicht gelöscht.
 func TestMkvUmpackenMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()

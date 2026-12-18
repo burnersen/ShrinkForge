@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -43,9 +43,9 @@ func TestLibvmafVersionAusProtokoll(t *testing.T) {
 
 // Mit echtem ffmpeg: alle drei Fassungen müssen sich ermitteln lassen.
 func TestWerkzeugVersionenMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
 	if ffmpeg == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG nicht gesetzt")
 	}
 	e := Standard()
 	e.FFmpegPfad = ffmpeg

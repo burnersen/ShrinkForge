@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -185,9 +185,9 @@ func (m *wertemelderProbe) Vorhergesagt(prozent float64) {
 // Grössenprobe, umwandeln, prüfen. Ein Wertemelder bekommt den gewählten CRF
 // und die Vorhersage als Werte. Dauert etwa eine Minute.
 func TestVerarbeitenMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg, ffprobe := os.Getenv("CLOUDFORGE_TEST_FFMPEG"), os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg, ffprobe := os.Getenv("SHRINKFORGE_TEST_FFMPEG"), os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()

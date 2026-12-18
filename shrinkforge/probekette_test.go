@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -17,10 +17,10 @@ import (
 // umgepackt (seit 0.12.0), ein 720p-Video nicht — auch wenn es kürzer ist als
 // die Mindestdauer fürs Messen, gilt für das kleine die Umpack-Regel.
 func TestKandidatPruefenKleinesVideoNurUmpacken(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ordner := t.TempDir()
 	e := standardWerte()

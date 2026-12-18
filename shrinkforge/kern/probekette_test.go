@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -18,11 +18,11 @@ import (
 // Die Auto-CQ-Probekette mit echtem ffmpeg: Ausschnitte als FFVHuff
 // zwischenspeichern, mit beiden SVT-Schaltern kodieren, VMAF an jedem dritten
 // Bild. Läuft nur, wo ffmpeg angegeben ist (auf dem Server:
-// CLOUDFORGE_TEST_FFMPEG), sonst SKIP.
+// SHRINKFORGE_TEST_FFMPEG), sonst SKIP.
 func TestProbeKetteMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
 	if ffmpeg == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()
@@ -98,9 +98,9 @@ func TestProbeKetteMitEchtemFFmpeg(t *testing.T) {
 // den CloudForge setzen kann, muss deshalb hier angenommen werden. Anlass
 // 30.09.2026: ein Vorschlag nannte "chroma-qpoffset", das es nicht gibt.
 func TestSvtNimmtAlleParameterAn(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
 	if ffmpeg == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG nicht gesetzt")
 	}
 	e := Standard()
 	e.Codec = CodecAV1
@@ -165,10 +165,10 @@ func TestFilmKornNurImFinalenEncode(t *testing.T) {
 // ffprobe ab dem Schlüsselbild vor der Stelle nur 14 s weit und zählte die
 // Quelle zu klein (26.09.2026: 15,8 statt 24,3 MB).
 func TestQuelleFensterBytesMitLangerGOP(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 
@@ -201,10 +201,10 @@ func TestQuelleFensterBytesMitLangerGOP(t *testing.T) {
 // Umpacken mit echtem ffmpeg: eine MP4 mit H.264 und AAC wird zur MKV, das
 // Bild bleibt Bit für Bit gleich, und die Prüfkette ohne "kleiner" besteht.
 func TestUmpackenMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()
@@ -258,10 +258,10 @@ func TestUmpackenMitEchtemFFmpeg(t *testing.T) {
 // Versteckter Vorlauf: eine ohne Neukodieren geschnittene MP4 wird erkannt,
 // das ungeschnittene Original nicht — so wie am 26.09.2026 an einem echten Film gemessen.
 func TestVorlaufVerstecktMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ordner := t.TempDir()
 	ganz := filepath.Join(ordner, "ganz.mp4")
@@ -293,10 +293,10 @@ func TestVorlaufVerstecktMitEchtemFFmpeg(t *testing.T) {
 // (27.09.2026 nachgestellt). Jetzt kommen die Untertitel als SRT an, das
 // Titelbild entfällt, der Ton bleibt — und eine Schrift in einer MKV kommt mit.
 func TestUntertitelTitelbildUndSchriftMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()

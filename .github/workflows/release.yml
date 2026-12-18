@@ -2,10 +2,10 @@
 # beiden Linux-Programme, schnürt daraus das Einrichtungspaket und
 # veröffentlicht es als Anhang des Releases.
 #
-# Das Paket CloudForge-Installer.tar.gz enthält fünf Dateien: installieren.sh,
-# ANLEITUNG.txt, LICENSE (die GPLv3 aus dem Hauptordner), cloudforge-x86_64
-# und cloudforge-aarch64. Sein Name bleibt bei jeder Fassung gleich, damit
-# .../releases/latest/download/CloudForge-Installer.tar.gz immer auf die
+# Das Paket ShrinkForge-Installer.tar.gz enthält fünf Dateien: installieren.sh,
+# ANLEITUNG.txt, LICENSE (die GPLv3 aus dem Hauptordner), shrinkforge-x86_64
+# und shrinkforge-aarch64. Sein Name bleibt bei jeder Fassung gleich, damit
+# .../releases/latest/download/ShrinkForge-Installer.tar.gz immer auf die
 # neueste zeigt (Weg C in der Anleitung).
 name: Release
 
@@ -75,8 +75,8 @@ jobs:
       - name: Bauen
         working-directory: shrinkforge
         run: |
-          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../CloudForge-Installer/cloudforge-x86_64 .
-          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../CloudForge-Installer/cloudforge-aarch64 .
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../ShrinkForge-Installer/shrinkforge-x86_64 .
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../ShrinkForge-Installer/shrinkforge-aarch64 .
 
       # Ausführbar, obwohl die Anleitung ohnehin "bash installieren.sh" sagt:
       # Wer ./installieren.sh tippt, soll kein "Keine Berechtigung" sehen.
@@ -87,16 +87,27 @@ jobs:
       # steht sie nur einmal, im Hauptordner.
       - name: Paket schnüren
         run: |
-          cp LICENSE CloudForge-Installer/LICENSE
-          chmod 755 CloudForge-Installer/installieren.sh CloudForge-Installer/cloudforge-x86_64 CloudForge-Installer/cloudforge-aarch64
-          chmod 644 CloudForge-Installer/ANLEITUNG.txt CloudForge-Installer/LICENSE
+          cp LICENSE ShrinkForge-Installer/LICENSE
+          chmod 755 ShrinkForge-Installer/installieren.sh ShrinkForge-Installer/shrinkforge-x86_64 ShrinkForge-Installer/shrinkforge-aarch64
+          chmod 644 ShrinkForge-Installer/ANLEITUNG.txt ShrinkForge-Installer/LICENSE
+          tar --owner=0 --group=0 --numeric-owner -czf ShrinkForge-Installer.tar.gz \
+            ShrinkForge-Installer/installieren.sh \
+            ShrinkForge-Installer/ANLEITUNG.txt \
+            ShrinkForge-Installer/LICENSE \
+            ShrinkForge-Installer/shrinkforge-x86_64 \
+            ShrinkForge-Installer/shrinkforge-aarch64
+          tar -tvzf ShrinkForge-Installer.tar.gz
+          # Bis 0.31.x hiess das Paket CloudForge-Installer.tar.gz, und so
+          # steht es in alten Anleitungen. Dasselbe Paket unter altem Namen,
+          # damit "bash CloudForge-Installer/installieren.sh" weiter klappt
+          # (das Skript zieht dann nach ~/shrinkforge um).
+          cp -a ShrinkForge-Installer CloudForge-Installer
           tar --owner=0 --group=0 --numeric-owner -czf CloudForge-Installer.tar.gz \
             CloudForge-Installer/installieren.sh \
             CloudForge-Installer/ANLEITUNG.txt \
             CloudForge-Installer/LICENSE \
-            CloudForge-Installer/cloudforge-x86_64 \
-            CloudForge-Installer/cloudforge-aarch64
-          tar -tvzf CloudForge-Installer.tar.gz
+            CloudForge-Installer/shrinkforge-x86_64 \
+            CloudForge-Installer/shrinkforge-aarch64
 
       # gh ist auf den GitHub-Runnern vorinstalliert und meldet sich mit dem
       # Schlüssel an, den dieser Workflow ohnehin hat - kein persönlicher
@@ -105,8 +116,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          titel="CloudForge $TAG"
-          echo "Veröffentliche $TAG mit CloudForge-Installer.tar.gz ($(stat -c %s CloudForge-Installer.tar.gz) Bytes)."
+          titel="ShrinkForge $TAG"
+          echo "Veröffentliche $TAG mit ShrinkForge-Installer.tar.gz ($(stat -c %s ShrinkForge-Installer.tar.gz) Bytes)."
 
           # Der Release-Text ist die Nachricht des annotierten Tags - eine
           # Quelle, einmal geschrieben, in dem Moment, in dem die Fassung
@@ -126,7 +137,7 @@ jobs:
             # GitHub sein Release zum Entwurf, und den sieht nur der Besitzer.
             echo "Release $TAG gibt es schon - Text und Paket werden aufgefrischt."
             gh release edit "$TAG" --title "$titel" --notes-file release-notes.md --draft=false
-            gh release upload "$TAG" CloudForge-Installer.tar.gz --clobber
+            gh release upload "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz --clobber
           else
-            gh release create "$TAG" CloudForge-Installer.tar.gz --title "$titel" --notes-file release-notes.md
+            gh release create "$TAG" ShrinkForge-Installer.tar.gz CloudForge-Installer.tar.gz --title "$titel" --notes-file release-notes.md
           fi

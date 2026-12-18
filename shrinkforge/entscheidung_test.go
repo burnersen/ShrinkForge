@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -80,10 +80,10 @@ func TestKennungSetzen(t *testing.T) {
 // Datei. Gemessen wird dabei nie: Was hier liegt, ist entweder fertig, wird
 // nur umgepackt oder ist zu kurz. Dauert Sekunden.
 func TestEntscheidungMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()
@@ -216,10 +216,10 @@ func TestEntscheidungMitEchtemFFmpeg(t *testing.T) {
 // hineingezogenen output-Ordner wird H.265 im selben Ordner, ohne Messung
 // mit festem CRF. Umgekehrt wird mit codec=av1 ein kurzes H.265 zu AV1.
 func TestWechselMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ctx := context.Background()
 	ordner := t.TempDir()

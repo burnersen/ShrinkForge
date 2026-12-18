@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -33,7 +33,7 @@ func TestContainerZiel(t *testing.T) {
 
 // Das Symbol schaltet hin und her, und die INI behält es über den nächsten Start.
 func TestContainerSchaltenSchreibtDieINI(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	e, _, err := EinstellungenLaden(pfad) // legt die Werksform an
 	if err != nil {
 		t.Fatal(err)
@@ -85,13 +85,13 @@ func TestVorhandenesErgebnisFindetMP4(t *testing.T) {
 }
 
 func TestStarterListeHatUmschalter(t *testing.T) {
-	liste := starterListe("/home/x/cloudforge/cloudforge-fenster.sh")
+	liste := starterListe("/home/x/shrinkforge/shrinkforge-fenster.sh")
 	if len(liste) != 4 {
 		t.Fatalf("%d Starter, erwartet 4", len(liste))
 	}
 	umschalter := liste[3]
-	if umschalter.name != "cloudforge-container.desktop" ||
-		!strings.Contains(umschalter.inhalt, "cloudforge-fenster.sh -ausgabe\n") ||
+	if umschalter.name != "shrinkforge-container.desktop" ||
+		!strings.Contains(umschalter.inhalt, "shrinkforge-fenster.sh -ausgabe\n") ||
 		!strings.Contains(umschalter.inhalt, "Terminal=true") {
 		t.Errorf("Umschalt-Symbol falsch: %s\n%s", umschalter.name, umschalter.inhalt)
 	}

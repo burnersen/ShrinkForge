@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -11,9 +11,9 @@ package main
 // gelten dieselben MP4-Regeln wie beim Umwandeln (container.go).
 //
 // Bewusst OHNE die Sperre (Nutzerwunsch): Umpacken ist im Kern Kopieren und
-// kostet kaum Rechenzeit, es darf neben einem CloudForge-Lauf arbeiten. Jede
+// kostet kaum Rechenzeit, es darf neben einem ShrinkForge-Lauf arbeiten. Jede
 // Datei bekommt deshalb einen Arbeitsordner mit eigener Vorsilbe, den
-// ArbeitsresteEntfernen eines CloudForge-Laufs nicht anfasst.
+// ArbeitsresteEntfernen eines ShrinkForge-Laufs nicht anfasst.
 
 import (
 	"bufio"
@@ -132,7 +132,7 @@ func mkvDateienSuchen(ordner string) ([]string, error) {
 }
 
 // mp4NameFuer: "film.av1.mkv" wird zu "film.av1.mp4" — der Name bleibt, nur
-// die Endung wechselt. So erkennt CloudForge auch die MP4 als sein Ergebnis.
+// die Endung wechselt. So erkennt ShrinkForge auch die MP4 als sein Ergebnis.
 // Trägt der Name Kennungen, zählt seit 0.24.0 der Inhalt (videoCodec): aus
 // "film.av1.h265.mkv" mit H.265 wird "film.h265.mp4" — der Name zeigt, was
 // drin ist, nicht den Verlauf.
@@ -183,7 +183,7 @@ func mkv2mp4Zugestimmt(eingabe io.Reader) bool {
 // sie liegen bleibt; err einen Fehler. Beides leer heisst: umgepackt, die MP4
 // liegt in ausgabe, das Original ist gelöscht.
 //
-// Gearbeitet wird wie bei CloudForge lokal im Arbeitsordner, nie direkt auf
+// Gearbeitet wird wie bei ShrinkForge lokal im Arbeitsordner, nie direkt auf
 // dem Cloud-Ordner: Holen und Ablegen haben einen Stillstand-Wächter, und
 // faststart schreibt die Datei ein zweites Mal um — das soll auf der eigenen
 // Platte geschehen, nicht in der pCloud.

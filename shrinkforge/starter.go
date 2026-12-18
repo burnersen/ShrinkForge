@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -23,7 +23,7 @@ import (
 	"strings"
 )
 
-const huelleName = "cloudforge-fenster.sh"
+const huelleName = "shrinkforge-fenster.sh"
 
 // Merkmal, an dem XFCE (ab 4.18) einen vertrauenswürdigen Starter erkennt:
 // die SHA-256-Prüfsumme des Dateiinhalts. Gemessen am 22.09.2026 mit XFCEs
@@ -88,10 +88,10 @@ func StarterAnlegen() error {
 		return nil
 	}
 	fmt.Println("Auf dem Schreibtisch liegen jetzt vier Symbole:")
-	fmt.Println("  \"CloudForge: Dateien umwandeln\"    - Videos oder Ordner mit der Maus darauf ziehen")
-	fmt.Println("  \"CloudForge: Automatik\"            - arbeitet einen festen Ordner ab")
-	fmt.Println("  \"CloudForge: Protokoll ansehen\"    - zeigt laufend, was CloudForge tut")
-	fmt.Println("  \"CloudForge: Ausgabe festlegen\"    - H.265 oder AV1, MP4 oder MKV")
+	fmt.Println("  \"ShrinkForge: Dateien umwandeln\"    - Videos oder Ordner mit der Maus darauf ziehen")
+	fmt.Println("  \"ShrinkForge: Automatik\"            - arbeitet einen festen Ordner ab")
+	fmt.Println("  \"ShrinkForge: Protokoll ansehen\"    - zeigt laufend, was ShrinkForge tut")
+	fmt.Println("  \"ShrinkForge: Ausgabe festlegen\"    - H.265 oder AV1, MP4 oder MKV")
 	if !alleVertraut {
 		fmt.Println()
 		fmt.Println("Falls der Desktop beim ersten Mal nachfragt, ob er dem Starter")
@@ -187,7 +187,7 @@ func alsVertrauenswuerdigMarkieren(pfad string) error {
 
 func huelleInhalt(programm string) string {
 	return `#!/bin/bash
-# Von CloudForge angelegt. Haelt das Terminalfenster offen, damit das
+# Von ShrinkForge angelegt. Haelt das Terminalfenster offen, damit das
 # Ergebnis lesbar bleibt.
 
 "` + programm + `" "$@"
@@ -195,7 +195,7 @@ ergebnis=$?
 
 echo
 if [ $ergebnis -ne 0 ]; then
-    echo "CloudForge wurde mit einem Fehler beendet (siehe oben)."
+    echo "ShrinkForge wurde mit einem Fehler beendet (siehe oben)."
 fi
 echo "Dieses Fenster schliesst sich mit der Eingabetaste."
 read -r
@@ -209,7 +209,7 @@ func starterListe(huellePfad string) []starterDatei {
 	ziehen := `[Desktop Entry]
 Type=Application
 Version=1.0
-Name=CloudForge: Dateien umwandeln
+Name=ShrinkForge: Dateien umwandeln
 Comment=Videodateien oder Ordner mit der Maus hierher ziehen
 Exec=` + huellePfad + ` %F
 Icon=video-x-generic
@@ -221,7 +221,7 @@ MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;v
 	automatik := `[Desktop Entry]
 Type=Application
 Version=1.0
-Name=CloudForge: Automatik
+Name=ShrinkForge: Automatik
 Comment=Arbeitet den eingestellten Ordner ab
 Exec=` + huellePfad + ` -automatik
 Icon=media-playback-start
@@ -234,8 +234,8 @@ Categories=AudioVideo;Video;
 	protokoll := `[Desktop Entry]
 Type=Application
 Version=1.0
-Name=CloudForge: Protokoll ansehen
-Comment=Zeigt laufend, was CloudForge tut - auch im Hintergrund
+Name=ShrinkForge: Protokoll ansehen
+Comment=Zeigt laufend, was ShrinkForge tut - auch im Hintergrund
 Exec=` + huellePfad + ` -protokoll
 Icon=text-x-generic
 Terminal=true
@@ -247,7 +247,7 @@ Categories=AudioVideo;Video;
 	container := `[Desktop Entry]
 Type=Application
 Version=1.0
-Name=CloudForge: Ausgabe festlegen
+Name=ShrinkForge: Ausgabe festlegen
 Comment=Ergebnisse als H.265 oder AV1, als MP4 oder MKV speichern
 Exec=` + huellePfad + ` -ausgabe
 Icon=preferences-system
@@ -256,9 +256,9 @@ Categories=AudioVideo;Video;
 `
 
 	return []starterDatei{
-		{"cloudforge-ziehen.desktop", ziehen},
-		{"cloudforge-automatik.desktop", automatik},
-		{"cloudforge-protokoll.desktop", protokoll},
-		{"cloudforge-container.desktop", container},
+		{"shrinkforge-ziehen.desktop", ziehen},
+		{"shrinkforge-automatik.desktop", automatik},
+		{"shrinkforge-protokoll.desktop", protokoll},
+		{"shrinkforge-container.desktop", container},
 	}
 }

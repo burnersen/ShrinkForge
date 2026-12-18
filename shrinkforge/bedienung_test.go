@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -88,7 +88,7 @@ func TestIniWertSetzenHaengtFehlendenSchluesselAn(t *testing.T) {
 }
 
 // Die gefährlichste Funktion dieser Runde: sie löscht. Sie darf nur
-// entfernen, was eindeutig von CloudForge stammt — steht in der INI
+// entfernen, was eindeutig von ShrinkForge stammt — steht in der INI
 // versehentlich der Home-Ordner als Arbeitsordner, bleibt alles andere heil.
 func TestArbeitsresteEntfernenLaesstFremdesStehen(t *testing.T) {
 	ordner := t.TempDir()
@@ -121,7 +121,7 @@ func TestArbeitsresteEntfernenLaesstFremdesStehen(t *testing.T) {
 }
 
 func TestKopierenMitMeldungKopiertVollstaendig(t *testing.T) {
-	quelle := bytes.Repeat([]byte("CloudForge"), 1_000_000) // 10 MB, mehr als ein Puffer
+	quelle := bytes.Repeat([]byte("ShrinkForge"), 1_000_000) // 10 MB, mehr als ein Puffer
 	var ziel bytes.Buffer
 	var letzter kern.Stand
 

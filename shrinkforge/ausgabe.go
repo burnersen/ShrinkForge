@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -40,7 +40,7 @@ func containerZiel(aktuell, wunsch string) (string, error) {
 }
 
 // ContainerSchalten legt den Behälter in der INI fest und sagt im Fenster,
-// was ab jetzt gilt (cloudforge -container).
+// was ab jetzt gilt (shrinkforge -container).
 func ContainerSchalten(iniPfad string, e kern.Einstellungen, wunsch string) error {
 	neu, err := containerZiel(e.Container, wunsch)
 	if err != nil {
@@ -78,7 +78,7 @@ func ausgabeText(codec, container string) string {
 }
 
 // AusgabeFestlegen fragt Bildformat und Behälter ab und schreibt beides in
-// die INI (Desktop-Symbol "CloudForge: Ausgabe festlegen", seit 0.24.0).
+// die INI (Desktop-Symbol "ShrinkForge: Ausgabe festlegen", seit 0.24.0).
 // Eingabetaste allein behält den bisherigen Wert.
 func AusgabeFestlegen(iniPfad string, e kern.Einstellungen, eingabe io.Reader) error {
 	leser := bufio.NewReader(eingabe)

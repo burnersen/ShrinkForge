@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -335,5 +335,5 @@ func median(werte []float64) float64 {
 
 // StandardZustandPfad liegt neben der INI.
 func StandardZustandPfad(e kern.Einstellungen) string {
-	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "cloudforge-zustand.json")
+	return filepath.Join(filepath.Dir(e.ArbeitsOrdner), "shrinkforge-zustand.json")
 }

@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -111,10 +111,10 @@ func TestFensterArgumenteVerkleinern(t *testing.T) {
 // Mit echtem ffmpeg: Das Ergebnis hat die kleinere Grösse und dieselben
 // Farbangaben wie die Quelle — gelesen so, wie CloudForge selbst liest.
 func TestVerkleinernUndFarbenMitEchtemFFmpeg(t *testing.T) {
-	ffmpeg := os.Getenv("CLOUDFORGE_TEST_FFMPEG")
-	ffprobe := os.Getenv("CLOUDFORGE_TEST_FFPROBE")
+	ffmpeg := os.Getenv("SHRINKFORGE_TEST_FFMPEG")
+	ffprobe := os.Getenv("SHRINKFORGE_TEST_FFPROBE")
 	if ffmpeg == "" || ffprobe == "" {
-		t.Skip("CLOUDFORGE_TEST_FFMPEG und CLOUDFORGE_TEST_FFPROBE nicht gesetzt")
+		t.Skip("SHRINKFORGE_TEST_FFMPEG und SHRINKFORGE_TEST_FFPROBE nicht gesetzt")
 	}
 	ordner := t.TempDir()
 	quelle := filepath.Join(ordner, "hdr.mkv")

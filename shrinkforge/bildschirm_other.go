@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -8,7 +8,7 @@ package main
 
 import "os"
 
-// Nur für das Bauen und Testen auf dem Entwicklungsrechner: CloudForge läuft
+// Nur für das Bauen und Testen auf dem Entwicklungsrechner: ShrinkForge läuft
 // ausschliesslich unter Linux. Ohne Grösse gilt 80 x 24 (siehe fensterMasse).
 func terminalGroesse() (breite, hoehe int, ok bool) {
 	return 0, 0, false

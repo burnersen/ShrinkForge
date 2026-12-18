@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -156,9 +156,9 @@ func TestNachGroesseOrdnen(t *testing.T) {
 }
 
 func TestZeitplanDateien(t *testing.T) {
-	dienst := zeitplanDienst("/home/nutzer/cloud forge/cloudforge", "/home/nutzer/cloud forge/cloudforge.ini")
+	dienst := zeitplanDienst("/home/nutzer/cloud forge/shrinkforge", "/home/nutzer/cloud forge/shrinkforge.ini")
 	for _, teil := range []string{
-		`ExecStart="/home/nutzer/cloud forge/cloudforge" -automatik -hintergrund -ini "/home/nutzer/cloud forge/cloudforge.ini"`,
+		`ExecStart="/home/nutzer/cloud forge/shrinkforge" -automatik -hintergrund -ini "/home/nutzer/cloud forge/shrinkforge.ini"`,
 		"Type=oneshot",
 		"TimeoutStartSec=infinity", // sonst bricht systemd nach 90 s ab
 	} {

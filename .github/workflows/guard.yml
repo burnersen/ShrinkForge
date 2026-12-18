@@ -40,7 +40,7 @@ jobs:
       GOTOOLCHAIN: local
       GUARD_DRY: ${{ inputs.dry_run == true }}
       GUARD_SIMULATE: ${{ inputs.simulate == true }}
-      GUARD_NAME: 'CloudForge'
+      GUARD_NAME: 'ShrinkForge'
       GUARD_MODULES: 'shrinkforge'
       GUARD_GO: file
       GUARD_TEST: 'cd shrinkforge && go vet ./... && go test -count=1 ./...'
@@ -53,9 +53,9 @@ jobs:
         **Einrichten oder aktualisieren** im Terminal, als normaler Benutzer, ohne sudo:
 
         ```bash
-        curl -LO https://github.com/burnersen/cloudForge/releases/latest/download/CloudForge-Installer.tar.gz
-        tar xzf CloudForge-Installer.tar.gz
-        bash CloudForge-Installer/installieren.sh
+        curl -LO https://github.com/burnersen/ShrinkForge/releases/latest/download/ShrinkForge-Installer.tar.gz
+        tar xzf ShrinkForge-Installer.tar.gz
+        bash ShrinkForge-Installer/installieren.sh
         ```
     steps:
       - uses: actions/checkout@v5

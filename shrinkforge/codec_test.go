@@ -1,4 +1,4 @@
-// CloudForge (https://github.com/burnersen/cloudForge)
+// ShrinkForge (https://github.com/burnersen/ShrinkForge)
 // Copyright (C) 2026 burnersen
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -16,7 +16,7 @@ import (
 // Mit codec=hevc rechnet Auto-CQ mit den HEVC-Ankern, die INI behält aber
 // die AV1-Werte (AV1Anker).
 func TestCodecWerteLassenDieAV1WerteInDerINI(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	if err := os.WriteFile(pfad, []byte("codec=hevc\nankerNiedrig=20\nankerHoch=30\nhevcAnkerNiedrig=17\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestCodecZiel(t *testing.T) {
 }
 
 func TestAusgabeFestlegenSchreibtBeides(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "cloudforge.ini")
+	pfad := filepath.Join(t.TempDir(), "shrinkforge.ini")
 	e, _, err := EinstellungenLaden(pfad)
 	if err != nil {
 		t.Fatal(err)
