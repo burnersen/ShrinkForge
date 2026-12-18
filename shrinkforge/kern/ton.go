@@ -163,6 +163,19 @@ func tonPlan(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
 	return plan
 }
 
+// nurAAC behält vom Plan nur die AAC-Spuren (neu gemacht oder schon AAC
+// kopiert) — die Stufe der Rückfall-Kaskade, wenn ein Originalton beim
+// Kopieren scheitert.
+func nurAAC(plan []tonSpurPlan, spuren []Tonspur) []tonSpurPlan {
+	var aac []tonSpurPlan
+	for _, p := range plan {
+		if p.aac || istAAC(spuren[p.quelle]) {
+			aac = append(aac, p)
+		}
+	}
+	return aac
+}
+
 func kanalText(kanaele int) string {
 	switch kanaele {
 	case 1:

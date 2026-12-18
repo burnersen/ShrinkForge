@@ -74,17 +74,29 @@ func AufloesungText(info VideoInfo, maxAufloesung int) string {
 // (karteVerkleinernFilter): Die Messproben schneidet immer der Prozessor zu,
 // und sie sollen dasselbe Bild sehen wie der Encode auf der Karte.
 // Nachschärfen (seit 0.30.0) gilt wie in NVENCForge nur beim Verkleinern.
+//
+// Halbbilder (seit 0.31.0, wie NVENCForge): bwdif macht vor allem anderen aus
+// jedem Bild ein Vollbild (mode=send_frame: so viele Bilder wie die Quelle,
+// die Prüfkette zählt sie). Er steht auch in den Messproben, gemessen wird
+// also, was der Encoder am entflochtenen Bild verliert.
 func verkleinernFilter(info VideoInfo, e Einstellungen) string {
-	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
-	if !verkleinert {
-		return ""
+	var teile []string
+	if info.Halbbilder {
+		teile = append(teile, EntflechtenFilter)
 	}
-	filter := fmt.Sprintf("scale=%d:%d", breite, hoehe)
-	if AufKarte(e) {
-		filter += ":flags=lanczos"
+	if breite, hoehe, verkleinert := ergebnisMasseFuer(info, e); verkleinert {
+		filter := fmt.Sprintf("scale=%d:%d", breite, hoehe)
+		if AufKarte(e) {
+			filter += ":flags=lanczos"
+		}
+		teile = append(teile, filter+schaerfenFilter(e))
 	}
-	return filter + schaerfenFilter(e)
+	return strings.Join(teile, ",")
 }
+
+// EntflechtenFilter macht aus Halbbildern Vollbilder (NVENCForges
+// buildVideoFilter).
+const EntflechtenFilter = "bwdif=mode=send_frame"
 
 // Nachschärfen (seit 0.30.0, NVENCForges casStrength, Nutzerwunsch
 // 18.12.2026): Der Filter cas (Contrast Adaptive Sharpening) holt nach dem
@@ -122,7 +134,9 @@ func NachschaerfenGueltig(wert float64) bool {
 // es direkt aus dem Grafikspeicher in den Encoder (bleibtAufKarte).
 func karteVerkleinernFilter(info VideoInfo, e Einstellungen) (filter string, bleibtAufKarte bool) {
 	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
-	if !verkleinert {
+	// bwdif rechnet auf dem Prozessor: bei Halbbildern verkleinert er auch
+	// (NVENCForges gpuScaleUsable).
+	if !verkleinert || info.Halbbilder {
 		return "", false
 	}
 	format := "nv12" // die Karte kennt nur verschränkte Formate

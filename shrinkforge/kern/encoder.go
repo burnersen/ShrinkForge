@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -126,6 +127,13 @@ type EncodeAuftrag struct {
 	KarteVerkleinern string
 	BildAufKarte     bool
 
+	// Rückfall-Kaskade (seit 0.31.0, Kodieren): OhneUntertitel lässt
+	// Untertitel und Anhänge weg, NurAACTon die kopierten Originaltöne.
+	// Hinweis (darf fehlen) erfährt, welche Stufe gerade läuft.
+	OhneUntertitel bool
+	NurAACTon      bool
+	Hinweis        func(text string)
+
 	// MitFilmKorn legt das Filmkorn aus der INI (filmKorn) auf — nur beim
 	// finalen Encode, nie bei Messproben oder der Grössenprobe (siehe
 	// svtParameter).
@@ -234,14 +242,20 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	mp4 := IstMP4(auftrag.Ziel)
 	args = append(args, "-map", alleFilmspuren)
 	// Ton (seit 0.27.0, ton.go): AAC Stereo, AAC 5.1, danach die Originale.
-	if auftrag.Tonspuren == nil {
+	switch {
+	case auftrag.Tonspuren == nil:
 		args = append(args, "-map", "0:a?", "-c:a", "copy")
-	} else {
+	case auftrag.NurAACTon:
+		plan := tonPlan(auftrag.Tonspuren, mp4, e.TonSprache)
+		args = append(args, tonArgumente(nurAAC(plan, auftrag.Tonspuren))...)
+	default:
 		args = append(args, tonArgumente(tonPlan(auftrag.Tonspuren, mp4, e.TonSprache))...)
 	}
-	args = append(args, untertitelArgumente(untertitelPlan(auftrag.UntertitelCodecs, auftrag.UntertitelSprachen, auftrag.UntertitelErzwungen, mp4))...)
-	if !mp4 {
-		args = append(args, "-map", "0:t?")
+	if !auftrag.OhneUntertitel {
+		args = append(args, untertitelArgumente(untertitelPlan(auftrag.UntertitelCodecs, auftrag.UntertitelSprachen, auftrag.UntertitelErzwungen, mp4))...)
+		if !mp4 {
+			args = append(args, "-map", "0:t?")
+		}
 	}
 	args = append(args, "-map_metadata", "0", "-map_chapters", "0")
 	bildCodec := auftrag.QuellBildCodec
@@ -276,7 +290,7 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 		// Das Inhaltsverzeichnis der Datei an den Anfang: Sonst muss ein
 		// Player, der aus der Cloud abspielt, erst das Dateiende laden.
 		args = append(args, "-movflags", "+faststart")
-	} else {
+	} else if !auftrag.OhneUntertitel {
 		args = append(args, "-c:t", "copy")
 	}
 
@@ -298,14 +312,30 @@ func ohnePixelFormat(args []string) []string {
 
 // Kodieren führt einen Encode aus. Ist gesamtSek bekannt und eine
 // Rückmeldung angegeben, wird laufend gemeldet, wie weit er ist.
+//
+// Rückfall-Kaskade (seit 0.31.0, wie NVENCForges buildCascadeAttempts):
+// Scheitert der Lauf an Untertiteln oder Ton, wird er ohne Untertitel (und
+// Anhänge) wiederholt, danach zusätzlich nur mit den AAC-Spuren. Ein Fehler
+// des Bild-Encoders, ein Abbruch oder ein Hängen wird nicht wiederholt —
+// das kann keine Stufe reparieren. Ganz ohne Ton geht es nie: lieber bleibt
+// das Original, als dass ein Film stumm wird. Welche Stufe geklappt hat,
+// sagt auftrag.Hinweis.
 func Kodieren(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesamtSek float64, melde Rueckmeldung) error {
-	args := EncodeArgumente(auftrag, e)
-	_, err := ffmpegLaufen(ctx, e.FFmpegPfad, args, gesamtSek, melde)
-	if err != nil && auftrag.KarteEntpacken && ctx.Err() == nil && !errors.Is(err, ErrAbgebrochen) {
-		// Wie NVENCForge (runFFmpegWithCPUDecodeFallback): Das Entpacken auf
-		// der Karte ist nur ein Tempo-Gewinn, nie ein Grund zu scheitern.
-		auftrag.KarteEntpacken = false
-		_, err = ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+	err := kodierenMitKarte(ctx, auftrag, e, gesamtSek, melde)
+	for _, stufe := range kaskade(auftrag) {
+		if err == nil || !kaskadeHilft(ctx, err) {
+			break
+		}
+		if auftrag.Hinweis != nil {
+			auftrag.Hinweis(fmt.Sprintf("Umwandeln scheiterte (%s) - neuer Versuch %s.", letzteZeilen(err.Error(), 1), stufe.text))
+		}
+		versuch := auftrag
+		versuch.KarteEntpacken = false
+		versuch.OhneUntertitel, versuch.NurAACTon = stufe.ohneUntertitel, stufe.nurAAC
+		err = kodierenMitKarte(ctx, versuch, e, gesamtSek, melde)
+		if err == nil && auftrag.Hinweis != nil {
+			auftrag.Hinweis("Das hat geklappt: " + stufe.text + ".")
+		}
 	}
 	if err != nil {
 		if auftrag.Umpacken {
@@ -314,6 +344,64 @@ func Kodieren(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesam
 		return fmt.Errorf("Kodieren nach CRF %d fehlgeschlagen: %w", auftrag.CRF, err)
 	}
 	return nil
+}
+
+// kodierenMitKarte führt einen Lauf aus; scheitert das Entpacken auf der
+// Karte, noch einmal mit dem Prozessor.
+func kodierenMitKarte(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesamtSek float64, melde Rueckmeldung) error {
+	_, err := ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+	if err != nil && auftrag.KarteEntpacken && ctx.Err() == nil && !errors.Is(err, ErrAbgebrochen) {
+		// Wie NVENCForge (runFFmpegWithCPUDecodeFallback): Das Entpacken auf
+		// der Karte ist nur ein Tempo-Gewinn, nie ein Grund zu scheitern.
+		auftrag.KarteEntpacken = false
+		_, err = ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+	}
+	return err
+}
+
+// kaskadenStufe ist ein weiterer Versuch der Rückfall-Kaskade.
+type kaskadenStufe struct {
+	text                   string
+	ohneUntertitel, nurAAC bool
+}
+
+// kaskade nennt nur die Stufen, die für diesen Auftrag wirklich etwas
+// ändern — sonst liefe derselbe ffmpeg-Aufruf zweimal.
+func kaskade(a EncodeAuftrag) []kaskadenStufe {
+	if a.NurVideo {
+		return nil
+	}
+	var stufen []kaskadenStufe
+	if len(a.UntertitelCodecs) > 0 {
+		stufen = append(stufen, kaskadenStufe{"ohne Untertitel", true, false})
+	}
+	if tonOhneOriginale(a.Tonspuren, IstMP4(a.Ziel)) {
+		stufen = append(stufen, kaskadenStufe{"ohne Untertitel und nur mit AAC-Ton", true, true})
+	}
+	return stufen
+}
+
+// tonOhneOriginale sagt, ob die AAC-Stufe weniger Spuren hätte als der Plan.
+func tonOhneOriginale(spuren []Tonspur, mp4 bool) bool {
+	if len(spuren) == 0 {
+		return false
+	}
+	return len(nurAAC(tonPlan(spuren, mp4, ""), spuren)) < len(tonPlan(spuren, mp4, ""))
+}
+
+// kaskadeHilft: Nur ein Fehler, der an Untertiteln oder Ton liegen kann,
+// bekommt einen weiteren Versuch (NVENCForges classifyFFmpegError).
+func kaskadeHilft(ctx context.Context, err error) bool {
+	if ctx.Err() != nil || errors.Is(err, ErrAbgebrochen) || errors.Is(err, ErrHaengt) {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	for _, bild := range []string{"nvenc", "cuda", "cuvid", "no capable devices", "x265", "svt", "zeitlimit"} {
+		if strings.Contains(m, bild) {
+			return false
+		}
+	}
+	return true
 }
 
 // ProbeSchneiden legt aus mehreren Ausschnitten der Quelle eine verlustfreie
@@ -619,12 +707,31 @@ func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtS
 		return "", fmt.Errorf("ffmpeg laesst sich nicht starten: %w", err)
 	}
 
+	// Hänge-Wächter (seit 0.31.0, wie NVENCForges stall watchdog): Kommt
+	// haengeGrenze lang kein neues Bild, hängt ffmpeg (eingeschlafene
+	// Netzfreigabe, kaputte Stelle in der Quelle). Dann wird es beendet,
+	// statt bis zur Notbremse (maxStundenProDatei) zu warten.
+	haengt := time.AfterFunc(haengeGrenze, func() { befehlBeenden(befehl) })
+	defer haengt.Stop()
+	var gehangen bool
+	haengtNoch := func() bool { return !haengt.Stop() }
+
 	beginn := time.Now()
 	var stand ffmpegFortschritt
+	var letztesBild int64
+	var letzteZeit float64
 	leser := bufio.NewScanner(ausgabe)
 	for leser.Scan() {
 		if !stand.zeileLesen(leser.Text()) {
 			continue
+		}
+		if stand.bild > letztesBild || stand.zeitSek > letzteZeit {
+			letztesBild, letzteZeit = stand.bild, stand.zeitSek
+			if haengtNoch() {
+				gehangen = true
+				break
+			}
+			haengt.Reset(haengeGrenze)
 		}
 		anteil := math.Min(stand.zeitSek/gesamtSek, 1)
 		melde(Stand{
@@ -639,8 +746,32 @@ func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtS
 		})
 	}
 
+	if !gehangen && haengtNoch() {
+		gehangen = true
+	}
+	if gehangen {
+		befehlBeenden(befehl)
+		_, _ = io.Copy(io.Discard, ausgabe) // ffmpeg ist beendet, die Leitung läuft leer
+		_ = befehl.Wait()                   // der Fehler ist das Hängen, nicht der Abbruch
+		return meldungen.String(), fmt.Errorf("%w: %s lang kein neues Bild", ErrHaengt, haengeGrenze)
+	}
 	err = befehl.Wait()
 	return meldungen.String(), ffmpegFehlerDeuten(ctx, err, meldungen.String())
+}
+
+// ErrHaengt: ffmpeg hat haengeGrenze lang kein neues Bild geliefert
+// (Hänge-Wächter, seit 0.31.0).
+var ErrHaengt = errors.New("ffmpeg haengt")
+
+// haengeGrenze ist die Zeit ohne neues Bild, nach der ffmpeg als hängend
+// gilt — 5 Minuten wie in NVENCForge. Eine Variable nur für die Tests.
+var haengeGrenze = 5 * time.Minute
+
+// befehlBeenden beendet einen laufenden ffmpeg hart.
+func befehlBeenden(befehl *exec.Cmd) {
+	if befehl.Process != nil {
+		_ = befehl.Process.Kill() // schon beendet ist auch recht
+	}
 }
 
 // ffmpegFortschritt liest die Ausgabe von -progress. Sie kommt in Blöcken aus

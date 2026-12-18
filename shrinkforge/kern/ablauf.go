@@ -256,6 +256,10 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		Farbangaben:         farbArgumente(info),
 		MitFilmKorn:         true, // nur hier, nie in den Proben (filmKorn=0 = aus)
 		KarteEntpacken:      KarteEntpacken(e, info),
+		Hinweis:             zeilenHinweis(anz),
+	}
+	if info.Halbbilder {
+		anz.Zeile("  Halbbilder (interlaced): werden mit bwdif zu Vollbildern, wie in NVENCForge.")
 	}
 	if auftrag.KarteEntpacken {
 		auftrag.KarteVerkleinern, auftrag.BildAufKarte = karteVerkleinernFilter(info, e)
@@ -398,7 +402,8 @@ func umpacken(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln f
 	auftrag := EncodeAuftrag{Quelle: a.Quelle, Ziel: lokalesErgebnis,
 		UntertitelCodecs: info.UntertitelCodecs, UntertitelSprachen: info.UntertitelSprachen,
 		UntertitelErzwungen: info.UntertitelErzwungen,
-		Tonspuren:           info.Tonspuren, QuellBildCodec: info.VideoCodec, Umpacken: true}
+		Tonspuren:           info.Tonspuren, QuellBildCodec: info.VideoCodec, Umpacken: true,
+		Hinweis: zeilenHinweis(anz)}
 	if err := Kodieren(ctx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
 		return Ergebnis{}, fehlschlag("Umpacken fehlgeschlagen", err)
 	}
@@ -418,4 +423,9 @@ func umpacken(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln f
 	ergebnis := warum.ergebnis(Umgepackt, grund)
 	ergebnis.Datei, ergebnis.Endung, ergebnis.Bytes = lokalesErgebnis, endung, ergebnisBytes
 	return ergebnis, nil
+}
+
+// zeilenHinweis gibt die Hinweise der Rückfall-Kaskade als Zeilen aus.
+func zeilenHinweis(anz Melder) func(string) {
+	return func(text string) { anz.Zeile("  %s", text) }
 }
