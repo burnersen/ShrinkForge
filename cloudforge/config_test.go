@@ -191,7 +191,7 @@ func TestINIHinUndZurueck(t *testing.T) {
 		VarianceBoostStaerke: 3, VarianceOktil: 7, FilmKorn: 6,
 		ZielVMAF: 95.5, VMAFPerzentil: 10, ZielVMAFPerzentil: 91.5,
 		AnkerNiedrig: 18, AnkerHoch: 30, CRFMin: 12, CRFMax: 50,
-		MessfensterAnzahl: 7, MessfensterSek: 9.5, PlateauToleranz: 0.3, PlateauMindestSpa: 4,
+		MessfensterAnzahl: 7, MessfensterSek: 9.5, MessfensterGezielt: false, Nachschaerfen: 0.3, PlateauToleranz: 0.3, PlateauMindestSpa: 4,
 		KostenDeckelProzent: 40, MindestErsparnisProzent: 22,
 		PlatzReserveGB: 33, Vollpruefung: true, MaxStundenProDatei: 5,
 	}
@@ -474,5 +474,23 @@ func TestNVENCPresetLesen(t *testing.T) {
 		if !gut && e.NVENCPreset != kern.NVENCPresetStd {
 			t.Errorf("%q hat das Preset auf %q geaendert", wert, e.NVENCPreset)
 		}
+	}
+}
+
+// nachschaerfen und messfensterGezielt (seit 0.30.0): Schärfen ab Werk aus,
+// 0 bis 1, alles andere abgelehnt; gezielte Fenster ab Werk an.
+func TestNachschaerfenUndGezielteFensterLesen(t *testing.T) {
+	e := standardWerte()
+	if e.Nachschaerfen != 0 || !e.MessfensterGezielt {
+		t.Errorf("ab Werk: nachschaerfen %v, messfensterGezielt %v", e.Nachschaerfen, e.MessfensterGezielt)
+	}
+	for wert, gut := range map[string]bool{"0": true, "0.4": true, "0,4": true, "1": true, "1.2": false, "-0.1": false, "viel": false} {
+		e := standardWerte()
+		if err := wertUebernehmen(&e, "nachschaerfen", wert); gut != (err == nil) {
+			t.Errorf("nachschaerfen %q: Fehler %v", wert, err)
+		}
+	}
+	if err := wertUebernehmen(&e, "messfensterGezielt", "nein"); err != nil || e.MessfensterGezielt {
+		t.Errorf("messfensterGezielt=nein: %v, %v", err, e.MessfensterGezielt)
 	}
 }

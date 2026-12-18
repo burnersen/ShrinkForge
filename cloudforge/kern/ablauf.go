@@ -189,6 +189,9 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		return Ergebnis{}, fehlschlag("Qualitaetsmessung fehlgeschlagen", err)
 	}
 	anz.SchrittFertig(AutoCQText(autoCQ))
+	if autoCQ.Gezielt {
+		anz.Zeile("  Gemessen an den schwersten Stellen der Quelle (Bitraten-Profil).")
+	}
 	werte, mitWerten := anz.(Wertemelder)
 	if mitWerten {
 		werte.Gewaehlt(autoCQ)
@@ -255,6 +258,12 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		KarteEntpacken:      KarteEntpacken(e, info),
 	}
 	if auftrag.KarteEntpacken {
+		auftrag.KarteVerkleinern, auftrag.BildAufKarte = karteVerkleinernFilter(info, e)
+	}
+	switch {
+	case auftrag.KarteVerkleinern != "":
+		anz.Zeile("  Die Grafikkarte entpackt und verkleinert die Quelle (klappt das nicht, der Prozessor).")
+	case auftrag.KarteEntpacken:
 		anz.Zeile("  Die Grafikkarte entpackt die Quelle (klappt das nicht, der Prozessor).")
 	}
 	if err := Kodieren(encodeCtx, auftrag, e, info.DauerSek, anz.Stand); err != nil {

@@ -602,6 +602,7 @@ func TestPlateauSpringtUndWaehltWieVorher(t *testing.T) {
 
 	for _, f := range faelle {
 		s := testSuche(98, [2]int{16, 26}, nil)
+		s.e.CRFMin = 16 // der Anker ist der Boden: nur der Plateau-Weg (bremse.go)
 		s.probe = protokollKurve(f.punkte, 0.92)
 		ergebnis, err := s.suchen()
 		if err != nil {
@@ -625,6 +626,7 @@ func TestPlateauSpringtUndWaehltWieVorher(t *testing.T) {
 // Boden gehalten wird.
 func TestPlateauOhneErsparnisBleibtBeimBestenWert(t *testing.T) {
 	s := testSuche(98, [2]int{16, 26}, nil)
+	s.e.CRFMin = 16                                                                             // der Anker ist der Boden: nur der Plateau-Weg (bremse.go)
 	s.probe = protokollKurve(map[int]float64{16: 96.44, 19: 96.00, 20: 95.84, 26: 94.75}, 0.99) // 1 % je Stufe
 	ergebnis, err := s.suchen()
 	if err != nil {
@@ -638,6 +640,7 @@ func TestPlateauOhneErsparnisBleibtBeimBestenWert(t *testing.T) {
 // Der Aufstieg verlässt crfMax nie — auch wenn der sparsame Anker darüber liegt.
 func TestPlateauBleibtInnerhalbVonCRFMax(t *testing.T) {
 	s := testSuche(98, [2]int{16, 26}, nil)
+	s.e.CRFMin = 16 // der Anker ist der Boden: nur der Plateau-Weg (bremse.go)
 	s.e.CRFMax = 20
 	// Ohne Grenze fände die Suche CRF 25 (95,55 hält den Boden 95,5 noch).
 	s.probe = protokollKurve(map[int]float64{16: 96.0, 20: 95.9, 25: 95.55, 26: 94.0}, 0.92)
@@ -656,6 +659,7 @@ func TestPlateauMeldetAbbruch(t *testing.T) {
 	for _, crfMax := range []int{44, 20} {
 		ctx, abbrechen := context.WithCancel(context.Background())
 		s := testSuche(98, [2]int{16, 26}, nil)
+		s.e.CRFMin = 16 // der Anker ist der Boden: nur der Plateau-Weg (bremse.go)
 		s.ctx = ctx
 		s.e.CRFMax = crfMax
 		echt := protokollKurve(map[int]float64{16: 96.44, 20: 95.84, 26: 94.75}, 0.92)

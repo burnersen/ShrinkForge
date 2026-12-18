@@ -111,8 +111,14 @@ type Einstellungen struct {
 	// Auto-CQ-Verhalten
 	MessfensterAnzahl int
 	MessfensterSek    float64
-	PlateauToleranz   float64 // wie viel VMAF eine Sprosse kosten darf
-	PlateauMindestSpa float64 // wie viel Prozent sie mindestens sparen muss
+	// Nachschaerfen (seit 0.30.0, bildformat.go): Stärke von cas nach dem
+	// Verkleinern, 0 = aus (Standard), NVENCForge nimmt 0,4.
+	Nachschaerfen float64
+	// MessfensterGezielt (seit 0.30.0, fenster.go): die Fenster liegen auf
+	// den schwersten Stellen der Quelle, wie in NVENCForge.
+	MessfensterGezielt bool
+	PlateauToleranz    float64 // wie viel VMAF eine Sprosse kosten darf
+	PlateauMindestSpa  float64 // wie viel Prozent sie mindestens sparen muss
 
 	// Kosten-Deckel (deckel.go): höchstens so viel Prozent der Quelle, 0 = aus
 	KostenDeckelProzent float64
@@ -135,8 +141,9 @@ type Einstellungen struct {
 //     gedeckelte Clips mit 93 waren ihm zu schlecht.
 //   - Anker 22/32 (seit 0.15.0, vorher 16/26 für Ziel 96 bis 98): Einer soll
 //     über, einer unter dem Ziel landen. Mit 16/26 lagen bei Ziel 95 meist
-//     beide darüber — der hohe lag bei vielen Filmen um 96. Der niedrige ist
-//     zugleich die beste Qualität, die Auto-CQ je anbietet.
+//     beide darüber — der hohe lag bei vielen Filmen um 96. Bis 0.29.0
+//     war der niedrige zugleich die beste Qualität, die Auto-CQ je anbot;
+//     seit 0.30.0 geht es darunter, solange es sich lohnt (bremse.go).
 //   - 4 Messfenster zu je 9 s (seit 0.20.0, Nutzerwahl 03.10.2026 nach
 //     seinen Läufen mit 0.19.x; 0.11.3 bis 0.19.1: 5 x 8 s). Weniger als 4
 //     sollen es nicht werden: Mit 3 lag der hochgerechnete Anteil am
@@ -225,8 +232,11 @@ func Standard() Einstellungen {
 
 		MessfensterAnzahl: 4,
 		MessfensterSek:    9,
-		PlateauToleranz:   0.5, // wie in NVENCForge: Bild vor den letzten Prozent Platz
-		PlateauMindestSpa: 5,
+		// Gezielte Fenster (seit 0.30.0, Nutzerwunsch 18.12.2026: NVENCForges
+		// bewährtes System mit den schwersten Stellen).
+		MessfensterGezielt: true,
+		PlateauToleranz:    0.5, // wie in NVENCForge: Bild vor den letzten Prozent Platz
+		PlateauMindestSpa:  5,
 
 		// Den Deckel (bis 0.11.1: 50) hat der Nutzer am 27.09.2026
 		// abgeschaltet: gedeckelte Clips mit VMAF 93 sahen für ihn deutlich

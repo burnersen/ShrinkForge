@@ -119,6 +119,12 @@ type EncodeAuftrag struct {
 	// Grafikkarte entpackt. Scheitert das, kodiert Kodieren noch einmal mit
 	// dem Prozessor. Gilt nur beim Umwandeln der ganzen Datei.
 	KarteEntpacken bool
+	// KarteVerkleinern (seit 0.30.0, karteVerkleinernFilter): mit
+	// KarteEntpacken verkleinert die Karte statt Verkleinern. BildAufKarte:
+	// das Bild bleibt bis in den Encoder im Grafikspeicher. Der Rückfall auf
+	// den Prozessor nimmt wieder Verkleinern.
+	KarteVerkleinern string
+	BildAufKarte     bool
 
 	// MitFilmKorn legt das Filmkorn aus der INI (filmKorn) auf — nur beim
 	// finalen Encode, nie bei Messproben oder der Grössenprobe (siehe
@@ -202,10 +208,16 @@ func svtParameter(e Einstellungen, mitFilmKorn bool) string {
 // EncodeArgumente baut die vollständige ffmpeg-Befehlszeile.
 func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	args := []string{"-nostdin", "-y"}
-	if auftrag.KarteEntpacken && !auftrag.Umpacken && !auftrag.NurVideo {
+	karte := auftrag.KarteEntpacken && !auftrag.Umpacken && !auftrag.NurVideo
+	karteVerkleinert := karte && auftrag.KarteVerkleinern != ""
+	if karte {
 		// Nur entpacken: die Bilder kommen zurück in den Arbeitsspeicher, so
-		// laufen Verkleinern und Pixelformat wie ohne Karte.
+		// laufen Verkleinern und Pixelformat wie ohne Karte. Verkleinert die
+		// Karte, bleiben sie dafür im Grafikspeicher.
 		args = append(args, "-hwaccel", "cuda")
+		if karteVerkleinert {
+			args = append(args, "-hwaccel_output_format", "cuda")
+		}
 	}
 	args = append(args, "-i", auftrag.Quelle)
 
@@ -236,10 +248,21 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	if auftrag.Umpacken {
 		args = append(args, "-c:v", "copy")
 	} else {
-		if auftrag.Verkleinern != "" {
+		video := videoArgumente(auftrag.CRF, e, auftrag.MitFilmKorn)
+		switch {
+		case karteVerkleinert:
+			args = append(args, "-vf", auftrag.KarteVerkleinern)
+			if auftrag.BildAufKarte {
+				// Bilder im Grafikspeicher kennen kein -pix_fmt: ffmpeg hängte
+				// einen Wandler für den Arbeitsspeicher ein und scheiterte
+				// ("Impossible to convert between the formats", NVENCForge).
+				// Das Format setzt scale_cuda.
+				video = ohnePixelFormat(video)
+			}
+		case auftrag.Verkleinern != "":
 			args = append(args, "-vf", auftrag.Verkleinern)
 		}
-		args = append(args, videoArgumente(auftrag.CRF, e, auftrag.MitFilmKorn)...)
+		args = append(args, video...)
 		args = append(args, auftrag.Farbangaben...)
 		args = append(args, "-enc_time_base:v", zeitbasisDerQuelle)
 		bildCodec = e.Codec
@@ -258,6 +281,19 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	}
 
 	return append(args, auftrag.Ziel)
+}
+
+// ohnePixelFormat nimmt -pix_fmt aus den Encoder-Einstellungen.
+func ohnePixelFormat(args []string) []string {
+	ohne := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-pix_fmt" && i+1 < len(args) {
+			i++
+			continue
+		}
+		ohne = append(ohne, args[i])
+	}
+	return ohne
 }
 
 // Kodieren führt einen Encode aus. Ist gesamtSek bekannt und eine

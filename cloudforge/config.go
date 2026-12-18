@@ -126,7 +126,9 @@ func iniAufbau() []iniZeile {
 		{"bittiefe", func(e kern.Einstellungen) string { return strconv.Itoa(e.Bittiefe) },
 			"Bittiefe des Ergebnisses: 8 oder 10. 10 Bit beugt Streifen in\n# Farbverlaeufen (Banding) vor - auch bei 8-Bit-Quellen. Gemessen 25.09.2026\n# auf dem netcup-Server: 10 Bit kostet etwa 20 % Tempo, die Datei wird\n# nicht groesser. (Auf dem alten Contabo-VPS waren es noch 50 % Tempo.)"},
 		{"maxAufloesung", func(e kern.Einstellungen) string { return strconv.Itoa(e.MaxAufloesung) },
-			"Hoechste Aufloesung des Ergebnisses (kurze Kante), wie maxResolution in\n# NVENCForge: Groesseres Material wird verkleinert, das Seitenverhaeltnis\n# bleibt, vergroessert wird nie. 1080 = hoechstens 1920 x 1080 (hochkant\n# 1080 x 1920). Ohne Nachschaerfen. Erlaubt: 0 (aus, Aufloesung wie die\n# Quelle), 720, 1080, 1440, 2160. Ab Werk 0.\n# Achtung: Mit originalBehandlung=loeschen ist die hoehere Aufloesung danach\n# weg. Was nur umgepackt wird, behaelt seine Aufloesung."},
+			"Hoechste Aufloesung des Ergebnisses (kurze Kante), wie maxResolution in\n# NVENCForge: Groesseres Material wird verkleinert, das Seitenverhaeltnis\n# bleibt, vergroessert wird nie. 1080 = hoechstens 1920 x 1080 (hochkant\n# 1080 x 1920). Nachschaerfen siehe nachschaerfen. Erlaubt: 0 (aus, Aufloesung wie die\n# Quelle), 720, 1080, 1440, 2160. Ab Werk 0.\n# Achtung: Mit originalBehandlung=loeschen ist die hoehere Aufloesung danach\n# weg. Was nur umgepackt wird, behaelt seine Aufloesung."},
+		{"nachschaerfen", func(e kern.Einstellungen) string { return zahl(e.Nachschaerfen) },
+			"Nachschaerfen nach dem Verkleinern (seit 0.30.0, cas wie casStrength in\n# NVENCForge): Staerke 0 bis 1, 0 = aus. Gilt nur, wenn maxAufloesung\n# wirklich verkleinert. Ab Werk 0: es kostet viel Zeit (auf der Grafikkarte\n# muss das Bild dafuer zurueck in den Arbeitsspeicher, NVENCForge mass\n# 4K -> 1080p 28 statt 13 s je 90 s Video), auf dem Prozessor erst recht.\n# NVENCForge nimmt 0.4."},
 		{"varianceBoost", func(e kern.Einstellungen) string { return jaNein(e.VarianceBoost) },
 			"Variance Boost (SVT-AV1): gibt ruhigen, glatten und dunklen Flaechen (Waende,\n# Haut, Schatten) mehr Bits - genau dort entstehen sonst Kloetzchen und\n# Streifen. Gemessen 26.09.2026 an einem 1080p50-Film: bei gleichem CRF\n# 26 % groesser und +0,56 VMAF; beim VMAF-Ziel waehlt Auto-CQ dafuer einen\n# hoeheren CRF, die Datei wird dann kaum groesser. ja oder nein, ab Werk ja\n# (seit 0.19.0, vorher nein). Mit welcher Einstellung eine Datei entstand,\n# steht im Protokoll."},
 		{"varianceBoostStaerke", func(e kern.Einstellungen) string { return strconv.Itoa(e.VarianceBoostStaerke) },
@@ -153,9 +155,11 @@ func iniAufbau() []iniZeile {
 			"Kosten-Deckel wie bei NVENCForge: Das Bild darf hoechstens so viel Prozent\n# der Quelle kosten (gemessen an den Messstellen). Greift nur bei schon\n# stark komprimierten Quellen - dort sinkt die Qualitaet dann UNTER das Ziel.\n# Ab Werk 0 = kein Deckel (seit 0.11.2): Gedeckelte Vergleichsclips mit\n# VMAF 93 sahen am 27.09.2026 deutlich schlechter aus als das Original.\n# Ohne Deckel bleibt die Qualitaet beim Ziel; was dabei keine\n# mindestErsparnisProzent spart, wird nur verlustfrei umgepackt.\n# Wer ihn trotzdem will: 50 = hoechstens die Haelfte der Quelle. Ist der\n# Deckel gar nicht einzuhalten, bleibt die Qualitaetswahl stehen."},
 
 		{"messfensterAnzahl", func(e kern.Einstellungen) string { return strconv.Itoa(e.MessfensterAnzahl) },
-			"Wie viele Stichproben Auto-CQ misst, gleichmaessig verteilt. 4 ab Werk\n# (seit 0.20.0, vorher 5). Mit 3 lag die Groessen-Vorhersage am 27.09.2026\n# bis 10 Prozentpunkte neben dem ganzen Film. Mehr Stichproben messen\n# genauer, aber laenger: 5 statt 3 kostete etwa zwei Drittel mehr Messzeit."},
+			"Wie viele Stichproben Auto-CQ misst (siehe messfensterGezielt). 4 ab Werk\n# (seit 0.20.0, vorher 5). Mit 3 lag die Groessen-Vorhersage am 27.09.2026\n# bis 10 Prozentpunkte neben dem ganzen Film. Mehr Stichproben messen\n# genauer, aber laenger: 5 statt 3 kostete etwa zwei Drittel mehr Messzeit."},
 		{"messfensterSek", func(e kern.Einstellungen) string { return zahl(e.MessfensterSek) },
 			"Laenge je Stichprobe in Sekunden, ab Werk 9 (seit 0.20.0, vorher 8).\n# NIEMALS unter 8 - kuerzere Fenster verschieben die CRF-Wahl um mehrere\n# Stufen (gemessen im NVENCForge-Projekt)."},
+		{"messfensterGezielt", func(e kern.Einstellungen) string { return jaNein(e.MessfensterGezielt) },
+			"Stichproben an den schwersten Stellen (seit 0.30.0, wie NVENCForge):\n# ffprobe liest einmal die Paketgroessen der Filmspur (kein Dekodieren,\n# Sekunden), die schwerste Stelle ist immer dabei, die uebrigen verteilen\n# sich ueber die schwereren 80 %. Vorspann, Abspann (je 5 %) und\n# Schwarzbilder zaehlen nicht. Ist das Profil flach oder nicht lesbar,\n# bleibt es gleichmaessig verteilt. ja oder nein, ab Werk ja."},
 		{"plateauToleranz", func(e kern.Einstellungen) string { return zahl(e.PlateauToleranz) },
 			"Ist das Ziel nicht erreichbar, darf Auto-CQ hoechstens so viel VMAF unter\n# dem besten Wert (bei ankerNiedrig) bleiben, um Platz zu sparen. 0,5 wie in\n# NVENCForge (Entscheidung des Nutzers: das Bild ist wichtiger als die\n# letzten Prozent Platz)."},
 		{"plateauMindestSparen", func(e kern.Einstellungen) string { return zahl(e.PlateauMindestSpa) },
@@ -387,6 +391,10 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return ganzzahl(wert, 1, 10, &e.MessfensterAnzahl)
 	case "messfensterSek":
 		return kommazahl(wert, minMessfensterSec, 60, &e.MessfensterSek)
+	case "messfensterGezielt":
+		e.MessfensterGezielt = istJa(wert)
+	case "nachschaerfen":
+		return kommazahl(wert, 0, 1, &e.Nachschaerfen)
 	case "plateauToleranz":
 		return kommazahl(wert, 0, 20, &e.PlateauToleranz)
 	case "plateauMindestSparen":
