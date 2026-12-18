@@ -44,6 +44,9 @@ func TestTonPlan(t *testing.T) {
 		{"DTS in MKV bleibt", []Tonspur{{Codec: "dts", Kanaele: 6}}, false, "", "aac2k0 aac6k0 copy0"},
 		{"AAC 7.1", []Tonspur{{Codec: "aac", Kanaele: 8}}, true, "", "aac2k0 aac6k0 copy0"},
 		{"Deutsch an zweiter Stelle", []Tonspur{{Codec: "ac3", Kanaele: 6, Sprache: "eng"}, {Codec: "ac3", Kanaele: 6, Sprache: "deu"}}, true, "ger", "aac2k1 aac6k1 copy0 copy1"},
+		{"AAC 5.1(side) wird vorn neu gemacht", []Tonspur{{Codec: "aac", Kanaele: 6, Layout: "5.1(side)"}}, true, "", "aac2k0 aac6k0 copy0"},
+		{"AAC 5.1 passt", []Tonspur{{Codec: "aac", Kanaele: 6, Layout: "5.1"}}, true, "", "aac2k0 copy0"},
+		{"AAC Stereo mit 96 kHz", []Tonspur{{Codec: "aac", Kanaele: 2, Layout: "stereo", Hz: 96000}}, true, "", "aac2k0 copy0"},
 		{"keine deutsche Spur", []Tonspur{{Codec: "aac", Kanaele: 2, Sprache: "eng"}}, true, "ger", "copy0"},
 	}
 	for _, f := range faelle {
@@ -130,5 +133,59 @@ func TestHDRAusBildDaten(t *testing.T) {
 	}
 	if md, cll := hdrAusBildDaten([]byte(`{"frames":[{}]}`)); md != "" || cll != "" {
 		t.Errorf("ohne Angaben: %q %q", md, cll)
+	}
+}
+
+// Die drei Arten Ton (seit 1.2.0).
+func TestTonArten(t *testing.T) {
+	kurz := func(plan []tonSpurPlan) string {
+		var teile []string
+		for _, p := range plan {
+			was := "copy"
+			if p.aac {
+				was = fmt.Sprintf("aac%dk", p.kanaele)
+			}
+			teile = append(teile, was+string(rune('0'+p.quelle)))
+		}
+		return strings.Join(teile, " ")
+	}
+	spuren := []Tonspur{
+		{Codec: "ac3", Kanaele: 6, Sprache: "eng", Layout: "5.1(side)"},
+		{Codec: "dts", Kanaele: 6, Sprache: "ger", Layout: "5.1(side)"},
+		{Codec: "aac", Kanaele: 2, Sprache: "fre", Layout: "stereo"},
+	}
+	faelle := []struct {
+		art  string
+		mp4  bool
+		plan string
+	}{
+		{TonBeides, true, "aac2k1 aac6k1 copy0 copy2"},
+		{"", true, "aac2k1 aac6k1 copy0 copy2"},
+		{TonKopieren, false, "copy1 copy0 copy2"},
+		{TonKopieren, true, "aac6k1 copy0 copy2"}, // DTS passt nicht in MP4
+		{TonAAC, true, "aac2k1 aac6k1 aac6k0 copy2"},
+		{TonAAC, false, "aac2k1 aac6k1 aac6k0 copy2"},
+	}
+	for _, f := range faelle {
+		e := Standard()
+		e.TonArt = f.art
+		if got := kurz(tonPlanFuer(spuren, f.mp4, e)); got != f.plan {
+			t.Errorf("%q mp4=%v: %q, erwartet %q", f.art, f.mp4, got, f.plan)
+		}
+	}
+	// Schon passendes AAC Stereo vorn bleibt auch bei "aac" eine Kopie.
+	e := Standard()
+	e.TonArt = TonAAC
+	if got := kurz(tonPlanFuer([]Tonspur{{Codec: "aac", Kanaele: 2, Sprache: "ger"}, {Codec: "eac3", Kanaele: 6}}, true, e)); got != "copy0 aac6k1" {
+		t.Errorf("aac mit AAC vorn: %q", got)
+	}
+	for wert, erwartet := range map[string]string{"": TonBeides, "Beides": TonBeides, "kopieren": TonKopieren, " AAC ": TonAAC} {
+		var e Einstellungen
+		if err := TonArtLesen(&e, wert); err != nil || e.TonArt != erwartet {
+			t.Errorf("%q: %q %v", wert, e.TonArt, err)
+		}
+	}
+	if err := TonArtLesen(&Einstellungen{}, "dts"); err == nil {
+		t.Error("unbekannte TonArt angenommen")
 	}
 }

@@ -1,75 +1,150 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-thema="dunkel" data-akzent="orange">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShrinkForge</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script src="aussehen.js"></script>
 <script src="i18n.js" defer></script>
 <script src="app.js" defer></script>
 <script src="umwandeln.js" defer></script>
+<script src="davinci.js" defer></script>
 <script src="automatik.js" defer></script>
 <script src="einstellungen.js" defer></script>
 <script src="update.js" defer></script>
 </head>
 <body>
-<header class="kopf">
-  <div class="marke"><img src="icon.svg" alt=""><b>ShrinkForge</b> <span id="version" class="leise"></span></div>
+<div class="rahmen">
+<aside class="leiste">
+  <div class="marke"><img src="icon.svg" alt=""><b>ShrinkForge</b></div>
   <nav class="reiter" id="reiter">
-    <button data-reiter="umwandeln" class="an" data-t="Umwandeln"></button>
+    <button data-reiter="umwandeln" class="an"><span data-t="Umwandeln"></span><span id="reiterProzent" class="prozent"></span></button>
+    <button data-reiter="davinci" data-t="DaVinci · Split · Join"></button>
     <button data-reiter="automatik" data-t="Automatik"></button>
     <button data-reiter="einstellungen" data-t="Einstellungen"></button>
     <button data-reiter="protokoll" data-t="Protokoll"></button>
+    <button data-reiter="ueber" data-t="Über"></button>
   </nav>
-  <div class="rechts">
-    <button id="sprache" class="klein" title="Deutsch / English">EN</button>
-    <button id="beenden" class="klein gefahr" data-t="Beenden"></button>
+  <div class="wachsen"></div>
+  <div class="aussehen">
+    <div class="segment" id="thema" role="group">
+      <button data-thema="hell" data-t="Tag"></button>
+      <button data-thema="dunkel" data-t="Nacht"></button>
+      <button data-thema="system" data-t="System"></button>
+    </div>
+    <div class="akzente" id="akzente">
+      <button data-akzent="orange" title="Orange"></button>
+      <button data-akzent="lila" title="Lila"></button>
+      <button data-akzent="blau" title="Blau"></button>
+      <button data-akzent="gruen" title="Grün"></button>
+      <button data-akzent="rot" title="Rot"></button>
+    </div>
+    <div class="zeile">
+      <button id="sprache" class="klein" title="Deutsch / English">EN</button>
+      <button id="beenden" class="klein gefahr" data-t="Beenden"></button>
+    </div>
   </div>
+</aside>
+
+<div class="inhalt">
+<header class="kopf">
+  <div class="pillen" id="pillen"></div>
+  <span class="wachsen"></span>
+  <span id="version" class="leise"></span>
 </header>
 
+<div id="abschaltHinweis" class="hinweis warn" hidden></div>
 <div id="updateHinweis" class="hinweis" hidden></div>
 <div id="werkzeugHinweis" class="hinweis" hidden></div>
 <div id="meldung" class="meldung" hidden></div>
 
 <main>
-  <section id="s-umwandeln" class="seite">
-    <div id="lauf" class="karte" hidden>
-      <div class="zeile">
-        <h2 id="laufTitel" data-t="Lauf"></h2>
-        <span class="wachsen"></span>
-        <button id="laufStop" class="gefahr" data-t="Anhalten"></button>
-        <button id="laufSchliessen" class="klein" data-t="Ausblenden" hidden></button>
-      </div>
-      <div id="laufDatei" class="gross"></div>
-      <div id="laufSchritt" class="leise"></div>
-      <div class="balken"><div id="laufBalken"></div></div>
-      <div id="laufZahlen" class="zahlen"></div>
-      <div id="laufMessungen" class="messungen"></div>
-      <ul id="laufFertig" class="fertigliste"></ul>
-      <details>
-        <summary data-t="Alle Zeilen"></summary>
-        <pre id="laufZeilen" class="zeilen"></pre>
-      </details>
+  <div id="lauf" class="karte" hidden>
+    <div class="zeile">
+      <h2 id="laufTitel" data-t="Lauf"></h2>
+      <span id="laufGesamt" class="leise"></span>
+      <span class="wachsen"></span>
+      <button id="laufStop" class="gefahr" data-t="Anhalten"></button>
+      <button id="laufSchliessen" class="klein" data-t="Ausblenden" hidden></button>
     </div>
+    <div class="balken"><div id="laufBalken"></div></div>
+    <div class="schlange-rahmen"><table class="schlange"><tbody id="schlange"></tbody></table></div>
+    <details>
+      <summary data-t="Alle Zeilen"></summary>
+      <pre id="laufZeilen" class="zeilen"></pre>
+    </details>
+  </div>
 
+  <section id="s-umwandeln" class="seite">
     <div class="spalten">
       <div class="karte">
         <div class="zeile"><h2 data-t="Videos auswählen"></h2></div>
         <div id="browser"></div>
       </div>
-      <div class="karte" id="auswahlKarte">
-        <div class="zeile">
-          <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
-          <button id="auswahlLeeren" class="klein" data-t="Leeren"></button>
+      <div class="stapel">
+        <div class="karte" id="auswahlKarte">
+          <div class="zeile">
+            <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
+            <button id="auswahlLeeren" class="klein" data-t="Leeren"></button>
+          </div>
+          <ul id="auswahl" class="auswahl"></ul>
+          <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen oder hierher ziehen."></p>
+          <div class="zeile knoepfe">
+            <button id="pruefen" data-t="Prüfen"></button>
+            <button id="starten" class="haupt" data-t="Umwandeln starten"></button>
+          </div>
+          <div id="bericht"></div>
         </div>
-        <ul id="auswahl" class="auswahl"></ul>
-        <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen oder hierher ziehen."></p>
-        <div class="zeile knoepfe">
-          <button id="pruefen" data-t="Prüfen"></button>
-          <button id="starten" class="haupt" data-t="Umwandeln starten"></button>
+        <div class="karte" id="optionen">
+          <div class="zeile">
+            <h2 data-t="Optionen für diesen Lauf"></h2><span class="wachsen"></span>
+          </div>
+          <div class="zeile profilzeile">
+            <label for="profil" data-t="Profil"></label>
+            <select id="profil"></select>
+            <button id="profilLaden" class="klein" data-t="Laden"></button>
+            <button id="profilSpeichern" class="klein" data-t="Speichern als ..."></button>
+            <button id="profilLoeschen" class="klein gefahr" data-t="Löschen"></button>
+          </div>
+          <div id="optionFelder" class="optionen"></div>
+          <label class="schalter"><input type="checkbox" id="herunterfahren"> <span data-t="Rechner herunterfahren, wenn alles fertig ist"></span></label>
+          <p class="leise klein" data-t="Gilt auch für die Einstellungen. Ein Lauf, der schon arbeitet, bleibt bei seinen."></p>
         </div>
-        <div id="bericht"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-davinci" class="seite" hidden>
+    <div class="karte">
+      <div class="segment gross" id="dvArt" role="group">
+        <button data-art="zerlegen" data-t="DaVinci: zerlegen"></button>
+        <button data-art="zusammen" data-t="DaVinci: zusammenfügen"></button>
+        <button data-art="split" data-t="Split 1:1"></button>
+        <button data-art="join" data-t="Join 1:1"></button>
+      </div>
+      <p id="dvErklaerung" class="leise"></p>
+    </div>
+    <div class="spalten">
+      <div class="karte">
+        <div class="zeile"><h2 id="dvBrowserTitel" data-t="Videos auswählen"></h2></div>
+        <div id="dvBrowser"></div>
+      </div>
+      <div class="stapel">
+        <div class="karte">
+          <div class="zeile">
+            <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
+            <button id="dvLeeren" class="klein" data-t="Leeren"></button>
+          </div>
+          <ul id="dvAuswahl" class="auswahl"></ul>
+          <p id="dvLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen."></p>
+          <div class="zeile knoepfe">
+            <button id="dvAnsehen"></button>
+            <button id="dvStarten" class="haupt"></button>
+          </div>
+          <div id="dvBericht"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -85,6 +160,11 @@
         <button id="autoJetzt" class="haupt" data-t="Jetzt abarbeiten"></button>
       </div>
       <div id="autoBrowser" hidden></div>
+    </div>
+    <div class="karte">
+      <h2 data-t="Profil der Automatik"></h2>
+      <p class="leise" data-t="Mit diesem Profil arbeitet die Automatik, egal was gerade unter Umwandeln eingestellt ist. Dateien, die noch wachsen (Download, Kopie), lässt sie bis zum nächsten Mal liegen."></p>
+      <select id="autoProfil"></select>
     </div>
     <div class="karte">
       <h2 data-t="Zeitplan"></h2>
@@ -106,12 +186,11 @@
       </details>
     </div>
     <div class="karte">
-      <h2 data-t="Programm"></h2>
-      <p><span data-t="Fassung"></span> <b id="updateAktuell"></b> <span id="updateText" class="leise"></span></p>
-      <div class="zeile knoepfe">
-        <button id="updateSehen" data-t="Nach Updates sehen"></button>
-        <button id="updateZurueck" hidden data-t="Vorige Fassung zurückholen"></button>
-      </div>
+      <div class="zeile"><h2 data-t="Untertitel-Reiniger (DaVinci)"></h2><span class="wachsen"></span>
+        <button id="reinigerStandard" class="klein" data-t="Standard"></button>
+        <button id="reinigerSpeichern" class="haupt" data-t="Speichern"></button></div>
+      <p class="leise" data-t="Beim Zerlegen und Zusammenfügen für DaVinci fallen Untertitel-Blöcke weg, die eine dieser Phrasen enthalten (eine je Zeile). Mit = davor nur Blöcke, die genau so lauten. Split und Join lassen Untertitel unberührt."></p>
+      <textarea id="reiniger" class="reiniger" spellcheck="false"></textarea>
     </div>
     <div class="karte">
       <h2 data-t="Adresse dieser Seite"></h2>
@@ -133,6 +212,31 @@
       <pre id="protokoll" class="zeilen hoch"></pre>
     </div>
   </section>
+
+  <section id="s-ueber" class="seite" hidden>
+    <div class="karte">
+      <h2 data-t="Programm"></h2>
+      <p><span data-t="Fassung"></span> <b id="updateAktuell"></b> <span id="updateText" class="leise"></span></p>
+      <div class="zeile knoepfe">
+        <button id="updateSehen" data-t="Nach Updates sehen"></button>
+        <button id="updateZurueck" hidden data-t="Vorige Fassung zurückholen"></button>
+      </div>
+    </div>
+    <div class="karte">
+      <h2 data-t="Dieser Rechner"></h2>
+      <table class="fakten"><tbody id="fakten"></tbody></table>
+    </div>
+    <div class="karte">
+      <h2>ShrinkForge</h2>
+      <p data-t="Macht Videos kleiner, ohne dass man es sieht: misst je Film mit VMAF, wie stark er sich pressen lässt, mit der NVIDIA-Karte oder dem Prozessor. Dazu DaVinci Resolve, Split und Join."></p>
+      <p class="leise"><span data-t="Freie Software unter der GPL-3.0."></span> <a href="https://github.com/burnersen/ShrinkForge" target="_blank" rel="noopener">github.com/burnersen/ShrinkForge</a></p>
+      <p class="leise" data-t="FFmpeg (gyan.dev unter Windows) macht die eigentliche Arbeit, VMAF stammt von Netflix."></p>
+    </div>
+  </section>
 </main>
+
+<footer class="fuss" id="fuss"></footer>
+</div>
+</div>
 </body>
 </html>

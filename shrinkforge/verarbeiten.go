@@ -193,6 +193,7 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 		VorDemWandeln: func() { a.naechsteVorabHolen(ctx, info.GroesseBytes) },
 	})
 	if err != nil {
+		vorschauAblegen(anz, arbeitsplatz, quellPfad, e)
 		var fehlschlag *kern.Fehlschlag
 		if errors.As(err, &fehlschlag) {
 			return fehler(fehlschlag.Teil, fehlschlag.Err)
@@ -292,6 +293,10 @@ func (a *Ablauf) ablegen(ctx context.Context, lokalesErgebnis, zielPfad, quellPf
 		os.Remove(zielPfad)
 		return "", "", fmt.Errorf("am Ziel kamen %d statt %d Bytes an - Ergebnis verworfen", angekommen, ergebnisBytes)
 	}
+	if err := datumUebernehmen(quellPfad, zielPfad); err != nil {
+		anz.Zeile("Datum des Originals nicht übernommen: " + err.Error())
+	}
+	vorschauWegraeumen(anz, quellPfad, a.Einstellungen)
 
 	was, neuerOrt, err := OriginalWegraeumen(quellPfad, a.Einstellungen)
 	if err != nil {

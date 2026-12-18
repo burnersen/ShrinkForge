@@ -90,7 +90,7 @@ func Mkv2mp4(ctx context.Context, ordner string, e kern.Einstellungen) error {
 	anz := NeueAnzeige()
 	var bilanz mkv2mp4Bilanz
 	for nummer, pfad := range dateien {
-		anz.Datei(nummer+1, len(dateien), filepath.Base(pfad))
+		anz.Datei(nummer+1, len(dateien), pfad)
 		grund, err := mkvUmpacken(ctx, anz, pfad, ausgabe, e)
 		if ctx.Err() != nil {
 			anz.Zeile("ABGEBROCHEN. Diese Datei ist unangetastet, Fertiges bleibt fertig.")
@@ -244,6 +244,9 @@ func mkvUmpacken(ctx context.Context, anz *Anzeige, pfad, ausgabe string, e kern
 	if angekommen := kern.DateiGroesse(ziel); angekommen != ergebnisBytes {
 		os.Remove(ziel)
 		return "", fmt.Errorf("am Ziel kamen %d statt %d Bytes an - MP4 verworfen", angekommen, ergebnisBytes)
+	}
+	if err := datumUebernehmen(pfad, ziel); err != nil {
+		anz.Zeile("Datum des Originals nicht übernommen: " + err.Error())
 	}
 	if err := os.Remove(pfad); err != nil {
 		return "", fmt.Errorf("die MP4 liegt fertig in %s, aber das Original liess sich nicht loeschen: %w",

@@ -14,6 +14,7 @@ const Hauptfelder = [
   { s: "zielVMAFPerzentil", name: "Qualitätsziel VMAF (5-%-Perzentil)" },
   { s: "mindestErsparnisProzent", name: "Mindestens kleiner (%)" },
   { s: "originalBehandlung", name: "Original danach", wahl: [["verschieben", "in den Ordner originals verschieben"], ["loeschen", "löschen"], ["behalten", "liegen lassen"]] },
+  { s: "tonArt", name: "Ton", wahl: [["beides", "AAC vorn + alle Originale 1:1 (Standard)"], ["kopieren", "nur 1:1 kopieren"], ["aac", "nur AAC, spielt überall"]] },
   { s: "tonSprache", name: "Sprache des Standardtons" },
   { s: "bittiefe", name: "Bittiefe", wahl: [["10", "10 Bit"], ["8", "8 Bit"]] },
   { s: "parallelDateien", name: "Dateien gleichzeitig" },
@@ -29,6 +30,10 @@ const Einstellungen = {
 
   start() {
     $("einstSpeichern").addEventListener("click", () => this.speichern());
+    $("reinigerSpeichern").addEventListener("click", () => this.reinigerSpeichern($("reiniger").value));
+    $("reinigerStandard").addEventListener("click", () => {
+      if (confirm(T("Die eigene Liste verwerfen und die Standardliste nehmen?"))) this.reinigerSpeichern("");
+    });
     $("adresseKopieren").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("adresse").textContent); melden(T("Kopiert.")); } catch (e) { melden(e.message, true); }
     });
@@ -42,6 +47,17 @@ const Einstellungen = {
     try {
       const e = await Api.holen("/api/einstellungen");
       this.zeigen(e.felder);
+      const r = await Api.holen("/api/reiniger");
+      if (document.activeElement !== $("reiniger")) $("reiniger").value = r.text;
+    } catch (e) { melden(e.message, true); }
+  },
+
+  // Untertitel-Reiniger (seit 1.2.0); leer heißt: zurück zur Standardliste.
+  async reinigerSpeichern(text) {
+    try {
+      const r = await Api.senden("/api/reiniger", { text });
+      $("reiniger").value = r.text;
+      melden(T("Gespeichert."));
     } catch (e) { melden(e.message, true); }
   },
 
@@ -92,6 +108,7 @@ const Einstellungen = {
     try {
       const e = await Api.senden("/api/einstellungen", werte);
       this.zeigen(e.felder);
+      Umwandeln.optionenZeigen(e.felder);
       melden(T("Gespeichert."));
     } catch (e) { melden(e.message, true); }
   },

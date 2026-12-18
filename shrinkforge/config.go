@@ -27,7 +27,7 @@ import (
 // Behandlung des Originals nach erfolgreicher Umwandlung.
 const (
 	OriginalVerschieben = "verschieben" // in den originals-Ordner
-	OriginalLoeschen    = "loeschen"    // in den pCloud-Papierkorb
+	OriginalLoeschen    = "loeschen"    // Papierkorb des Systems, sonst der der Cloud
 	OriginalBehalten    = "behalten"    // nichts tun
 )
 
@@ -63,6 +63,7 @@ func standardWerte() kern.Einstellungen {
 	e.AusgabeOrdnerName = "output"
 	e.OriginalOrdnerName = "originals"
 	e.OriginalBehandlung = OriginalVerschieben
+	e.VorschauBeimAbbruch = true // seit 1.2.0, wie NVENCForges .preview.mkv
 	return e
 }
 
@@ -95,12 +96,15 @@ func iniAufbau() []iniZeile {
 			"Woerter, die aus den Namen der Ergebnisse fallen (seit 0.28.0), mit Komma\n# getrennt. Sie fallen nur hinter dem Titel weg (nach Jahr, Folge S01E01\n# oder der ersten Angabe wie 1080p) und nur neben einer anderen Angabe\n# oder ganz am Ende: \"Charlottes.Web.2006.German.DL.1080p.BluRay\" wird\n# \"Charlottes.Web.2006.1080p\". Aufloesung, Codec und mp4/mkv fallen\n# immer weg und stehen danach genau einmal hinten. Leer = keine Woerter."},
 
 		{"originalBehandlung", func(e kern.Einstellungen) string { return e.OriginalBehandlung },
-			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb der Cloud (spart sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
+			"verschieben = in den originals-Ordner (sicher, spart aber keinen Cloud-Platz)\n# loeschen    = in den Papierkorb (Windows, Linux-Desktop); wo es keinen\n#              gibt (Cloud-Laufwerk, Stick), geloescht - die Cloud hat\n#              ihren eigenen Papierkorb (spart dort sofort Platz)\n# behalten    = Original bleibt unberuehrt liegen"},
 		{"container", func(e kern.Einstellungen) string { return e.Container },
 			"Behaelter (Container) des Ergebnisses: mkv oder mp4. mp4 spielt auf dem\n# iPhone, Apple TV, per AirPlay und im Browser; H.265 bekommt dort die\n# Apple-Kennung hvc1.\n# Ton (seit 0.27.0): 1. AAC Stereo (Standardspur), 2. AAC 5.1 bei\n# Surround, danach die Originalspuren (siehe tonSprache).\n# Seit 0.27.0 wird alles MP4: Ton, den MP4 nicht aufnimmt (DTS, TrueHD,\n# Opus, FLAC), ist dort nur als AAC da; Bild-Untertitel von Blu-ray und DVD\n# kommen als Datei daneben (Film.ger.sup, Infuse und VLC laden sie);\n# Schriften entfallen. Das Protokoll nennt es jeweils.\n# Text-Untertitel kommen ins MP4-Textformat: Text und Zeiten bleiben,\n# Gestaltung faellt weg. Untertitel schalten sich nie von selbst ein,\n# ausser erzwungene (nur fremdsprachige Stellen).\n# Was nur umgepackt wird, wird MP4, wenn sein Bild H.264, H.265 oder AV1 ist.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\",\n# shrinkforge -ausgabe oder shrinkforge -container mkv|mp4|umschalten.\n# Ab Werk mp4 (seit 0.23.1, vorher mkv)."},
 
 		{"tonSprache", func(e kern.Einstellungen) string { return e.TonSprache },
 			"Sprache der Standard-Tonspur (AAC Stereo) und der AAC-5.1-Spur, als\n# Sprachcode: ger, eng, fre ... Sie entstehen aus der ersten Tonspur in\n# dieser Sprache; gibt es keine, aus der ersten Tonspur der Datei.\n# Leer = immer die erste Tonspur. Ab Werk ger (seit 0.27.0)."},
+
+		{"tonArt", func(e kern.Einstellungen) string { return e.TonArt },
+			"Wie der Ton ins Ergebnis kommt (seit 1.2.0):\n# beides   = AAC Stereo (Standardspur) und AAC 5.1 vorn, dahinter alle\n#            Originalspuren 1:1. Spielt ueberall, nichts geht verloren.\n# kopieren = jede Tonspur 1:1, nichts neu gemacht (Spur in tonSprache\n#            vorn). In mp4 wird nur Ton AAC, den mp4 nicht aufnimmt (DTS,\n#            TrueHD); wer den behalten will, nimmt container=mkv.\n# aac      = alles AAC: Stereo und 5.1 vorn, jede weitere Spur AAC mit\n#            ihren Kanaelen (hoechstens 5.1). Spielt auf jedem Geraet und ist\n#            am kleinsten.\n# Neu gemachter Ton bekommt die Kanaele an die richtige Stelle (5.1(side)\n# wird 5.1), hoechstens 48 kHz. Ab Werk beides."},
 
 		{"codec", func(e kern.Einstellungen) string { return e.Codec },
 			"Bildformat des Ergebnisses: hevc (H.265, ab Werk seit 0.24.0) oder av1.\n# hevc spielt ueberall auf Apple-Geraeten, auch auf dem Apple TV 4K und per\n# AirPlay; av1 wird bei gleicher Qualitaet etwas kleiner und ist auf der CPU\n# schneller, spielt aber auf aelteren Geraeten nicht.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\" oder\n# shrinkforge -ausgabe (fragt Bildformat und Behaelter ab)."},
@@ -334,6 +338,8 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return containerLesen(e, wert)
 	case "tonSprache":
 		e.TonSprache = strings.ToLower(strings.TrimSpace(wert))
+	case "tonArt":
+		return kern.TonArtLesen(e, wert)
 	case "codec":
 		return kern.CodecLesen(e, wert)
 	case "hevcPreset":

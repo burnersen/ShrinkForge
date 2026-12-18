@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/burnersen/ShrinkForge/shrinkforge/davinci"
 )
 
 // scheinAnbindung erfüllt die Anbindung ohne Programm dahinter.
@@ -27,6 +29,10 @@ type scheinAnbindung struct {
 	gefragt  int
 	zurueck  bool
 	neustart bool
+
+	profil      []string // die Aktionen, wie sie kamen
+	aus         chan struct{}
+	davinciArgs []string
 }
 
 func (a *scheinAnbindung) Version() string           { return "9.9.9" }
@@ -62,6 +68,33 @@ func (a *scheinAnbindung) Aktualisieren(_ context.Context, melde func(float64)) 
 }
 func (a *scheinAnbindung) Zurueckholen() error { a.zurueck = true; return nil }
 func (a *scheinAnbindung) Neustart() error     { a.neustart = true; return nil }
+func (a *scheinAnbindung) System() Systemstand { return Systemstand{Kerne: 8, System: "linux/amd64"} }
+func (a *scheinAnbindung) Bilanz() (Bilanz, error) {
+	return Bilanz{GespartBytes: 5e9, Sekunden: 3600, Dateien: 3}, nil
+}
+func (a *scheinAnbindung) Profile() (Profile, error) { return Profile{Namen: []string{"Serien"}}, nil }
+func (a *scheinAnbindung) ProfilAendern(aktion, name string) error {
+	if name == "falsch" {
+		return errors.New("gibt es nicht")
+	}
+	a.profil = append(a.profil, aktion+":"+name)
+	return nil
+}
+func (a *scheinAnbindung) Herunterfahren() error {
+	if a.aus != nil {
+		close(a.aus)
+	}
+	return nil
+}
+func (a *scheinAnbindung) Spuren(_ context.Context, pfad string) (davinci.Datei, error) {
+	return davinci.Datei{Pfad: pfad, Bild: "h264"}, nil
+}
+func (a *scheinAnbindung) DavinciBefehl(art string, pfade []string, wahl map[string]davinci.Wahl) (*exec.Cmd, error) {
+	a.davinciArgs = append([]string{art}, pfade...)
+	return a.befehl(), nil
+}
+func (a *scheinAnbindung) Reiniger() string            { return "werbung\n" }
+func (a *scheinAnbindung) ReinigerSetzen(string) error { return nil }
 
 const testSchluessel = "0123456789abcdef0123456789abcdef"
 

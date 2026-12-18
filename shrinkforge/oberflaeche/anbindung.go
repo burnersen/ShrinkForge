@@ -15,12 +15,17 @@
 //     seine Ereignisse, Anhalten.
 //   - ordner.go: Ordner und Videos des Rechners zum Auswählen.
 //   - server.go: die Seite und ihre Schnittstelle (/api/...).
+//   - mehr.go (seit 1.2.0): Gerät, Bilanz, Profile, Untertitel-Reiniger.
+//   - abschalten.go: den Rechner nach dem Lauf herunterfahren.
+//   - davinci.go: Zerlegen und Zusammenfügen für DaVinci Resolve.
 //   - web/: die Seite selbst (HTML, CSS, JS, Deutsch und Englisch).
 package oberflaeche
 
 import (
 	"context"
 	"os/exec"
+
+	"github.com/burnersen/ShrinkForge/shrinkforge/davinci"
 )
 
 // Anbindung ist alles, was die Oberfläche vom Programm braucht.
@@ -55,6 +60,41 @@ type Anbindung interface {
 	Aktualisieren(ctx context.Context, melde func(anteil float64)) error
 	Zurueckholen() error
 	Neustart() error
+
+	// Seit 1.2.0: was oben steht (Karte, Prozessor), die Gesamtbilanz,
+	// Profile, das Herunterfahren und DaVinci.
+	System() Systemstand
+	Bilanz() (Bilanz, error)
+	Profile() (Profile, error)
+	// ProfilAendern: aktion "speichern", "anwenden", "loeschen" oder
+	// "automatik" (name leer: kein Profil für die Automatik).
+	ProfilAendern(aktion, name string) error
+	Herunterfahren() error
+	Spuren(ctx context.Context, pfad string) (davinci.Datei, error)
+	// DavinciBefehl: "zerlegen" mit der Wahl je Datei oder "zusammen".
+	DavinciBefehl(art string, pfade []string, wahl map[string]davinci.Wahl) (*exec.Cmd, error)
+	Reiniger() string
+	ReinigerSetzen(text string) error
+}
+
+// Systemstand: was die Seite oben zeigt.
+type Systemstand struct {
+	Karte  string `json:"karte"` // "NVIDIA GeForce RTX 4070 · Treiber 581.57 · 12 GB", leer ohne Karte
+	Kerne  int    `json:"kerne"`
+	System string `json:"system"` // "windows/amd64"
+}
+
+// Bilanz ist, was ShrinkForge über alle Läufe gespart hat.
+type Bilanz struct {
+	GespartBytes int64   `json:"gespartBytes"`
+	Sekunden     float64 `json:"sekunden"`
+	Dateien      int     `json:"dateien"`
+}
+
+// Profile: die gespeicherten Namen und das der Automatik.
+type Profile struct {
+	Namen     []string `json:"namen"`
+	Automatik string   `json:"automatik"`
 }
 
 // Neuigkeit beschreibt, ob es eine neuere Fassung gibt.

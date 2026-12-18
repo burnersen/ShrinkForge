@@ -111,7 +111,7 @@ func VideoDateienSuchen(pfade []string, e kern.Einstellungen) ([]string, error) 
 				}
 				return nil
 			}
-			if !istVideodatei(p) {
+			if !istVideodatei(p) || istVorschau(p) {
 				return nil
 			}
 			voll, err := filepath.Abs(p)

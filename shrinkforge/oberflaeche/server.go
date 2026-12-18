@@ -49,6 +49,8 @@ type Server struct {
 	werkzeugFehler string
 
 	update updateStand
+
+	abschalten abschaltStand
 }
 
 // NeuerServer legt die Oberfläche an.
@@ -123,6 +125,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/update", s.apiUpdate)
 	mux.HandleFunc("POST /api/update/start", s.apiUpdateStart)
 	mux.HandleFunc("POST /api/update/zurueck", s.apiUpdateZurueck)
+	s.mehrRouten(mux)
+	s.abschaltenRouten(mux)
+	s.davinciRouten(mux)
 	mux.Handle("/", dateien)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostErlaubt(r.Host) {
@@ -223,6 +228,7 @@ func (s *Server) apiStand(w http.ResponseWriter, r *http.Request) {
 		"adresse":    a.URL(),
 		"port":       a.Port,
 		"adressPfad": s.AdressPfad,
+		"abschalten": s.abschaltenZeigen(),
 	}
 	if zeitplanFehler != nil {
 		stand["zeitplanFehler"] = zeitplanFehler.Error()

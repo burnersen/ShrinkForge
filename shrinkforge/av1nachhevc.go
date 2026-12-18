@@ -72,7 +72,7 @@ func av1NachHEVCStarten(ctx context.Context, argumente []string, e kern.Einstell
 		fmt.Println("Nichts veraendert.")
 		return nil
 	}
-	return verarbeitenStarten(ctx, dateien, e, false)
+	return verarbeitenStarten(ctx, dateien, e, false, false)
 }
 
 // av1DateienSuchen liefert die AV1-Videos direkt im Ordner (ohne

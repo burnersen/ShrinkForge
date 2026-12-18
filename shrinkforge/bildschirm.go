@@ -206,11 +206,17 @@ func (a *Anzeige) Warteschlange(danach time.Duration) {
 // DateiAbgeschlossen trägt die laufende Datei mit einer Zeile in den Verlauf
 // der Übersicht ein. Ohne Übersicht geschieht nichts — dort stehen die
 // ausführlichen Zeilen ohnehin schon da.
-func (a *Anzeige) DateiAbgeschlossen(status, kurz string) {
+// werte (darf nil sein) gehen mit dem Ereignis an die Oberfläche: vorher,
+// nachher (Bytes), crf, vmaf.
+func (a *Anzeige) DateiAbgeschlossen(status, kurz string, werte map[string]any) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.melden("abgeschlossen", map[string]any{"status": status, "kurz": kurz, "name": a.dateiName})
+	felder := map[string]any{"status": status, "kurz": kurz, "name": a.dateiName, "pfad": a.dateiPfad}
+	for k, v := range werte {
+		felder[k] = v
+	}
+	a.melden("abgeschlossen", felder)
 	u := a.uebersicht
 	if u == nil {
 		return

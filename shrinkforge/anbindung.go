@@ -35,6 +35,7 @@ type programmAnbindung struct {
 	werkzeugMu      sync.Mutex
 	werkzeugKennung string // Pfad, Größe und Zeit des geprüften ffmpeg
 	werkzeugFehlt   []string
+	werkzeugFassung string
 }
 
 var _ oberflaeche.Anbindung = (*programmAnbindung)(nil)
@@ -258,6 +259,10 @@ func (p *programmAnbindung) Werkzeuge() oberflaeche.Werkzeugstand {
 			return stand
 		}
 		p.werkzeugKennung, p.werkzeugFehlt = kennung, fehlt
+		p.werkzeugFassung = ffmpegFassungLesen(e.FFmpegPfad)
+	}
+	if p.werkzeugFassung != "" {
+		stand.Fassung = p.werkzeugFassung
 	}
 	if len(p.werkzeugFehlt) > 0 {
 		stand.Hinweis = "diesem ffmpeg fehlt: " + strings.Join(p.werkzeugFehlt, ", ")

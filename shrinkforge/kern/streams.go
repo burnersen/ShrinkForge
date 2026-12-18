@@ -31,6 +31,8 @@ type Tonspur struct {
 	Kanaele    int
 	BitrateBps int
 	Sprache    string
+	Layout     string // channel_layout laut ffprobe ("5.1(side)"), leer wenn unbekannt
+	Hz         int    // Abtastrate, 0 wenn unbekannt
 }
 
 // BitrateKbps liefert die Bitrate in kbit/s, 0 wenn unbekannt.
@@ -126,6 +128,8 @@ type probeStream struct {
 	Width        int                `json:"width"`
 	Height       int                `json:"height"`
 	Channels     int                `json:"channels"`
+	Layout       string             `json:"channel_layout"`
+	SampleRate   string             `json:"sample_rate"`
 	BitRate      string             `json:"bit_rate"`
 	AvgFrameRate string             `json:"avg_frame_rate"`
 	ColorPrim    string             `json:"color_primaries"`
@@ -263,7 +267,10 @@ func ausProbe(dateiPfad string, roh probeAusgabe) (VideoInfo, error) {
 
 		case "audio":
 			bps, _ := strconv.Atoi(s.BitRate)
+			hz, _ := strconv.Atoi(s.SampleRate)
 			info.Tonspuren = append(info.Tonspuren, Tonspur{
+				Layout:     s.Layout,
+				Hz:         hz,
 				Index:      s.Index,
 				Codec:      s.CodecName,
 				Kanaele:    s.Channels,

@@ -184,8 +184,9 @@ func TestINIHinUndZurueck(t *testing.T) {
 		FFmpegPfad: "/x/ffmpeg", FFprobePfad: "/x/ffprobe",
 		QuellOrdner: []string{"/a", "/b c"}, ArbeitsOrdner: "/arbeit",
 		AusgabeOrdnerName: "aus", OriginalOrdnerName: "orig",
-		OriginalBehandlung: OriginalLoeschen, Container: kern.ContainerMP4,
-		Codec: kern.CodecAV1, HEVCPreset: "slow", HEVCEncoder: kern.HEVCEncoderX265, NVENCPreset: "p7",
+		OriginalBehandlung: OriginalLoeschen, Container: kern.ContainerMP4, TonArt: kern.TonAAC,
+		VorschauBeimAbbruch: true, // nicht in der INI, immer an (vorschau.go)
+		Codec:               kern.CodecAV1, HEVCPreset: "slow", HEVCEncoder: kern.HEVCEncoderX265, NVENCPreset: "p7",
 		HEVCAnkerNiedrig: 16, HEVCAnkerHoch: 28, HEVCCRFMin: 10, HEVCCRFMax: 40, KeyframeSek: 3, WechselMaxProzent: 135, WechselZielVMAF: 97, WechselZielVMAFPerzentil: 94,
 		Preset: 7, Kerne: 3, ParallelDateien: 2, Bittiefe: 8, VarianceBoost: true, Tune0: true,
 		VarianceBoostStaerke: 3, VarianceOktil: 7, FilmKorn: 6,

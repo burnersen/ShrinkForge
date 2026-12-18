@@ -84,6 +84,11 @@ type EncodeAuftrag struct {
 	Ziel   string
 	CRF    int
 
+	// Sanft (seit 1.2.0, VorschauBeimAbbruch): bei einem Abbruch wird
+	// ffmpeg mit "q" gebeten aufzuhören, statt beendet zu werden; so bleibt
+	// eine abspielbare Datei bis zur Stelle des Abbruchs.
+	Sanft bool
+
 	// NurVideo lässt Ton und Untertitel weg — für die Auto-CQ-Proben, bei
 	// denen nur das Bild gemessen wird.
 	NurVideo bool
@@ -246,10 +251,12 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	case auftrag.Tonspuren == nil:
 		args = append(args, "-map", "0:a?", "-c:a", "copy")
 	case auftrag.NurAACTon:
+		// Die Rückfall-Stufe ist immer der freundliche Ton (AAC vorn), egal
+		// welche TonArt: lieber AAC als gar kein Ergebnis.
 		plan := tonPlan(auftrag.Tonspuren, mp4, e.TonSprache)
 		args = append(args, tonArgumente(nurAAC(plan, auftrag.Tonspuren))...)
 	default:
-		args = append(args, tonArgumente(tonPlan(auftrag.Tonspuren, mp4, e.TonSprache))...)
+		args = append(args, tonArgumente(tonPlanFuer(auftrag.Tonspuren, mp4, e))...)
 	}
 	if !auftrag.OhneUntertitel {
 		args = append(args, untertitelArgumente(untertitelPlan(auftrag.UntertitelCodecs, auftrag.UntertitelSprachen, auftrag.UntertitelErzwungen, mp4))...)
@@ -258,6 +265,7 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 		}
 	}
 	args = append(args, "-map_metadata", "0", "-map_chapters", "0")
+	args = append(args, alteStatistikWeg()...)
 	bildCodec := auftrag.QuellBildCodec
 	if auftrag.Umpacken {
 		args = append(args, "-c:v", "copy")
@@ -349,12 +357,12 @@ func Kodieren(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesam
 // kodierenMitKarte führt einen Lauf aus; scheitert das Entpacken auf der
 // Karte, noch einmal mit dem Prozessor.
 func kodierenMitKarte(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesamtSek float64, melde Rueckmeldung) error {
-	_, err := ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+	_, err := ffmpegLaufenMit(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde, auftrag.Sanft)
 	if err != nil && auftrag.KarteEntpacken && ctx.Err() == nil && !errors.Is(err, ErrAbgebrochen) {
 		// Wie NVENCForge (runFFmpegWithCPUDecodeFallback): Das Entpacken auf
 		// der Karte ist nur ein Tempo-Gewinn, nie ein Grund zu scheitern.
 		auftrag.KarteEntpacken = false
-		_, err = ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+		_, err = ffmpegLaufenMit(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde, auftrag.Sanft)
 	}
 	return err
 }
@@ -683,13 +691,37 @@ func vmafFilter(breite, hoehe, threads int, protokoll string) string {
 // laufend seinen Stand, der hier in Prozent umgerechnet wird. Ohne beides
 // läuft es still — so bei den kurzen Auto-CQ-Proben.
 func ffmpegLaufen(ctx context.Context, ffmpegPfad string, args []string, gesamtSek float64, melde Rueckmeldung) (string, error) {
+	return ffmpegLaufenMit(ctx, ffmpegPfad, args, gesamtSek, melde, false)
+}
+
+// sanftFrist: so lange darf ffmpeg nach "q" die Datei abschliessen (bei MP4
+// mit +faststart schreibt es sie dabei einmal um), dann wird es beendet.
+var sanftFrist = 90 * time.Second
+
+// ffmpegLaufenMit ist ffmpegLaufen; mit sanft endet ffmpeg bei einem Abbruch
+// über "q" auf seiner Eingabe und schliesst die Datei sauber ab.
+func ffmpegLaufenMit(ctx context.Context, ffmpegPfad string, args []string, gesamtSek float64, melde Rueckmeldung, sanft bool) (string, error) {
 	mitFortschritt := melde != nil && gesamtSek > 0
 
 	vorn := []string{"-loglevel", "error", "-nostats"}
 	if mitFortschritt {
 		vorn = append(vorn, "-progress", "pipe:1")
 	}
+	if sanft {
+		args = ohneNostdin(args) // sonst liest ffmpeg kein "q"
+	}
 	befehl := schonenderBefehl(ctx, ffmpegPfad, append(vorn, args...)...)
+	if sanft {
+		eingabe, err := befehl.StdinPipe()
+		if err != nil {
+			return "", fmt.Errorf("ffmpeg-Eingabe nicht anlegbar: %w", err)
+		}
+		befehl.Cancel = func() error {
+			_, err := io.WriteString(eingabe, "q")
+			return err // klappt das nicht, beendet Go ffmpeg hart
+		}
+		befehl.WaitDelay = sanftFrist
+	}
 
 	var meldungen strings.Builder
 	befehl.Stderr = &meldungen
@@ -943,4 +975,32 @@ func ProzentKleiner(quelleBytes, ergebnisBytes int64) float64 {
 // rundeAuf begrenzt einen Wert auf einen Bereich.
 func rundeAuf(wert, min, max int) int {
 	return int(math.Min(math.Max(float64(wert), float64(min)), float64(max)))
+}
+
+// alteStatistikWeg (seit 1.2.0, aus NVENCForge staleStatsTagArgs): mkvmerge
+// schreibt je Spur Statistik-Tags (BPS, NUMBER_OF_BYTES ...) in die Quelle.
+// Unverändert übernommen beschreiben sie die alten Spuren, MediaInfo zeigt
+// dann unsinnige Bitraten. Eine leere Angabe löscht sie; DURATION schreibt
+// der Muxer selbst neu.
+func alteStatistikWeg() []string {
+	tags := []string{
+		"BPS", "DURATION", "NUMBER_OF_FRAMES", "NUMBER_OF_BYTES",
+		"_STATISTICS_WRITING_APP", "_STATISTICS_WRITING_DATE_UTC", "_STATISTICS_TAGS",
+	}
+	args := make([]string, 0, len(tags)*4)
+	for _, t := range tags {
+		args = append(args, "-metadata:s", t+"=", "-metadata:s", t+"-eng=")
+	}
+	return args
+}
+
+// ohneNostdin nimmt "-nostdin" aus den Argumenten (für sanft).
+func ohneNostdin(args []string) []string {
+	aus := make([]string, 0, len(args))
+	for _, a := range args {
+		if a != "-nostdin" {
+			aus = append(aus, a)
+		}
+	}
+	return aus
 }

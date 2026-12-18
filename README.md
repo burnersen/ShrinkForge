@@ -74,6 +74,9 @@ No terminal needed: a web page that only this computer can open lets you pick fo
 - **Overview like NVENCForge** – progress, speed, time left and expected size; the time estimate learns from the last films.
 - **Automatic mode and schedule** – work through a fixed folder, on request every 30 minutes on its own, without any window.
 - **Balance and log** – what this run and all runs together have saved; one log per day.
+- **DaVinci Resolve, Split and Join** (since 1.2.0, as in NVENCForge) – *split for DaVinci* turns a film into the untouched picture (`NAME.NoSound.mp4`), every audio track in a form Resolve reads (AC3, DTS, TrueHD, FLAC ... become AAC, 5.1(side) and 7.1 become 5.1 with every channel in its right place, at most 48 kHz) and cleaned subtitles (`.srt`, the cleaner drops advertising lines, the list can be changed). *Merge* puts it back together after editing (`NAME.sub.mkv`), as a queue by name. *Split* and *Join* do the same losslessly 1:1: every track in its own format (`.ac3`, `.dts`, `.ass`, `.sup` ...), nothing re-encoded, nothing cleaned, result `NAME.joined.mkv`. Ticks choose the tracks, also for all files at once by language.
+- **Audio as you like** (since 1.2.0) – `tonArt`: *beides* (default: AAC stereo and 5.1 in front, all originals 1:1 behind), *kopieren* (every track 1:1) or *aac* (everything AAC, plays everywhere). New audio gets every channel in its right place, as in the DaVinci mode.
+- **Profiles, shutdown, recycle bin** (since 1.2.0) – save and load all settings under a name, also one just for the automatic mode; shut the computer down after the run (one minute to cancel); `originalBehandlung=loeschen` puts the original into the recycle bin of Windows or Linux instead of deleting it for good. The automatic mode leaves files that are still growing (download, copy).
 - **You come first** – ffmpeg only computes and reads when nothing else needs the machine, also against an RDP or SSH session. When you work on the computer, ShrinkForge steps back (measured on Linux: below 5 % instead of almost all cores); when you do nothing, it runs at full power. No root needed. On Windows every ffmpeg runs at the lowest priority.
 
 ## 🔄 How ShrinkForge works
@@ -160,18 +163,20 @@ Running it several times does no harm, the settings are kept. **Updating** works
 
 ### The page
 
-Start it with a double click on the exe (Windows), the icon **ShrinkForge: Oberfläche** (Linux) or `shrinkforge -oberflaeche`. It has four tabs:
+Start it with a double click on the exe (Windows), the icon **ShrinkForge: Oberfläche** (Linux) or `shrinkforge -oberflaeche`. Six tabs on the left, below them day, night or system and the accent colour (orange by default, purple, blue, green, red), at the top the graphics card with its driver (or the processor) and FFmpeg, at the bottom the total savings:
 
 | Tab | What for |
 |---|---|
-| **Convert** | Browse the folders of the computer (columns name, type, date and size, a click on a column sorts), tick videos or whole folders or drag rows onto *Chosen*, *Check* shows for every video whether it will be converted, only remuxed or stays, and why. *Start converting* runs them; the card at the top shows the file, the step, the measurements (CRF and VMAF), progress, speed, time left and the result of every file. *Stop* ends the run cleanly. |
+| **Convert** | Browse the folders of the computer (columns name, type, date and size, a click on a column sorts), tick videos or whole folders or drag rows onto *Chosen*, *Check* shows for every video whether it will be converted, only remuxed or stays, and why. *Start converting* runs them; the card at the top shows the file, the step, the measurements (CRF and VMAF), progress, speed, time left and the result of every file. On the right the *options for this run* (format, graphics card, container, audio, resolution, bit depth, 1 to 3 files at once, original afterwards), profiles and *shut down the computer when everything is done*. The run shows at the top as a queue: per file its progress, measurements and in the end the result ("1.80 GB → 640 MB · 65 % smaller · CRF 33"); ✕ leaves out a waiting file or stops only the running one (what was converted so far stays as `NAME.preview.mp4` in the output folder, the original untouched); during a run *Add to the queue* appends more videos; the progress is also in the title of the browser tab, at the end "✓ Done" and a browser notification. *Stop* ends the run cleanly, also keeping a preview. The result keeps the date of the original. |
+| **DaVinci · Split · Join** | Four kinds: *DaVinci: split*, *DaVinci: merge*, *Split 1:1*, *Join 1:1* (see above). *Look at the tracks* shows every audio and subtitle track with a tick and what it becomes, *Look at the jobs* shows which parts belong to which picture. For merging, the folder or the silent picture is enough: ShrinkForge finds the parts next to it by name. |
 | **Automatic** | The folders that automatic mode works through, a button to run them now, and the schedule (every 30 minutes on its own: systemd on Linux, the Task Scheduler on Windows). |
 | **Settings** | The most important settings with explanations, everything else under *For the experienced*, every value with *Default*. Below that the address of the page. |
 | **Log** | The log of today, also of the schedule. |
+| **About** | Version and updates, graphics card, cores and FFmpeg of this computer. |
 
 **Drag and drop:** drag videos or folders from Explorer or the file manager onto `shrinkforge.exe` (Windows) or the icon **ShrinkForge: Oberfläche** (Linux): the page opens with them under *Chosen*, also when it runs already. Straight from the file manager into the browser does not work, a browser does not tell the path of a dropped file.
 
-**Updates:** when a newer version is out, the page says so at the top (it asks GitHub when it is opened, at most every 30 minutes). *Update now* downloads it, checks it against `SHA256SUMS.txt`, starts it once as a test, swaps the file and restarts; the page reloads by itself. The old file stays as `.bak`, *Settings → Bring back the version before* swaps back. Never while a run works.
+**Updates:** when a newer version is out, the page says so at the top (it asks GitHub when it is opened, at most every 30 minutes). *Update now* downloads it, checks it against `SHA256SUMS.txt`, starts it once as a test, swaps the file and restarts; the page reloads by itself. The old file stays as `.bak`, *About → Bring back the version before* swaps back. Never while a run works.
 
 The address is fixed (`http://127.0.0.1:47850/?t=KEY`, the first free port from 47850 on, so it does not collide with CryptBridge-v2 or Caddy) and kept in `~/shrinkforge/oberflaeche.json`. `shrinkforge -adresse` shows it, the page lets you change port and key. The page only listens on this computer; whoever knows the address with its key can use ShrinkForge on it.
 
@@ -221,6 +226,7 @@ The settings are in `~/shrinkforge/shrinkforge.ini` (Windows: `C:\Users\NAME\shr
 | `originalBehandlung` | `verschieben` | `verschieben` (move to `originals/`), `loeschen` (delete) or `behalten` (keep) |
 | `codec` | `hevc` | `hevc` (H.265, plays almost everywhere) or `av1` (a bit smaller, faster to compute, does not play everywhere). |
 | `container` | `mp4` | `mkv` or `mp4` (plays on iPhone and Mac without an extra app). In MP4, DTS sound becomes AAC, picture subtitles go next to it as `.sup`, fonts are dropped. |
+| `tonArt` | `beides` | `beides` = AAC stereo and 5.1 in front, all originals 1:1 behind; `kopieren` = every audio track 1:1 (in MP4 only DTS/TrueHD become AAC); `aac` = everything AAC, plays everywhere, smallest. |
 | `tonSprache` | `ger` | AAC stereo (default) and AAC 5.1 are made from the first audio track in this language; if there is none, from the first track. Empty = always the first. |
 | `hevcPreset` | `superfast` | x265 preset. Measured on 4 cores at the same VMAF: `superfast` 1.3x real time, `faster` the same size but only 1.0x, `medium` 7 % smaller at 0.65x, `ultrafast` 1.7x but 30 % bigger. |
 | `hevcEncoder` | `auto` | For H.265 and AV1: `auto` takes the Nvidia card (NVENC) if a test picture works, otherwise the processor (x265, SVT-AV1); `x265` = always the processor, `nvenc` = always the card. |
@@ -300,8 +306,14 @@ The tests with a real ffmpeg only run when `SHRINKFORGE_TEST_FFMPEG` and `SHRINK
 | `anbindung.go`, `oberflaeche_start.go`, `ereignisse.go` | The program's side of the page: settings, check, run, log, schedule; starting the page; the events of a run (`-json`) |
 | `system_*.go`, `werkzeuge.go`, `aufgabe.go` | Windows: no console window, error window, opening the browser, free space; ffmpeg on a click (pinned); the schedule in the Task Scheduler |
 | `kern/` | The core of converting, a package of its own that [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) uses too, so it is kept in one place: settings (`einstellungen.go`), the decision per file (`kandidat.go`, `entscheidung.go`) and the way of a file that lies on the local disk: measure, convert or remux, check (`ablauf.go`) |
+| `davinci/`, `davinci_lauf.go` | DaVinci Resolve, Split and Join, a package of its own: reading the tracks (`davinci.go`), the rules for Resolve and 1:1 (`regeln.go`), splitting, merging, jobs by name (`gruppen.go`), the subtitle cleaner (`srt.go`); `-davinci zerlegen\|zusammen\|split\|join` |
+| `papierkorb/` | The original into the recycle bin (Windows: the shell with undo, Linux: the freedesktop trash) |
+| `profile.go`, `geraet.go`, `wachsend.go` | Profiles (`profile.json` beside the INI), graphics card, FFmpeg version and shutdown, growing files of the automatic mode |
 | `namen/` | The rules of the result names (a package of its own, also used by [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2), so they are kept in one place) |
-| `schlange.go` | Queue of files, also for several at once |
+| `schlange.go` | Queue of files, also for several at once; stopping one running file, adding files during a run |
+| `vorschau.go` | The preview of an interrupted conversion (`NAME.preview.mp4`) |
+| `datum.go` | The result keeps the date of the original |
+| `langname.go` | Windows short names (8.3) become long names |
 | `kern/versionen.go` | Versions of ffmpeg, SVT-AV1 and libvmaf for the log |
 | `verarbeiten.go` | The way of one file from the cloud back to the cloud – fetch, the core (`kern.Verarbeiten`), place the result, only then the original |
 | `kern/autocq.go`, `kern/fenster.go`, `kern/bremse.go`, `kern/deckel.go`, `kern/groessenprobe.go` | Auto-CQ (CRF search for the VMAF target), the spots on the hardest scenes, the search below the anchor with its brakes, the cost cap and the size probe |

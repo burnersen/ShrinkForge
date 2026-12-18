@@ -34,6 +34,16 @@ type Einstellungen struct {
 	// AAC-Spuren vorn (seit 0.27.0, ton.go); fehlt sie, aus der ersten Spur.
 	TonSprache string
 
+	// TonArt (seit 1.2.0, ton.go): TonBeides (ab Werk, leer gilt auch),
+	// TonKopieren (jede Spur 1:1) oder TonAAC (alles AAC, spielt überall).
+	TonArt string
+
+	// VorschauBeimAbbruch (seit 1.2.0, wie NVENCForges .preview.mkv): wird
+	// das Umwandeln abgebrochen, endet ffmpeg sanft ("q") und das bis dahin
+	// Umgewandelte bleibt als abspielbare Datei im Arbeitsplatz liegen
+	// (VorschauDatei). Ab Werk aus; ShrinkForge selbst schaltet es ein.
+	VorschauBeimAbbruch bool
+
 	// Bildformat des Ergebnisses: CodecHEVC oder CodecAV1 (seit 0.24.0,
 	// codec.go). Die HEVC-Werte stehen getrennt in der INI; Auto-CQ rechnet
 	// aber nur mit AnkerNiedrig bis CRFMax — CodecWerteAnwenden setzt dort
@@ -190,7 +200,8 @@ func Standard() Einstellungen {
 		// andere Dateien. MP4 schaltet der Nutzer selbst ein.
 		Container: ContainerMP4, // seit 0.23.1 (Nutzerwunsch 04.12.2026), vorher mkv
 
-		TonSprache: "ger", // seit 0.27.0 (Nutzerwunsch 11.12.2026)
+		TonSprache: "ger",     // seit 0.27.0 (Nutzerwunsch 11.12.2026)
+		TonArt:     TonBeides, // seit 1.2.0 (Nutzerwunsch 18.12.2026), wie bisher
 
 		NamensFilter: append([]string{}, namen.StandardFilter...), // seit 0.28.0 (Nutzerwunsch 18.12.2026)
 

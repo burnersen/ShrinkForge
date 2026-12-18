@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
+	"github.com/burnersen/ShrinkForge/shrinkforge/papierkorb"
 )
 
 const (
@@ -361,6 +362,15 @@ func OriginalWegraeumen(quellPfad string, e kern.Einstellungen) (was, neuerOrt s
 		return "Original nach " + e.OriginalOrdnerName + " verschoben", ziel, nil
 
 	case OriginalLoeschen:
+		// Seit 1.2.0 erst in den Papierkorb des Systems. Wo es keinen gibt
+		// (Cloud-Laufwerk mit eigenem Papierkorb, Stick), wie bisher gelöscht.
+		err := papierkorb.Wegwerfen(quellPfad)
+		if err == nil {
+			return "Original in den Papierkorb gelegt", "", nil
+		}
+		if _, statFehler := os.Stat(quellPfad); errors.Is(statFehler, os.ErrNotExist) {
+			return "Original geloescht (" + err.Error() + ")", "", nil
+		}
 		if err := os.Remove(quellPfad); err != nil {
 			return "", quellPfad, fmt.Errorf("Original liess sich nicht entfernen: %w", err)
 		}
