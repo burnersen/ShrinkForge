@@ -221,7 +221,7 @@ This is how CloudForge is built. It does not replace your own backup of anything
 All you need is a current [Go](https://go.dev/dl/) (at least 1.22). CloudForge only uses the standard library – no third-party packages.
 
 ```bash
-cd cloudforge
+cd shrinkforge
 gofmt -l .      # must print nothing
 go vet ./...
 go test ./...
@@ -241,7 +241,7 @@ After that, the folder `CloudForge-Installer/` is a complete setup package.
 
 The tests with a real ffmpeg only run when `CLOUDFORGE_TEST_FFMPEG` and `CLOUDFORGE_TEST_FFPROBE` point to a suitable ffmpeg and ffprobe (with libvmaf, x265 and SVT-AV1); otherwise they are skipped.
 
-**Publishing a new version:** raise `appVersion` in `cloudforge/main.go`, commit, and push an annotated tag `vX.Y.Z`. The release workflow checks that tag and `appVersion` match, builds both programs, packs the package and publishes it. The tag message becomes the release text.
+**Publishing a new version:** raise `appVersion` in `shrinkforge/main.go`, commit, and push an annotated tag `vX.Y.Z`. The release workflow checks that tag and `appVersion` match, builds both programs, packs the package and publishes it. The tag message becomes the release text.
 
 ## 📁 Source layout
 

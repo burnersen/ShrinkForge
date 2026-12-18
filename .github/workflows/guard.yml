@@ -41,14 +41,14 @@ jobs:
       GUARD_DRY: ${{ inputs.dry_run == true }}
       GUARD_SIMULATE: ${{ inputs.simulate == true }}
       GUARD_NAME: 'CloudForge'
-      GUARD_MODULES: 'cloudforge'
+      GUARD_MODULES: 'shrinkforge'
       GUARD_GO: file
-      GUARD_TEST: 'cd cloudforge && go vet ./... && go test -count=1 ./...'
+      GUARD_TEST: 'cd shrinkforge && go vet ./... && go test -count=1 ./...'
       GUARD_NOTES: 'tag'
       GUARD_RELEASE: 'tag=v{V}'
       GUARD_LANG: de
       GUARD_VERSION_SPOTS: |
-        cloudforge/main.go|const appVersion
+        shrinkforge/main.go|const appVersion
       GUARD_FOOTER: |
         **Einrichten oder aktualisieren** im Terminal, als normaler Benutzer, ohne sudo:
 
