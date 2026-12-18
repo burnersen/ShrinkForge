@@ -252,6 +252,10 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		Verkleinern:         verkleinernFilter(info, e),
 		Farbangaben:         farbArgumente(info),
 		MitFilmKorn:         true, // nur hier, nie in den Proben (filmKorn=0 = aus)
+		KarteEntpacken:      KarteEntpacken(e, info),
+	}
+	if auftrag.KarteEntpacken {
+		anz.Zeile("  Die Grafikkarte entpackt die Quelle (klappt das nicht, der Prozessor).")
 	}
 	if err := Kodieren(encodeCtx, auftrag, e, info.DauerSek, anz.Stand); err != nil {
 		return Ergebnis{}, fehlschlag("Umwandeln fehlgeschlagen", err)

@@ -150,9 +150,9 @@ func laufSperren(ctx context.Context, e kern.Einstellungen, anz *Anzeige) (func(
 // aus, und SVT-AV1 schreibt sie nicht in die Datei — so lässt sich später
 // jede Datei ihrer Einstellung zuordnen.
 func einstellungenText(e kern.Einstellungen) string {
-	if e.Codec == kern.CodecHEVC {
-		return fmt.Sprintf("Ziel-VMAF %s, H.265 mit %s Preset %s, %d Bit, Schluesselbild alle %d s, %s gleichzeitig, Ergebnis als %s",
-			kern.VMAFZielText(e), kern.HEVCEncoderName(e), e.HEVCPreset, e.Bittiefe, e.KeyframeSek,
+	if e.Codec == kern.CodecHEVC || kern.AufKarte(e) {
+		return fmt.Sprintf("Ziel-VMAF %s, %s mit %s Preset %s, %d Bit, Schluesselbild alle %d s, %s gleichzeitig, Ergebnis als %s",
+			kern.VMAFZielText(e), kern.CodecName(e.Codec), kern.EncoderName(e), kern.EncoderPreset(e), e.Bittiefe, e.KeyframeSek,
 			dateienText(max(e.ParallelDateien, 1)), strings.ToUpper(e.Container))
 	}
 	return fmt.Sprintf("Ziel-VMAF %s, AV1 Preset %d, %d Bit, Variance Boost %s, tune 0 %s, Filmkorn %s, Schluesselbild alle %d s, %s gleichzeitig, Ergebnis als %s",

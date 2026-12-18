@@ -185,7 +185,7 @@ func TestINIHinUndZurueck(t *testing.T) {
 		QuellOrdner: []string{"/a", "/b c"}, ArbeitsOrdner: "/arbeit",
 		AusgabeOrdnerName: "aus", OriginalOrdnerName: "orig",
 		OriginalBehandlung: OriginalLoeschen, Container: kern.ContainerMP4,
-		Codec: kern.CodecAV1, HEVCPreset: "slow", HEVCEncoder: kern.HEVCEncoderX265,
+		Codec: kern.CodecAV1, HEVCPreset: "slow", HEVCEncoder: kern.HEVCEncoderX265, NVENCPreset: "p7",
 		HEVCAnkerNiedrig: 16, HEVCAnkerHoch: 28, HEVCCRFMin: 10, HEVCCRFMax: 40, KeyframeSek: 3, WechselMaxProzent: 135, WechselZielVMAF: 97, WechselZielVMAFPerzentil: 94,
 		Preset: 7, Kerne: 3, ParallelDateien: 2, Bittiefe: 8, VarianceBoost: true, Tune0: true,
 		VarianceBoostStaerke: 3, VarianceOktil: 7, FilmKorn: 6,
@@ -459,5 +459,20 @@ func TestNamensfilterLesen(t *testing.T) {
 	ab := standardWerte()
 	if ziel := filepath.Base(ZielPfadFuer(filepath.Join("Daten", "Film.2019.German.DL.1080p.BluRay.x264-GRP.mkv"), ".mp4", ab)); ziel != "Film.2019.1080p.h265.mp4" {
 		t.Errorf("ab Werk: %s", ziel)
+	}
+}
+
+// nvencPreset (seit 0.29.0): p1 bis p7, alles andere wird abgelehnt und
+// ändert nichts.
+func TestNVENCPresetLesen(t *testing.T) {
+	for wert, gut := range map[string]bool{"p1": true, "P7": true, " p4 ": true, "p0": false, "p8": false, "slow": false, "": false} {
+		e := standardWerte()
+		err := wertUebernehmen(&e, "nvencPreset", wert)
+		if gut != (err == nil) {
+			t.Errorf("%q: Fehler %v", wert, err)
+		}
+		if !gut && e.NVENCPreset != kern.NVENCPresetStd {
+			t.Errorf("%q hat das Preset auf %q geaendert", wert, e.NVENCPreset)
+		}
 	}
 }

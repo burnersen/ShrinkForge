@@ -40,7 +40,8 @@ type Einstellungen struct {
 	// nach dem Laden die Werte des gewählten Codecs ein.
 	Codec            string
 	HEVCPreset       string // x265-Preset (ultrafast ... veryslow)
-	HEVCEncoder      string // auto, x265 oder nvenc (INI)
+	HEVCEncoder      string // auto, x265 oder nvenc (INI); seit 0.29.0 für beide Bildformate
+	NVENCPreset      string // Preset der Grafikkarte p1 ... p7 (seit 0.29.0, grafikkarte.go)
 	HEVCAnkerNiedrig int
 	HEVCAnkerHoch    int
 	HEVCCRFMin       int
@@ -57,9 +58,13 @@ type Einstellungen struct {
 	WechselMaxProzent        float64
 
 	// Nur zur Laufzeit, nie aus der INI:
-	// HEVCEncoderAktiv ist der Encoder, den HEVCEncoderWaehlen ermittelt hat
-	// (libx265 oder hevc_nvenc); leer = libx265.
+	// HEVCEncoderAktiv ist der Encoder, den GrafikkarteWaehlen ermittelt hat
+	// (libx265 oder hevc_nvenc); leer = libx265. AV1EncoderAktiv ebenso für
+	// AV1 (libsvtav1 oder av1_nvenc, seit 0.29.0); leer = libsvtav1. Karte
+	// sagt, was die Grafikkarte kann (grafikkarte.go).
 	HEVCEncoderAktiv string
+	AV1EncoderAktiv  string
+	Karte            Karte
 	// AV1NachHEVC: Befehl av1nachhevc (seit 0.24.0). AV1-Dateien werden auch
 	// dann nach HEVC gebracht, wenn das Ergebnis grösser wird.
 	AV1NachHEVC bool
@@ -188,6 +193,7 @@ func Standard() Einstellungen {
 		Codec:            CodecHEVC,
 		HEVCPreset:       "superfast",
 		HEVCEncoder:      HEVCEncoderAuto,
+		NVENCPreset:      NVENCPresetStd,
 		HEVCAnkerNiedrig: 18,
 		HEVCAnkerHoch:    26,
 		HEVCCRFMin:       12,
