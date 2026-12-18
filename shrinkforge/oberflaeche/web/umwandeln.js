@@ -49,7 +49,7 @@ const Umwandeln = {
     localStorage.setItem("sf.auswahl", JSON.stringify([...this.gewaehlt]));
     const ul = $("auswahl");
     ul.replaceChildren(...[...this.gewaehlt].sort().map((p) => el("li", {},
-      el("span", {}, p),
+      el("span", {}, umbrechbar(p)),
       el("button", { class: "klein", onclick: () => { this.gewaehlt.delete(p); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad); } }, T("Entfernen")))));
     $("auswahlLeer").hidden = this.gewaehlt.size > 0;
     $("pruefen").disabled = $("starten").disabled = this.gewaehlt.size === 0;
