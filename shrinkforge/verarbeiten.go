@@ -128,6 +128,18 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 	}
 	// Umwandeln ohne Mindestersparnis, Bildrate, 10 Bit für HDR und die
 	// HDR10-Angaben stellt der Kern ein (kern/ablauf.go).
+	// Schon mit "Qualität messen" gemessen (seit 1.5.0, gemessen.go)? Dann
+	// gilt dieser Wert, und es wird nicht noch einmal gemessen.
+	var gemessenVMAF float64
+	if m, ok := GemessenerWert(e, quellPfad); ok && !kandidat.NurUmpacken() {
+		e = MesswertEinsetzen(e, m)
+		gemessenVMAF = m.VMAF
+		mass := "CRF"
+		if kern.AufKarte(e) {
+			mass = "CQ"
+		}
+		anz.Zeile("  Qualität vom Messen übernommen: %s %d (VMAF %s), wird nicht noch einmal gemessen.", mass, m.CRF, kern.Komma(m.VMAF, 2))
+	}
 	e = kern.Vorbereiten(kandidat, e, quellPfad, anz)
 
 	bilder := info.DauerSek * info.FPS
@@ -201,7 +213,7 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 		return fehler("", err)
 	}
 	return a.abschliessen(ctx, ergebnis, geholteDatei{quellPfad: quellPfad, lokaleQuelle: lokaleQuelle,
-		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn, bilder: bilder}, e)
+		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn, bilder: bilder, gemessenVMAF: gemessenVMAF}, e)
 }
 
 // geholteDatei beschreibt eine Datei, die im Arbeitsplatz liegt.
@@ -212,6 +224,7 @@ type geholteDatei struct {
 	info         kern.VideoInfo
 	beginn       time.Time
 	bilder       float64
+	gemessenVMAF float64 // der VMAF von "Qualität messen", wenn dessen Wert galt (seit 1.5.0)
 }
 
 // abschliessen macht aus dem, was der Kern hinterlässt, das Ende der Datei:
@@ -260,6 +273,9 @@ func (a *Ablauf) abschliessen(ctx context.Context, k kern.Ergebnis, d geholteDat
 		eintrag.CRF = k.AutoCQ.CRF
 		eintrag.VMAF = k.AutoCQ.ErwarteterWert()
 		eintrag.VMAFMittel = k.AutoCQ.ErwarteterMittelwert()
+		if eintrag.VMAF <= 0 && d.gemessenVMAF > 0 {
+			eintrag.VMAF = d.gemessenVMAF // fester Wert aus der Messung: deren VMAF
+		}
 		eintrag.Bilder = int64(math.Round(d.bilder))
 	}
 	ergebnis := fertig(eintrag)

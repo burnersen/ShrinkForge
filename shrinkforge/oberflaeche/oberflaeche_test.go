@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -101,6 +102,28 @@ func (a *scheinAnbindung) DavinciBefehl(art string, pfade []string, wahl map[str
 }
 func (a *scheinAnbindung) Reiniger() string            { return "werbung\n" }
 func (a *scheinAnbindung) ReinigerSetzen(string) error { return nil }
+
+// VideosIn: wie das Programm, nur ohne dessen Sonderordner.
+func (a *scheinAnbindung) VideosIn(_ context.Context, pfad string) ([]string, error) {
+	info, err := os.Stat(pfad)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		if a.IstVideo(pfad) {
+			return []string{pfad}, nil
+		}
+		return nil, nil
+	}
+	var raus []string
+	err = filepath.WalkDir(pfad, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && a.IstVideo(p) {
+			raus = append(raus, p)
+		}
+		return nil
+	})
+	return raus, err
+}
 
 const testSchluessel = "0123456789abcdef0123456789abcdef"
 

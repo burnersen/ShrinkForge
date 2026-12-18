@@ -212,7 +212,7 @@ func (a *Anzeige) DateiAbgeschlossen(status, kurz string, werte map[string]any) 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	felder := map[string]any{"status": status, "kurz": kurz, "name": a.dateiName, "pfad": a.dateiPfad}
+	felder := map[string]any{"status": status, "kurz": kurz, "name": a.dateiName, "pfad": a.dateiPfad, "mass": a.mass}
 	for k, v := range werte {
 		felder[k] = v
 	}

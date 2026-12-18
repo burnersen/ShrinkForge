@@ -74,6 +74,10 @@ type anzeigeKern struct {
 
 	// Seit 1.0.0: Ereignisse für die Oberfläche (ereignisse.go), nil = keine.
 	ereignisse io.Writer
+
+	// mass (seit 1.5.0) nennt den Qualitätswert, wie ihn die Oberfläche
+	// zeigt: "CQ" auf der Grafikkarte, "CRF" beim Prozessor, leer = unbekannt.
+	mass string
 }
 
 // platz ist alles, was zu genau einer laufenden Datei gehört.
@@ -292,7 +296,7 @@ func (a *Anzeige) Messung(crf int, vmaf, mittel float64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.melden("messung", map[string]any{"crf": crf, "vmaf": vmaf, "mittel": mittel})
+	a.melden("messung", map[string]any{"crf": crf, "vmaf": vmaf, "mittel": mittel, "mass": a.mass})
 	if vmaf < 0 {
 		switch {
 		case a.uebersicht != nil:

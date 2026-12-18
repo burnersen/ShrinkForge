@@ -52,6 +52,7 @@ function melden(text, fehler) {
 
 function groesse(bytes) {
   if (!bytes) return "";
+  if (bytes < 0) return "−" + groesse(-bytes); // seit 1.5.0: auch ein Minus in KB, MB, GB
   const e = ["B", "KB", "MB", "GB", "TB"];
   let i = 0, w = bytes;
   while (w >= 1000 && i < e.length - 1) { w /= 1000; i++; }
@@ -333,11 +334,13 @@ Sortierung.laden();
 
 // umbrechbar: Namen wie Film.Name.2020.1080p.mp4 umbrechen an Punkten,
 // Strichen und Schrägstrichen statt mitten im Wort.
+// Alles steckt in EINEM span: in einer Flex-Zeile (Symbol + Name) würde
+// sonst jedes Stück ein eigenes Element mit Abstand (Fehler bis 1.4.0).
 function umbrechbar(text) {
   const teile = [];
   for (const stueck of text.split(/(?<=[._\-/\\])/)) teile.push(stueck, el("wbr"));
   teile.pop();
-  return teile;
+  return el("span", { class: "umbruch" }, teile);
 }
 
 function datumText(sek) {
@@ -346,34 +349,68 @@ function datumText(sek) {
     d.toLocaleTimeString(I18n.sprache === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-// ---- Ziehen (seit 1.1.0) -----------------------------------------------------
-// Zeilen der Ordnerliste lassen sich auf "Ausgewählt" ziehen. Aus dem
-// Dateimanager geht das nicht: der Browser verrät dabei keinen Pfad. Dafür
-// zieht man auf shrinkforge.exe oder das Symbol (vormerken.go).
+// ---- Ziehen (seit 1.1.0, von außen seit 1.5.0) -------------------------------
+// Zeilen der Ordnerliste lassen sich in die Warteschlange ziehen, und Dateien
+// und Ordner aus dem Explorer. Der Browser verrät dabei keinen Pfad, nur
+// Name, Größe und ob es ein Ordner ist; ShrinkForge sucht sie dort, wo sie
+// im Explorer gerade markiert sind (gezogen.go). Auf shrinkforge.exe oder
+// das Symbol ziehen geht weiterhin (vormerken.go).
 
 const Ziehen = {
   art: "application/x-shrinkforge-pfad",
   ziel(element, nehmen) {
+    const vonAussen = (ev) => ev.dataTransfer.types.includes("Files");
     element.addEventListener("dragover", (ev) => {
-      ev.preventDefault();
       const eigen = ev.dataTransfer.types.includes(this.art);
-      ev.dataTransfer.dropEffect = eigen ? "copy" : "none";
-      element.classList.add("ziehziel");
+      if (!eigen && !vonAussen(ev)) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "copy";
+      element.classList.add(eigen ? "ziehziel" : "ziehen-aussen");
     });
     element.addEventListener("dragleave", (ev) => {
-      if (!element.contains(ev.relatedTarget)) element.classList.remove("ziehziel");
+      if (!element.contains(ev.relatedTarget)) element.classList.remove("ziehziel", "ziehen-aussen");
     });
     element.addEventListener("drop", (ev) => {
       ev.preventDefault();
-      element.classList.remove("ziehziel");
+      element.classList.remove("ziehziel", "ziehen-aussen");
       const pfad = ev.dataTransfer.getData(this.art);
-      if (pfad) { nehmen(pfad); return; }
-      if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
-        melden(T("Aus dem Dateimanager geht das im Browser nicht. Zieh die Dateien auf shrinkforge.exe (Windows) oder das Symbol „ShrinkForge: Oberfläche“ (Linux), dann landen sie hier."), true);
-      }
+      if (pfad) { nehmen([pfad]); return; }
+      const gezogen = this.lesen(ev.dataTransfer); // jetzt: nach dem Ereignis ist dataTransfer leer
+      if (gezogen.eintraege.length || gezogen.uris) this.finden(gezogen).then((pfade) => { if (pfade.length) nehmen(pfade); });
     });
   },
+
+  lesen(dt) {
+    const eintraege = [];
+    for (const it of dt.items || []) {
+      if (it.kind !== "file") continue;
+      const eintrag = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+      const datei = it.getAsFile();
+      if (!eintrag && !datei) continue;
+      const ordner = !!(eintrag && eintrag.isDirectory);
+      eintraege.push({ name: eintrag ? eintrag.name : datei.name, ordner, bytes: ordner || !datei ? 0 : datei.size });
+    }
+    let uris = "";
+    try { uris = dt.getData("text/uri-list") || ""; } catch (e) { /* nicht jeder Browser gibt sie */ }
+    return { eintraege, uris: uris.split(/\r?\n/).filter((z) => z.startsWith("file:")).join("\n") };
+  },
+
+  async finden(gezogen) {
+    melden(T("Suche die hineingezogenen Dateien ..."));
+    try {
+      const hier = (typeof Umwandeln !== "undefined" && Umwandeln.browser && Umwandeln.browser.pfad) || "";
+      const a = await Api.senden("/api/gezogen", { ...gezogen, hier });
+      if (a.keinVideo.length) melden(T("Keine Videos, nicht aufgenommen: {n}", { n: a.keinVideo.join(", ") }), true);
+      if (a.fehlend.length) melden(T("Nicht gefunden: {n}. Am sichersten im Explorer markieren und dann ziehen, oder „+ Videos oder Ordner“ nehmen.", { n: a.fehlend.join(", ") }), true);
+      return a.pfade;
+    } catch (e) { melden(e.message, true); return []; }
+  },
 };
+
+// Nirgends sonst auf der Seite darf ein hineingezogenes Video landen: der
+// Browser würde es sonst im Fenster öffnen und die Seite verlassen.
+window.addEventListener("dragover", (ev) => { if (ev.dataTransfer && ev.dataTransfer.types.includes("Files")) ev.preventDefault(); });
+window.addEventListener("drop", (ev) => { if (ev.dataTransfer && ev.dataTransfer.types.includes("Files")) ev.preventDefault(); });
 
 // ---- Protokoll --------------------------------------------------------------
 
