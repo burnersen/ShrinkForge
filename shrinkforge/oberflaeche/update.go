@@ -31,6 +31,11 @@ type updateStand struct {
 
 var errLaeuft = errors.New("erst den laufenden Lauf abwarten oder anhalten")
 
+// ErrSchonNeueste meldet Aktualisieren, wenn es nichts Neueres gibt. Das ist
+// kein Fehler (seit 1.3.0: ein zweiter Klick oder eine alte Seite in einem
+// anderen Tab zeigte sonst "Update gescheitert" in der frischen Fassung).
+var ErrSchonNeueste = errors.New("das ist schon die neueste Fassung")
+
 func (s *Server) apiUpdate(w http.ResponseWriter, r *http.Request) {
 	u := &s.update
 	u.mu.Lock()
@@ -73,7 +78,10 @@ func (s *Server) apiUpdateStart(w http.ResponseWriter, r *http.Request) {
 			u.anteil = anteil
 			u.mu.Unlock()
 		})
-		if err == nil {
+		switch {
+		case errors.Is(err, ErrSchonNeueste):
+			err = nil // nichts zu tun, nichts neu zu starten
+		case err == nil:
 			err = s.neuStarten()
 		}
 		u.mu.Lock()

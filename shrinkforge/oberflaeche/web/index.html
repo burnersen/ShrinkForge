@@ -61,62 +61,61 @@
 <div id="meldung" class="meldung" hidden></div>
 
 <main>
-  <div id="lauf" class="karte" hidden>
+  <!-- Seit 1.3.0 wie NVENCForgeGUI und HandBrake: oben die Werkzeugleiste,
+       in der Mitte EINE Warteschlange (vor dem Start die Auswahl, im Lauf
+       Stand und Ergebnis), rechts die Optionen, unten die Statusleiste.
+       Die Karte #lauf wandert zwischen Umwandeln und DaVinci (Lauf.platzieren). -->
+  <section id="s-umwandeln" class="seite">
+    <div class="werkzeugleiste">
+      <button id="plus" class="haupt-umriss" data-t="+ Videos oder Ordner"></button>
+      <button id="pruefen" data-t="Prüfen"></button>
+      <button id="auswahlLeeren" data-t="Leeren"></button>
+      <span class="wachsen"></span>
+      <button id="starten" class="haupt gross" data-t="▶ Umwandeln starten"></button>
+      <button id="leisteStop" class="gefahr gross" data-t="■ Anhalten" hidden></button>
+    </div>
+    <div class="arbeitsflaeche">
+      <div id="laufPlatzUmwandeln" class="platz"></div>
+      <div class="karte optionen-spalte" id="optionen">
+        <h2 data-t="Optionen für diesen Lauf"></h2>
+        <label class="feld" for="profil"><span data-t="Profil"></span>
+          <select id="profil"></select></label>
+        <div class="zeile profilzeile">
+          <button id="profilLaden" class="klein" data-t="Laden"></button>
+          <button id="profilSpeichern" class="klein" data-t="Speichern als ..."></button>
+          <button id="profilLoeschen" class="klein gefahr" data-t="Löschen"></button>
+        </div>
+        <div id="optionFelder" class="optionen"></div>
+        <label class="schalter"><input type="checkbox" id="herunterfahren"> <span data-t="Rechner herunterfahren, wenn alles fertig ist"></span></label>
+        <p class="leise klein" data-t="Gilt auch für die Einstellungen. Ein Lauf, der schon arbeitet, bleibt bei seinen."></p>
+      </div>
+    </div>
+  </section>
+
+  <div id="lauf" class="karte schlange-karte">
     <div class="zeile">
-      <h2 id="laufTitel" data-t="Lauf"></h2>
+      <h2 id="laufTitel" data-t="Warteschlange"></h2>
       <span id="laufGesamt" class="leise"></span>
       <span class="wachsen"></span>
-      <button id="laufStop" class="gefahr" data-t="Anhalten"></button>
+      <button id="laufStop" class="gefahr" data-t="Anhalten" hidden></button>
       <button id="laufSchliessen" class="klein" data-t="Ausblenden" hidden></button>
     </div>
     <div class="balken"><div id="laufBalken"></div></div>
+    <div id="schlangeLeer" class="ablage" hidden>
+      <b data-t="Noch nichts in der Warteschlange"></b>
+      <span class="leise" data-t="Videos oder ganze Ordner hinzufügen; Ordner werden vollständig durchsucht."></span>
+      <button id="plusLeer" class="haupt" data-t="+ Videos oder Ordner"></button>
+    </div>
     <div class="schlange-rahmen"><table class="schlange"><tbody id="schlange"></tbody></table></div>
+    <p id="schlangeFuss" class="leise klein"></p>
     <details>
       <summary data-t="Alle Zeilen"></summary>
       <pre id="laufZeilen" class="zeilen"></pre>
     </details>
   </div>
 
-  <section id="s-umwandeln" class="seite">
-    <div class="spalten">
-      <div class="karte">
-        <div class="zeile"><h2 data-t="Videos auswählen"></h2></div>
-        <div id="browser"></div>
-      </div>
-      <div class="stapel">
-        <div class="karte" id="auswahlKarte">
-          <div class="zeile">
-            <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span>
-            <button id="auswahlLeeren" class="klein" data-t="Leeren"></button>
-          </div>
-          <ul id="auswahl" class="auswahl"></ul>
-          <p id="auswahlLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen oder hierher ziehen."></p>
-          <div class="zeile knoepfe">
-            <button id="pruefen" data-t="Prüfen"></button>
-            <button id="starten" class="haupt" data-t="Umwandeln starten"></button>
-          </div>
-          <div id="bericht"></div>
-        </div>
-        <div class="karte" id="optionen">
-          <div class="zeile">
-            <h2 data-t="Optionen für diesen Lauf"></h2><span class="wachsen"></span>
-          </div>
-          <div class="zeile profilzeile">
-            <label for="profil" data-t="Profil"></label>
-            <select id="profil"></select>
-            <button id="profilLaden" class="klein" data-t="Laden"></button>
-            <button id="profilSpeichern" class="klein" data-t="Speichern als ..."></button>
-            <button id="profilLoeschen" class="klein gefahr" data-t="Löschen"></button>
-          </div>
-          <div id="optionFelder" class="optionen"></div>
-          <label class="schalter"><input type="checkbox" id="herunterfahren"> <span data-t="Rechner herunterfahren, wenn alles fertig ist"></span></label>
-          <p class="leise klein" data-t="Gilt auch für die Einstellungen. Ein Lauf, der schon arbeitet, bleibt bei seinen."></p>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section id="s-davinci" class="seite" hidden>
+    <div id="laufPlatzDavinci" class="platz"></div>
     <div class="karte">
       <div class="segment gross" id="dvArt" role="group">
         <button data-art="zerlegen" data-t="DaVinci: zerlegen"></button>
@@ -236,6 +235,19 @@
 </main>
 
 <footer class="fuss" id="fuss"></footer>
+
+<dialog id="waehlen" class="fenster">
+  <div class="zeile">
+    <h2 data-t="Videos oder Ordner hinzufügen"></h2><span class="wachsen"></span>
+    <button id="waehlenZu" class="x" title="Schließen">✕</button>
+  </div>
+  <div id="browser"></div>
+  <div class="zeile knoepfe">
+    <span id="waehlenZahl" class="leise"></span><span class="wachsen"></span>
+    <button id="waehlenAbbrechen" data-t="Abbrechen"></button>
+    <button id="waehlenOk" class="haupt" data-t="Hinzufügen"></button>
+  </div>
+</dialog>
 </div>
 </div>
 </body>

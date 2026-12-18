@@ -31,19 +31,23 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
   Der Browser geht auf. Läuft die Seite schon, öffnet ein zweiter Doppelklick
   sie einfach wieder. Beenden: oben rechts auf "Beenden".
 
-  Reiter "Umwandeln":
-    1. Links durch die Ordner klicken, Videos oder ganze Ordner anhaken
-       oder mit der Maus nach rechts auf "Ausgewählt" ziehen. Ein Klick auf
-       Name, Typ, Datum oder Größe sortiert die Liste, ein zweiter dreht um.
-    2. "Prüfen" zeigt für jedes Video, was passieren würde: wird umgewandelt,
-       wird nur umgepackt oder bleibt - und warum.
-    3. "Umwandeln starten". Oben siehst du live: welche Datei, welcher
-       Schritt, die Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit
-       und am Ende das Ergebnis jeder Datei.
+  Reiter "Umwandeln" (seit 1.3.0 aufgebaut wie ein klassischer Umwandler):
+  oben die Knöpfe, in der Mitte die Warteschlange, rechts die Optionen.
+    1. "+ Videos oder Ordner" öffnet ein Fenster mit den Ordnern des
+       Rechners. Videos oder ganze Ordner anhaken, "Hinzufügen": sie stehen
+       in der Warteschlange. Ein Klick auf Name, Typ, Datum oder Größe
+       sortiert die Liste, ein zweiter dreht um. Mit dem X in einer Zeile
+       fliegt sie wieder raus, "Leeren" leert alles.
+    2. "Prüfen" zeigt in der Warteschlange für jedes Video, was passieren
+       würde: wird umgewandelt, wird nur umgepackt oder bleibt, warum, und
+       was es ungefähr spart.
+    3. "Umwandeln starten". Die Warteschlange zeigt live: welche Datei,
+       welcher Schritt, die Messungen (CRF und VMAF), Fortschritt, Tempo,
+       Restzeit, die erwartete Größe und am Ende das Ergebnis jeder Datei.
     4. "Anhalten" hört sauber auf: das Original bleibt, Halbfertiges wird
        weggeräumt, Fertiges bleibt fertig.
 
-    Rechts daneben "Optionen für diesen Lauf": Bildformat, Grafikkarte,
+    Rechts die "Optionen für diesen Lauf": Bildformat, Grafikkarte,
     Behälter, Ton, Auflösung, Bittiefe, wie viele Dateien gleichzeitig,
     was mit dem Original passiert. Gilt ab dem nächsten Lauf.
       Ton:  "AAC vorn + alle Originale 1:1" (Standard), "nur 1:1 kopieren"
@@ -52,15 +56,15 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
             Namen, "Laden" holt sie zurück.
       "Rechner herunterfahren, wenn alles fertig ist": nach dem Lauf eine
             Minute Zeit zum Abbrechen (Knopf oben), dann fährt er herunter.
-    Die Warteschlange oben zeigt jede Datei: wartet, läuft (mit Messungen),
+    Die Warteschlange zeigt jede Datei: wartet, läuft (mit Messungen),
     fertig mit Ergebnis (zum Beispiel "1,80 GB -> 640 MB · 65 % kleiner").
     Mit dem X rechts lässt du eine wartende Datei aus oder brichst die
     laufende allein ab. Das bis dahin Umgewandelte bleibt dann als
     NAME.preview.mp4 im Ordner output liegen (auch beim Anhalten), das
     Original ist unangetastet. Wird die Datei später fertig, verschwindet
     die Vorschau wieder.
-    Während des Laufs heißt der Knopf "Zur Warteschlange hinzufügen":
-    weitere Videos oder Ordner anhaken und klicken, sie kommen hinten dran.
+    Während des Laufs geht "+ Videos oder Ordner" weiter: was du dann
+    hinzufügst, kommt hinten an die laufende Warteschlange.
     Am Ende steht "Fertig" im Tab, und der Browser meldet sich.
 
   Reiter "DaVinci · Split · Join" (seit 1.2.0), oben vier Knöpfe:
@@ -105,7 +109,7 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
   Aus dem Dateimanager ziehen:
     Videos oder Ordner auf das Symbol "ShrinkForge: Oberfläche" (Linux)
     oder auf shrinkforge.exe (Windows) ziehen. Die Seite geht auf, und sie
-    stehen schon unter "Ausgewählt". Direkt in den Browser ziehen geht
+    stehen schon in der Warteschlange. Direkt in den Browser ziehen geht
     nicht - der Browser verrät dabei nicht, wo die Datei liegt.
 
   Updates:

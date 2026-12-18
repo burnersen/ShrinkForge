@@ -29,6 +29,7 @@ type scheinAnbindung struct {
 	gefragt  int
 	zurueck  bool
 	neustart bool
+	schonNeu bool // Aktualisieren meldet ErrSchonNeueste
 
 	profil      []string // die Aktionen, wie sie kamen
 	aus         chan struct{}
@@ -63,6 +64,9 @@ func (a *scheinAnbindung) Neuigkeit(context.Context) (Neuigkeit, error) {
 	return Neuigkeit{Aktuell: "9.9.9", Neueste: "9.9.10", Neu: true}, nil
 }
 func (a *scheinAnbindung) Aktualisieren(_ context.Context, melde func(float64)) error {
+	if a.schonNeu {
+		return ErrSchonNeueste
+	}
 	melde(1)
 	return nil
 }
@@ -432,6 +436,30 @@ func TestUpdateAufKlick(t *testing.T) {
 	}
 	if !a.neustart {
 		t.Error("kein Neustart")
+	}
+}
+
+// Gibt es nichts Neueres (ein zweiter Klick, eine alte Seite), ist das kein
+// "Update gescheitert" und kein Neustart (seit 1.3.0).
+func TestUpdateSchonNeueste(t *testing.T) {
+	a := &scheinAnbindung{schonNeu: true}
+	s, _ := testServer(t, a)
+	kopf := map[string]string{"Cookie": cookieName + "=" + testSchluessel, "X-ShrinkForge": "1"}
+	if w := anfrage(t, s, "POST", "/api/update/start", "", kopf); w.Code != 200 {
+		t.Fatalf("Start: %d", w.Code)
+	}
+	for i := 0; i < 100; i++ {
+		s.update.mu.Lock()
+		laedt := s.update.laedt
+		s.update.mu.Unlock()
+		if !laedt {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	w := anfrage(t, s, "GET", "/api/update", "", kopf)
+	if strings.Contains(w.Body.String(), "neueste Fassung") || a.neustart {
+		t.Errorf("%s, Neustart %v", w.Body.String(), a.neustart)
 	}
 }
 
