@@ -116,7 +116,8 @@ func TestOberflaecheHatEigenesSymbol(t *testing.T) {
 	for _, s := range starterListe("/home/x/shrinkforge/shrinkforge-fenster.sh") {
 		if s.name == "shrinkforge-oberflaeche.desktop" {
 			gefunden = true
-			if !strings.Contains(s.inhalt, "\nIcon=/home/x/shrinkforge/shrinkforge.png\n") {
+			// Unter Windows baut filepath die Pfade mit Rückstrich (Starter gibt es nur unter Linux).
+			if !strings.Contains(s.inhalt, "\nIcon="+filepath.Join("/home/x/shrinkforge", "shrinkforge.png")+"\n") {
 				t.Errorf("Symbol fehlt:\n%s", s.inhalt)
 			}
 		}

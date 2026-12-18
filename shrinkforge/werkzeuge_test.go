@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -78,7 +79,8 @@ func TestWerkzeugeHolenTarXZ(t *testing.T) {
 	if inhalt, _ := os.ReadFile(ffprobe); string(inhalt) != "FFPROBE" {
 		t.Errorf("ffprobe %q", inhalt)
 	}
-	if info, err := os.Stat(ffmpeg); err != nil || info.Mode().Perm()&0o100 == 0 {
+	// Windows kennt kein Ausführbar-Bit.
+	if info, err := os.Stat(ffmpeg); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0) {
 		t.Errorf("ffmpeg nicht ausführbar: %v %v", info, err)
 	}
 	eintraege, _ := os.ReadDir(ordner)
