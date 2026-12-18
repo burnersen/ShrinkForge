@@ -52,8 +52,10 @@ func geradeAbrunden(wert float64) int {
 }
 
 // ergebnisMasseFuer ist ergebnisMasse für eine Quelle mit den Einstellungen.
+// Mit Zuschnitt (seit 1.4.0) zählt das Bild ohne die Ränder.
 func ergebnisMasseFuer(info VideoInfo, e Einstellungen) (breite, hoehe int, verkleinert bool) {
-	return ergebnisMasse(info.Breite, info.Hoehe, e.MaxAufloesung)
+	b, h := quellMasse(info)
+	return ergebnisMasse(b, h, e.MaxAufloesung)
 }
 
 // AufloesungText nennt die Auflösung für die Anzeige, beim Verkleinern mit
@@ -83,6 +85,11 @@ func verkleinernFilter(info VideoInfo, e Einstellungen) string {
 	var teile []string
 	if info.Halbbilder {
 		teile = append(teile, EntflechtenFilter)
+	}
+	// Ränder (seit 1.4.0) fallen vor dem Verkleinern weg; der Prozessor
+	// schneidet, scale_cuda kann es nicht (karteVerkleinernFilter).
+	if info.Zuschnitt.Gesetzt() {
+		teile = append(teile, info.Zuschnitt.Filter())
 	}
 	if breite, hoehe, verkleinert := ergebnisMasseFuer(info, e); verkleinert {
 		filter := fmt.Sprintf("scale=%d:%d", breite, hoehe)
@@ -136,7 +143,7 @@ func karteVerkleinernFilter(info VideoInfo, e Einstellungen) (filter string, ble
 	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
 	// bwdif rechnet auf dem Prozessor: bei Halbbildern verkleinert er auch
 	// (NVENCForges gpuScaleUsable).
-	if !verkleinert || info.Halbbilder {
+	if !verkleinert || info.Halbbilder || info.Zuschnitt.Gesetzt() {
 		return "", false
 	}
 	format := "nv12" // die Karte kennt nur verschränkte Formate

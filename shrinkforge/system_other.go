@@ -19,9 +19,25 @@ func fehlerFenster(titel, text string) {}
 
 func ohneFenster(b *exec.Cmd) {}
 
-// seiteOeffnen öffnet die Adresse mit xdg-open. Ohne Schreibtisch (Server
-// über SSH) geht das nicht; dann steht die Adresse auf dem Bildschirm.
-func seiteOeffnen(adresse string) error {
+// seiteOeffnen öffnet die Adresse: als App (seit 1.4.0) im eigenen Fenster
+// eines Chromium-Browsers, wenn einer da ist; sonst mit xdg-open im
+// Standardbrowser. Ohne Schreibtisch (Server über SSH) geht beides nicht;
+// dann steht die Adresse auf dem Bildschirm.
+func seiteOeffnen(adresse string, alsApp bool) error {
+	if alsApp && runtime.GOOS != "darwin" {
+		for _, name := range []string{"microsoft-edge", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"} {
+			pfad, err := exec.LookPath(name)
+			if err != nil {
+				continue
+			}
+			b := exec.Command(pfad, "--app="+adresse)
+			b.Env = sitzungsUmgebung()
+			if err := b.Start(); err == nil {
+				go b.Wait() // der Browser lebt für sich
+				return nil
+			}
+		}
+	}
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		name = "open"

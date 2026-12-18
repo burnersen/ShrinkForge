@@ -130,12 +130,12 @@ func (p *programmAnbindung) Pruefen(ctx context.Context, pfade []string) ([]ober
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		liste = append(liste, pruefungFuer(pfad, e))
+		liste = append(liste, pruefungFuer(ctx, pfad, e))
 	}
 	return liste, nil
 }
 
-func pruefungFuer(pfad string, e kern.Einstellungen) oberflaeche.Pruefung {
+func pruefungFuer(ctx context.Context, pfad string, e kern.Einstellungen) oberflaeche.Pruefung {
 	pr := oberflaeche.Pruefung{Pfad: pfad, Name: filepath.Base(pfad)}
 	if info, err := os.Stat(pfad); err == nil {
 		pr.Bytes = info.Size()
@@ -151,6 +151,12 @@ func pruefungFuer(pfad string, e kern.Einstellungen) oberflaeche.Pruefung {
 		pr.Grund = k.Fehler.Error()
 	case k.Lohnt():
 		pr.Umwandeln, pr.SparMB = true, k.SparSchaetzungMB
+		// Ränder (seit 1.4.0): dieselbe Suche wie beim Umwandeln, rund 2 s.
+		if e.RaenderAbschneiden {
+			if z, _ := kern.RaenderFinden(ctx, e.FFmpegPfad, k.Info); z.Gesetzt() {
+				pr.Raender = fmt.Sprintf("%dx%d, %s", z.Breite, z.Hoehe, z.Beschreibung(k.Info.Breite, k.Info.Hoehe))
+			}
+		}
 	case k.NurUmpacken() && !k.LiegtRichtig:
 		pr.Umpacken, pr.Grund = true, string(k.Grund)
 	default:
@@ -237,6 +243,9 @@ func (p *programmAnbindung) ZeitplanSchalten(an bool) error {
 // Seite fragt oft, und jede Prüfung startet ffmpeg zweimal.
 func (p *programmAnbindung) Werkzeuge() oberflaeche.Werkzeugstand {
 	stand := oberflaeche.Werkzeugstand{Ladbar: werkzeugeLadbar, Fassung: ffmpegFassung}
+	if werkzeugeLadbar {
+		stand.Geprueft = ffmpegPaket.Fassung
+	}
 	e, err := p.einstellungen()
 	if err != nil {
 		stand.Hinweis = err.Error()
@@ -264,6 +273,7 @@ func (p *programmAnbindung) Werkzeuge() oberflaeche.Werkzeugstand {
 	if p.werkzeugFassung != "" {
 		stand.Fassung = p.werkzeugFassung
 	}
+	stand.Abweichend = werkzeugeLadbar && p.werkzeugFassung != geprueftFassung
 	if len(p.werkzeugFehlt) > 0 {
 		stand.Hinweis = "diesem ffmpeg fehlt: " + strings.Join(p.werkzeugFehlt, ", ")
 		return stand
@@ -276,7 +286,7 @@ func (p *programmAnbindung) Werkzeuge() oberflaeche.Werkzeugstand {
 // INI ein.
 func (p *programmAnbindung) WerkzeugeLaden(ctx context.Context, melde func(anteil float64)) error {
 	if !werkzeugeLadbar {
-		return errors.New("unter Linux richtet der Installer ffmpeg ein")
+		return errors.New("für dieses System hat ShrinkForge kein geprüftes ffmpeg-Paket")
 	}
 	if _, err := p.einstellungen(); err != nil {
 		return err

@@ -17,8 +17,8 @@ const Aussehen = {
     if (t === "system") t = matchMedia("(prefers-color-scheme: light)").matches ? "hell" : "dunkel";
     document.documentElement.dataset.thema = t;
     document.documentElement.dataset.akzent = this.akzent;
-    for (const b of document.querySelectorAll("#thema button")) b.classList.toggle("an", b.dataset.thema === this.thema);
-    for (const b of document.querySelectorAll("#akzente button")) b.classList.toggle("an", b.dataset.akzent === this.akzent);
+    for (const b of document.querySelectorAll(".thema-wahl button")) b.classList.toggle("an", b.dataset.thema === this.thema);
+    for (const b of document.querySelectorAll(".akzent-wahl button")) b.classList.toggle("an", b.dataset.akzent === this.akzent);
   },
 
   setzen(thema, akzent) {
@@ -28,8 +28,10 @@ const Aussehen = {
   },
 
   start() {
-    for (const b of document.querySelectorAll("#thema button")) b.addEventListener("click", () => this.setzen(b.dataset.thema));
-    for (const b of document.querySelectorAll("#akzente button")) b.addEventListener("click", () => this.setzen(null, b.dataset.akzent));
+    // Seit 1.4.0: Tag/Nacht/System als Symbole in der Seitenleiste und mit
+    // Text unter Einstellungen, die Akzentfarbe nur dort.
+    for (const b of document.querySelectorAll(".thema-wahl button")) b.addEventListener("click", (ev) => { ev.preventDefault(); this.setzen(b.dataset.thema); });
+    for (const b of document.querySelectorAll(".akzent-wahl button")) b.addEventListener("click", (ev) => { ev.preventDefault(); this.setzen(null, b.dataset.akzent); });
     matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => this.anwenden());
     this.anwenden();
   },

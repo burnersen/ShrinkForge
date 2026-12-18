@@ -25,6 +25,19 @@ func (s *Server) mehrRouten(mux *http.ServeMux) {
 		}
 		jsonAntwort(w, b)
 	})
+	mux.HandleFunc("POST /api/bilanz/zuruecksetzen", func(w http.ResponseWriter, r *http.Request) {
+		// Ein Lauf schreibt seine Summen am Ende dazu; mittendrin zurückgesetzt
+		// stünden sie gleich wieder da.
+		if s.laeufe.Laeuft() {
+			fehlerAntwort(w, http.StatusConflict, errLaeuft)
+			return
+		}
+		if err := s.Anbindung.BilanzZuruecksetzen(); err != nil {
+			fehlerAntwort(w, http.StatusInternalServerError, err)
+			return
+		}
+		jsonAntwort(w, map[string]bool{"ok": true})
+	})
 	mux.HandleFunc("GET /api/profile", s.apiProfile)
 	mux.HandleFunc("POST /api/profile", func(w http.ResponseWriter, r *http.Request) {
 		var wunsch struct{ Aktion, Name string }

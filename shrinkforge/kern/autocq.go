@@ -87,6 +87,10 @@ type AutoCQErgebnis struct {
 	// es gibt keine VMAF-Werte.
 	OhneMessung bool
 
+	// Fest (seit 1.4.0): der Wert kommt aus festerCRF/festerCQ, nicht aus
+	// einer Messung (FesterWert); OhneMessung ist dann auch gesetzt.
+	Fest bool
+
 	// Gezielt: die Messfenster lagen auf den schwersten Stellen (fenster.go,
 	// seit 0.30.0); sonst gleichmässig verteilt.
 	Gezielt bool

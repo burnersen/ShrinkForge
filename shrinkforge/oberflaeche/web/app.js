@@ -17,6 +17,8 @@ function el(tag, attrs, ...kinder) {
   return e;
 }
 
+const Beenden = { fertig: false };
+
 const Api = {
   async rufen(pfad, daten) {
     const opt = daten === undefined ? {} : {
@@ -28,7 +30,11 @@ const Api = {
     const text = await antwort.text();
     let wert = {};
     try { wert = text ? JSON.parse(text) : {}; } catch (e) { wert = { fehler: text }; }
-    if (!antwort.ok) throw new Error(wert.fehler || antwort.statusText);
+    if (!antwort.ok) {
+      const f = new Error(wert.fehler || antwort.statusText);
+      f.status = antwort.status;
+      throw f;
+    }
     return wert;
   },
   holen(pfad) { return this.rufen(pfad); },
@@ -88,6 +94,7 @@ const Stand = {
     $("version").textContent = s.version;
     $("adresse").textContent = s.adresse;
     $("adressPfad").textContent = s.adressPfad;
+    if (document.activeElement !== $("fensterArt")) $("fensterArt").value = s.fenster || "";
     if (document.activeElement !== $("port")) $("port").value = s.port;
     $("zeitplan").checked = !!s.zeitplan;
     $("zeitplanFehler").hidden = !s.zeitplanFehler;
@@ -124,13 +131,13 @@ const Stand = {
       return;
     }
     h.append(el("p", {}, T("ffmpeg fehlt noch. ShrinkForge braucht es zum Messen und Umwandeln.")));
-    if (w.hinweis) h.append(el("p", { class: "leise" }, w.hinweis));
+    if (w.hinweis) h.append(el("p", { class: "leise" }, T(w.hinweis)));
     if (laden.fehler) h.append(el("p", { class: "fehler" }, T("Laden gescheitert:") + " " + laden.fehler));
     if (w.ladbar) {
       h.append(el("button", { class: "haupt", onclick: async () => {
         try { await Api.senden("/api/werkzeuge/laden"); } catch (e) { melden(e.message, true); }
         this.laden();
-      } }, T("ffmpeg laden (etwa 260 MB)")));
+      } }, T("ffmpeg laden") + (w.geprueft ? " (" + w.geprueft + ")" : "")));
     }
   },
 };
@@ -152,7 +159,8 @@ const System = {
     }
     if (s && s.werkzeuge) {
       const w = s.werkzeuge;
-      p.push(w.bereit ? el("span", { class: "pille gut" }, "FFmpeg " + (w.fassung || ""))
+      p.push(w.bereit ? el("span", { class: "pille gut", title: w.abweichend ? T("Eigene Fassung im Ordner, geprüft ist {f}.", { f: w.geprueft }) : "" },
+        "FFmpeg " + (w.fassung || "") + (w.abweichend ? " · " + T("eigene") : ""))
         : el("span", { class: "pille warn" }, T("FFmpeg fehlt")));
     }
     if (s && s.laeuft) p.push(el("span", { class: "pille akzent" }, T("Lauf aktiv")));
@@ -176,8 +184,26 @@ const System = {
       zeile("System", sy.system),
       zeile("Grafikkarte", sy.karte || T("keine NVIDIA-Karte, es rechnet der Prozessor")),
       zeile("Prozessorkerne", sy.kerne ? String(sy.kerne) : ""),
-      zeile("FFmpeg", w.bereit ? (w.fassung || "") + (w.ordner ? " · " + w.ordner : "") : T("fehlt")),
+      zeile("FFmpeg", this.ffmpegZelle(w)),
       zeile("Adresse gespeichert in", s.adressPfad));
+  },
+  // ffmpegZelle (seit 1.4.0): Fassung und Ordner; liegt dort eine andere als
+  // die geprüfte, sagt es das. Der Knopf holt die geprüfte Fassung wieder
+  // (die im Ordner hat sonst immer Vorrang).
+  ffmpegZelle(w) {
+    const teile = [w.bereit ? (w.fassung || "") + (w.ordner ? " · " + w.ordner : "") : T("fehlt")];
+    if (w.bereit && w.abweichend) {
+      teile.push(el("div", { class: "leise" }, T("Eigene Fassung im Ordner, geprüft ist {f}.", { f: w.geprueft })));
+    }
+    if (w.ladbar) {
+      teile.push(el("div", {}, el("button", { class: "klein", onclick: async () => {
+        if (!confirm(T("ffmpeg und ffprobe im Ordner durch die geprüfte Fassung {f} ersetzen?", { f: w.geprueft }))) return;
+        try { await Api.senden("/api/werkzeuge/laden"); } catch (e) { melden(e.message, true); }
+        await Stand.laden();
+        System.fakten();
+      } }, T("Auf die geprüfte Fassung zurücksetzen"))));
+    }
+    return el("div", {}, ...teile);
   },
 };
 
@@ -352,14 +378,36 @@ const Ziehen = {
 // ---- Protokoll --------------------------------------------------------------
 
 const Protokoll = {
+  text: "",
+  // Anzeige leeren (seit 1.4.0): nur die Anzeige, die Datei bleibt. Gemerkt
+  // wird, wie lang das Protokoll war und wie es anfing; ein neuer Tag fängt
+  // anders an und wird wieder ganz gezeigt.
+  ab() {
+    try {
+      const m = JSON.parse(localStorage.getItem("sf.protokollAb") || "null");
+      if (m && this.text.length >= m.laenge && this.text.startsWith(m.anfang)) return m.laenge;
+    } catch (e) { /* kaputter Vermerk: alles zeigen */ }
+    return 0;
+  },
   async laden() {
     try {
       const p = await Api.holen("/api/protokoll");
-      const pre = $("protokoll");
-      const unten = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
-      pre.textContent = p.text;
-      if (unten) pre.scrollTop = pre.scrollHeight;
+      this.text = p.text || "";
+      this.zeigen();
     } catch (e) { melden(e.message, true); }
+  },
+  zeigen() {
+    const pre = $("protokoll");
+    const unten = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    pre.textContent = this.text.slice(this.ab());
+    if (unten) pre.scrollTop = pre.scrollHeight;
+  },
+  leeren() {
+    localStorage.setItem("sf.protokollAb", JSON.stringify({ laenge: this.text.length, anfang: this.text.slice(0, 200) }));
+    this.zeigen();
+  },
+  async kopieren() {
+    try { await navigator.clipboard.writeText($("protokoll").textContent); melden(T("Kopiert.")); } catch (e) { melden(e.message, true); }
   },
 };
 
@@ -374,12 +422,39 @@ document.addEventListener("DOMContentLoaded", () => {
     location.reload();
   });
   for (const b of document.querySelectorAll("#reiter button")) b.addEventListener("click", () => Reiter.zeigen(b.dataset.reiter));
+  // Beenden (seit 1.4.0): Läuft noch etwas, sagt das Programm selbst nein
+  // (409), und erst eine klare Frage bricht den Lauf ab. Ohne Lauf ist
+  // gleich Schluss.
   $("beenden").addEventListener("click", async () => {
-    if (!confirm(T("Wirklich beenden? Ein laufender Lauf wird angehalten, das Original bleibt."))) return;
-    try { await Api.senden("/api/beenden"); } catch (e) { /* schon weg ist auch recht */ }
-    document.body.replaceChildren(el("main", {}, el("div", { class: "karte" }, T("ShrinkForge ist beendet. Dieses Fenster kann zu."))));
+    const beendet = () => {
+      Beenden.fertig = true;
+      document.body.replaceChildren(el("main", {}, el("div", { class: "karte" }, T("ShrinkForge ist beendet. Dieses Fenster kann zu."))));
+    };
+    try {
+      await Api.senden("/api/beenden");
+      beendet();
+    } catch (e) {
+      if (e.status !== 409) { beendet(); return; } // schon weg ist auch recht
+      if (!confirm(T("Es wird noch umgewandelt. Lauf abbrechen und ShrinkForge beenden? Die Originale bleiben, die angefangene Datei wird verworfen."))) return;
+      try { await Api.senden("/api/beenden", { abbrechen: true }); } catch (e2) { /* schon weg ist auch recht */ }
+      beendet();
+    }
+  });
+  // Fenster oder Tab schliessen, während umgewandelt wird: der Browser fragt
+  // nach. Der Lauf ginge zwar weiter, aber wer das Fenster schliesst, meint
+  // oft "Programm zu".
+  window.addEventListener("beforeunload", (ev) => {
+    if (Beenden.fertig || !(Stand.wert && Stand.wert.laeuft)) return;
+    ev.preventDefault();
+    ev.returnValue = "";
   });
   $("protokollNeu").addEventListener("click", () => Protokoll.laden());
+  $("protokollKopieren").addEventListener("click", () => Protokoll.kopieren());
+  $("protokollLeeren").addEventListener("click", () => Protokoll.leeren());
+  $("bilanzZuruecksetzen").addEventListener("click", async () => {
+    if (!confirm(T("Die Bilanz auf null setzen?"))) return;
+    try { await Api.senden("/api/bilanz/zuruecksetzen"); melden(T("Bilanz zurückgesetzt.")); System.bilanz(); } catch (e) { melden(e.message, true); }
+  });
   setInterval(() => { if (Reiter.aktiv === "protokoll" && !document.hidden) Protokoll.laden(); }, 5000);
   Stand.laden();
   System.laden();

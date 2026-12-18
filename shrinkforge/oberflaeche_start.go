@@ -73,7 +73,7 @@ func oberflaecheStarten(iniPfad string, vorgemerkt []string, browser bool) error
 	}
 	if oberflaeche.LaeuftDort(a) {
 		fmt.Printf("\nDie Oberflaeche laeuft schon: %s\n", a.URL())
-		if err := seiteOeffnen(a.URL()); err != nil {
+		if err := seiteOeffnen(a.URL(), a.AlsApp()); err != nil {
 			fmt.Printf("Browser nicht startbar (%v) - die Adresse oben im Browser oeffnen.\n", err)
 		}
 		return nil
@@ -98,7 +98,7 @@ func oberflaecheStarten(iniPfad string, vorgemerkt []string, browser bool) error
 		fmt.Printf("\nOberflaeche: %s\n(Beenden: Knopf auf der Seite oder Strg+C)\n", a.URL())
 		if !geoeffnet && browser {
 			geoeffnet = true
-			if err := seiteOeffnen(a.URL()); err != nil {
+			if err := seiteOeffnen(a.URL(), a.AlsApp()); err != nil {
 				fmt.Printf("Browser nicht startbar (%v) - die Adresse oben im Browser oeffnen.\n", err)
 			}
 		}

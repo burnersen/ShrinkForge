@@ -15,3 +15,6 @@ shrinkforge-linux
 # Lokale Sicherungskopien vor Änderungen.
 _backup/
 _backup_*/
+
+# Von go-winres im Release erzeugt (Symbol und Versionsangaben der exe).
+*.syso

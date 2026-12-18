@@ -60,7 +60,7 @@ const Umwandeln = {
   },
 
   // ---- Optionen für diesen Lauf (seit 1.2.0): dieselben Werte wie die INI.
-  optionFelder: ["codec", "hevcEncoder", "container", "tonArt", "maxAufloesung", "bittiefe", "parallelDateien", "originalBehandlung"],
+  optionFelder: ["codec", "hevcEncoder", "container", "tonArt", "maxAufloesung", "bittiefe", "raenderAbschneiden", "festerCRF", "festerCQ", "parallelDateien", "originalBehandlung"],
 
   async optionenLaden() {
     let e;
@@ -222,13 +222,15 @@ const Umwandeln = {
         else { bl++; marke = el("span", { class: "st" }, T("bleibt")); was = v.grund ? T(v.grund) : ""; }
       }
       const technik = v ? [v.codec, v.hoehe ? v.hoehe + "p" : ""].filter(Boolean).join(" · ") : "";
+      // Ränder (seit 1.4.0): was abgeschnitten wird, steht unter der Technik.
+      const raender = v && v.raender ? el("div", { class: "ordner", title: v.raender }, T("ohne Ränder") + " " + v.raender.split(",")[0]) : "";
       return el("tr", { class: "bereit" + (inf.ordner ? " ordnerzeile" : "") },
         el("td", { class: "nummer leise" }, String(i + 1)),
         el("td", { class: "status" }, marke),
         el("td", { class: "name", title: pfad },
           el("div", {}, inf.ordner ? el("img", { class: "symbol", src: "ordner.svg", alt: "" }) : "", umbrechbar(name)),
           ordner ? el("div", { class: "ordner" }, umbrechbar(ordner)) : ""),
-        el("td", { class: "leise technik" }, technik),
+        el("td", { class: "leise technik" }, technik, raender),
         el("td", { class: "zahl leise" }, inf.bytes ? groesse(inf.bytes) : ""),
         el("td", { class: "ergebnis" }, was),
         el("td", {}, el("button", { class: "x", title: T("Aus der Warteschlange nehmen"), onclick: () => this.entfernen(pfad) }, "✕")));

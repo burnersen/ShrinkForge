@@ -14,7 +14,7 @@ import (
 
 var (
 	tAufruf   = regexp.MustCompile(`\bT\(\s*("(?:[^"\\]|\\.)*")`)
-	dataT     = regexp.MustCompile(`data-t="([^"]*)"`)
+	dataT     = regexp.MustCompile(`data-t(?:-title)?="([^"]*)"`)
 	englischZ = regexp.MustCompile(`(?m)^\s*("(?:[^"\\]|\\.)*")\s*:`)
 )
 

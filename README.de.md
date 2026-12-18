@@ -124,7 +124,8 @@ Der Name des Ergebnisses wird dabei aufgeräumt: Leer- und Sonderzeichen werden 
 - **Linux** auf x86_64 (normale PCs und Server) oder aarch64 (ARM), oder **Windows** 10/11 auf x64 oder ARM64. Die ARM-Fassungen werden mitgebaut, sind aber noch nicht auf echter ARM-Hardware erprobt.
 - Ein Cloud-Speicher, der als Ordner eingebunden ist – erprobt mit **pCloud Drive**. Ein ganz normaler Ordner funktioniert genauso.
 - Ein Browser für die Seite (jeder aktuelle). Unter Linux für die Schreibtisch-Symbole ein Desktop wie **XFCE** (dort erprobt); ohne Desktop geht alles auch im Terminal.
-- Linux: `curl` oder `wget`, `tar` und `xz` für die Einrichtung. **Kein sudo, keine Paketinstallation:** ffmpeg (mit libvmaf, x265 und SVT-AV1) lädt das Einrichtungs-Skript selbst von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Das ffmpeg aus den Ubuntu-Paketquellen taugt nicht, ihm fehlt libvmaf. Windows: nichts; ffmpeg 9.0.2 von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) holt die Seite mit einem Klick (fest über Größe und SHA-256, rund 260 MB).
+- Linux: `curl` oder `wget`, `tar` und `xz` für die Einrichtung. **Kein sudo, keine Paketinstallation:** ffmpeg 9.1 (mit libvmaf, x265 und SVT-AV1) lädt das Einrichtungs-Skript selbst, die statischen Builds von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) vom Monatsende November 2026. Das ffmpeg aus den Ubuntu-Paketquellen taugt nicht, ihm fehlt libvmaf. Windows: nichts; ffmpeg 9.1 von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) holt die Seite mit einem Klick (rund 265 MB).
+- **Feste FFmpeg-Fassung:** Geladen wird immer genau die geprüfte Fassung 9.1, fest über Größe und SHA-256, erst aus dem Spiegel im Release [ffmpeg-9.1](https://github.com/burnersen/cryptbridge-v2/releases/tag/ffmpeg-9.1) von CryptBridge-v2, dann von der Quelle. Keine Betas, nie „latest“. Wer selbst eine andere Fassung in den Ordner `tools` legt (ältere oder neuere), bekommt genau diese; die Seite zeigt dann „eigene“, und *Über → Auf die geprüfte Fassung zurücksetzen* holt 9.1 wieder.
 - **Wahlweise eine NVIDIA-Grafikkarte** mit aktuellem Treiber. ShrinkForge findet sie selbst und nimmt den Prozessor, wenn sie fehlt oder sich verweigert.
 - **Geduld** ohne Karte: gemessen auf 4 Kernen an 1080p mit 30 Bildern/s rechnet H.265 (`superfast`) 1,3-mal so schnell wie Echtzeit (mit 8 Bit 1,5-mal), AV1 (preset 9) 2,15-mal. Dazu kommen einige Minuten für die Qualitätsmessung je Film. Mit einer NVIDIA-Karte geht es um ein Vielfaches schneller.
 - Die Seite spricht **Deutsch und Englisch** (oben rechts umschalten). Terminal, Einstellungsdatei und Anleitung sind deutsch.
@@ -137,7 +138,7 @@ Der Name des Ergebnisses wird dabei aufgeräumt: Leer- und Sonderzeichen werden 
 2. Doppelklick. Die Seite öffnet sich im Browser. Windows SmartScreen warnt beim ersten Mal vielleicht, weil das Programm nicht signiert ist: *Weitere Informationen* → *Trotzdem ausführen*.
 3. Auf der Seite einmal *ffmpeg laden* klicken. Fertig.
 
-Einstellungen, Protokoll und ffmpeg liegen in `C:\Users\NAME\shrinkforge\`. Ein zweiter Doppelklick öffnet die Seite wieder; *Beenden* oben rechts beendet ShrinkForge. Aktualisieren: die exe ersetzen.
+Einstellungen, Protokoll und ffmpeg liegen in `C:\Users\NAME\shrinkforge\`. Die Seite geht als eigenes Fenster auf (Edge oder Chrome im App-Modus, mit dem Symbol von ShrinkForge in der Taskleiste; unter *Einstellungen* lässt sich auf einen normalen Browser-Tab umstellen). Ein zweiter Doppelklick öffnet sie wieder; *Beenden* unten links beendet ShrinkForge, während eines Laufs erst nach einer Rückfrage. Aktualisieren: die exe ersetzen.
 
 ### Linux
 
@@ -154,7 +155,7 @@ Ohne curl geht die erste Zeile genauso mit `wget` statt `curl -LO`.
 Das Paket enthält das Einrichtungs-Skript, die Anleitung und das Programm für beide Rechnertypen; das Skript nimmt das passende. Es
 
 - kopiert ShrinkForge nach `~/shrinkforge/` (eine vorhandene Fassung bleibt als `shrinkforge.vorher` erhalten),
-- lädt ffmpeg und ffprobe nach `~/shrinkforge/tools/` (rund 140 MB, bevorzugt Fassung 8.1, mit der die Qualitätswerte gemessen wurden),
+- lädt ffmpeg und ffprobe nach `~/shrinkforge/tools/` (die geprüfte Fassung 9.1, rund 60 MB, mit Prüfsumme; ein schon vorhandenes taugliches ffmpeg bleibt),
 - legt die Einstellungsdatei `~/shrinkforge/shrinkforge.ini` und fünf Schreibtisch-Symbole an (gleich als vertrauenswürdig markiert), darunter **ShrinkForge: Oberfläche** für die Seite,
 - legt die Anleitung auf den Schreibtisch und macht `shrinkforge`, `mkv2mp4` und `av1nachhevc` im Terminal aufrufbar.
 
@@ -164,16 +165,18 @@ Mehrmals ausführen schadet nicht, die Einstellungen bleiben erhalten. **Aktuali
 
 ### Die Seite
 
-Gestartet wird sie mit Doppelklick auf die exe (Windows), dem Symbol **ShrinkForge: Oberfläche** (Linux) oder `shrinkforge -oberflaeche`. Links stehen sechs Reiter, unten Tag, Nacht oder System und die Akzentfarbe (Orange ab Werk, Lila, Blau, Grün, Rot), oben die Grafikkarte samt Treiber (oder der Prozessor) und FFmpeg, unten die Gesamtbilanz:
+Gestartet wird sie mit Doppelklick auf die exe (Windows), dem Symbol **ShrinkForge: Oberfläche** (Linux) oder `shrinkforge -oberflaeche`. Links stehen sechs Reiter, darunter Tag, Nacht oder System als Symbole (die Akzentfarbe, Orange ab Werk, Lila, Blau, Grün, Rot, steht seit 1.4.0 unter *Einstellungen*), oben die Grafikkarte samt Treiber (oder der Prozessor) und FFmpeg, unten die Gesamtbilanz:
 
 | Reiter | Wozu |
 |---|---|
 | **Umwandeln** | Aufgebaut wie ein klassischer Umwandler (seit 1.3.0): oben eine Leiste (*+ Videos oder Ordner*, *Prüfen*, *Leeren*, *Umwandeln starten* oder *Anhalten*), in der Mitte die Warteschlange, rechts die *Optionen für diesen Lauf* (Bildformat, Grafikkarte, Behälter, Ton, Auflösung, Bittiefe, 1 bis 3 Dateien gleichzeitig, Original danach, Profile und *Rechner herunterfahren, wenn alles fertig ist*), unten die Gesamtbilanz. *+ Videos oder Ordner* öffnet die Ordner des Rechners in einem Fenster (Spalten Name, Typ, Datum und Größe, ein Klick auf eine Spalte sortiert); angehakte Videos und ganze Ordner kommen in die Warteschlange. *Prüfen* zeigt für jedes Video darin, ob es umgewandelt, nur umgepackt wird oder bleibt, warum, und was es spart. Im Lauf zeigt dieselbe Warteschlange je Datei Schritt, Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit, die erwartete Größe und am Ende das Ergebnis („1,80 GB → 640 MB · 65 % kleiner · CRF 33"); eine wartende Datei lässt sich mit ✕ auslassen, die laufende allein abbrechen (das bis dahin Umgewandelte bleibt als `NAME.preview.mp4` im output-Ordner, das Original unangetastet); *+ Videos oder Ordner* hängt im Lauf weitere Videos hinten an; der Fortschritt steht auch im Titel des Browser-Tabs, am Ende „✓ Fertig“ und eine Meldung des Browsers. *Anhalten* beendet den Lauf sauber, auch dann bleibt eine Vorschau. Das Ergebnis trägt das Datum des Originals. |
 | **DaVinci · Split · Join** | Vier Arten: *DaVinci: zerlegen*, *DaVinci: zusammenfügen*, *Split 1:1*, *Join 1:1* (siehe oben). *Spuren ansehen* zeigt jede Ton- und Untertitelspur mit Häkchen und was daraus wird, *Aufträge ansehen* zeigt, welche Teile zu welchem Bild gehören. Zum Zusammenfügen reicht der Ordner oder das stumme Bild, die Teile daneben findet ShrinkForge am Namen. |
 | **Automatik** | Die Ordner, die die Automatik abarbeitet, ein Knopf für jetzt sofort, das Profil der Automatik und der Zeitplan (alle 30 Minuten von selbst: unter Linux systemd, unter Windows die Aufgabenplanung). |
-| **Einstellungen** | Die wichtigsten Einstellungen mit Erklärung, alles Weitere unter *Für Fortgeschrittene*, jeder Wert mit *Standard*. Darunter die Phrasen des Untertitel-Reinigers und die Adresse der Seite. |
-| **Protokoll** | Das Protokoll von heute, auch das des Zeitplans. |
-| **Über** | Fassung und Updates, Grafikkarte, Kerne und FFmpeg dieses Rechners. |
+| **Einstellungen** | Die wichtigsten Einstellungen mit Erklärung, alles Weitere unter *Für Fortgeschrittene*, jeder Wert mit *Standard*. Seit 1.4.0 auch *Schwarze Ränder* (bleiben ab Werk, auf Wunsch abgeschnitten, wie AutoCrop in NVENCForge; *Prüfen* zeigt die gefundenen Ränder) und *Qualität* (ab Werk misst Auto-CQ je Film, auf Wunsch ein fester CRF für den Prozessor oder CQ für die Grafikkarte). Darunter *Aussehen und Fenster*, die Phrasen des Untertitel-Reinigers und die Adresse der Seite. |
+| **Protokoll** | Das Protokoll von heute, auch das des Zeitplans; *Kopieren* und *Anzeige leeren* (die Datei bleibt). |
+| **Über** | Fassung und Updates, Grafikkarte, Kerne und FFmpeg dieses Rechners (mit *Auf die geprüfte Fassung zurücksetzen*), *Bilanz zurücksetzen*. |
+
+**Während umgewandelt wird** (seit 1.4.0): Der Rechner geht nicht in den Ruhezustand (der Bildschirm darf aus). *Beenden* und das Schließen des Fensters fragen erst nach. Unter Windows fragt auch Abmelden oder Herunterfahren: Windows nennt ShrinkForge mit dem Grund, und du entscheidest; bei „Trotzdem“ endet der Lauf geordnet, die Originale bleiben.
 
 **Drag and Drop:** Videos oder Ordner aus dem Explorer oder Dateimanager auf `shrinkforge.exe` (Windows) oder das Symbol **ShrinkForge: Oberfläche** (Linux) ziehen: Die Seite öffnet sich mit ihnen in der Warteschlange, auch wenn sie schon läuft. Direkt aus dem Dateimanager in den Browser geht nicht, ein Browser verrät den Pfad einer abgelegten Datei nicht.
 
@@ -343,7 +346,7 @@ ShrinkForge ist freie Software unter der [GNU General Public License, Version 3]
 - **Kostenlos:** ShrinkForge ist und bleibt kostenlos. Die offizielle Quelle ist [github.com/burnersen/ShrinkForge](https://github.com/burnersen/ShrinkForge) – wer Geld für ShrinkForge verlangt, verkauft dir, was es hier gratis gibt.
 - **Eigene Lizenz für Firmen:** Wer ShrinkForge in ein Produkt einbauen möchte, das nicht unter der GPLv3 stehen soll, kann beim Autor eine eigene Lizenz anfragen – einfach ein [Issue eröffnen](https://github.com/burnersen/ShrinkForge/issues).
 
-**Worauf ShrinkForge aufbaut:** Umgewandelt wird mit [FFmpeg](https://ffmpeg.org/) (GPL) samt x265, SVT-AV1 und libvmaf. FFmpeg ist nicht Teil dieses Repos – unter Linux lädt das Einrichtungs-Skript die fertigen Builds von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), unter Windows holt die Seite den Build von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/). Diese stehen unter ihren eigenen Lizenzen; die Lizenz oben gilt für den Code in diesem Repository.
+**Worauf ShrinkForge aufbaut:** Umgewandelt wird mit [FFmpeg](https://ffmpeg.org/) (GPL) samt x265, SVT-AV1 und libvmaf. FFmpeg ist nicht Teil dieses Repos – unter Linux die fertigen Builds von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), unter Windows der Build von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), beide in Fassung 9.1 fest über Größe und SHA-256 und gespiegelt im Release [ffmpeg-9.1](https://github.com/burnersen/cryptbridge-v2/releases/tag/ffmpeg-9.1) von CryptBridge-v2. Diese stehen unter ihren eigenen Lizenzen; die Lizenz oben gilt für den Code in diesem Repository.
 
 ---
 
