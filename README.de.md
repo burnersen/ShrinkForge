@@ -165,10 +165,14 @@ Gestartet wird sie mit Doppelklick auf die exe (Windows), dem Symbol **ShrinkFor
 
 | Reiter | Wozu |
 |---|---|
-| **Umwandeln** | Durch die Ordner des Rechners blättern, Videos oder ganze Ordner anhaken, *Prüfen* zeigt für jedes Video, ob es umgewandelt, nur umgepackt wird oder bleibt, und warum. *Umwandeln starten* legt los; die Karte oben zeigt Datei, Schritt, Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit und das Ergebnis jeder Datei. *Anhalten* beendet den Lauf sauber. |
+| **Umwandeln** | Durch die Ordner des Rechners blättern (Spalten Name, Typ, Datum und Größe, ein Klick auf eine Spalte sortiert), Videos oder ganze Ordner anhaken oder Zeilen auf *Ausgewählt* ziehen, *Prüfen* zeigt für jedes Video, ob es umgewandelt, nur umgepackt wird oder bleibt, und warum. *Umwandeln starten* legt los; die Karte oben zeigt Datei, Schritt, Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit und das Ergebnis jeder Datei. *Anhalten* beendet den Lauf sauber. |
 | **Automatik** | Die Ordner, die die Automatik abarbeitet, ein Knopf für jetzt sofort, und der Zeitplan (alle 30 Minuten von selbst: unter Linux systemd, unter Windows die Aufgabenplanung). |
 | **Einstellungen** | Die wichtigsten Einstellungen mit Erklärung, alles Weitere unter *Für Fortgeschrittene*, jeder Wert mit *Standard*. Darunter die Adresse der Seite. |
 | **Protokoll** | Das Protokoll von heute, auch das des Zeitplans. |
+
+**Drag and Drop:** Videos oder Ordner aus dem Explorer oder Dateimanager auf `shrinkforge.exe` (Windows) oder das Symbol **ShrinkForge: Oberfläche** (Linux) ziehen: Die Seite öffnet sich mit ihnen unter *Ausgewählt*, auch wenn sie schon läuft. Direkt aus dem Dateimanager in den Browser geht nicht, ein Browser verrät den Pfad einer abgelegten Datei nicht.
+
+**Updates:** Gibt es eine neuere Fassung, sagt die Seite es oben (sie fragt beim Öffnen bei GitHub nach, höchstens alle 30 Minuten). *Jetzt aktualisieren* lädt sie, prüft sie gegen `SHA256SUMS.txt`, startet sie einmal zur Probe, tauscht die Datei und startet neu; die Seite lädt sich selbst neu. Die alte Datei bleibt als `.bak`, *Einstellungen → Vorige Fassung zurückholen* tauscht zurück. Nie während eines Laufs.
 
 Die Adresse ist fest (`http://127.0.0.1:47850/?t=SCHLÜSSEL`, der erste freie Port ab 47850, damit nichts mit CryptBridge-v2 oder Caddy kollidiert) und steht in `~/shrinkforge/oberflaeche.json`. `shrinkforge -adresse` zeigt sie, auf der Seite lassen sich Port und Schlüssel ändern. Die Seite lauscht nur auf diesem Rechner; wer die Adresse mit Schlüssel kennt, kann ShrinkForge dort bedienen.
 
@@ -291,6 +295,8 @@ Die Tests mit echtem ffmpeg laufen nur, wenn `SHRINKFORGE_TEST_FFMPEG` und `SHRI
 | Datei | Aufgabe |
 |---|---|
 | `main.go` | Aufrufe, Ablauf eines Laufs, Hilfe |
+| `aktualisierung/` | Das Update auf Klick (derselbe Baustein wie in CryptBridge-v2): neueste Fassung, Laden, Prüfsumme, Probestart, Tausch, zurück |
+| `update.go` | Die Seite des Programms beim Update; `-version`, `-nach PID` für den Neustart |
 | `oberflaeche/` | Die Webseite, ein eigenes Paket: Server, Schlüssel und Adresse (`adresse.go`), ein Lauf als eigener Prozess `shrinkforge -json` (`lauf.go`), Ordner (`ordner.go`), die Seite selbst (`web/`, Deutsch und Englisch). Es kennt nur die Schnittstelle `Anbindung` |
 | `anbindung.go`, `oberflaeche_start.go`, `ereignisse.go` | Die Seite des Programms: Einstellungen, Prüfen, Lauf, Protokoll, Zeitplan; Start der Seite; die Ereignisse eines Laufs (`-json`) |
 | `system_*.go`, `werkzeuge.go`, `aufgabe.go` | Windows: kein Konsolenfenster, Fehlerfenster, Browser öffnen, freier Platz; ffmpeg auf Klick (fest gepinnt); der Zeitplan in der Aufgabenplanung |

@@ -206,17 +206,19 @@ read -r
 // starterListe liefert die .desktop-Dateien, immer in derselben Reihenfolge.
 func starterListe(huellePfad string) []starterDatei {
 	// Seit 1.0.0: die Oberfläche im Browser, ohne Terminal. Das Programm
-	// liegt neben der Hülle.
+	// liegt neben der Hülle. Seit 1.1.0 nimmt es auch Dateien entgegen
+	// (%F): sie landen auf der Seite unter "Ausgewählt".
 	programm := filepath.Join(filepath.Dir(huellePfad), "shrinkforge")
 	oberflaeche := `[Desktop Entry]
 Type=Application
 Version=1.0
 Name=ShrinkForge: Oberfläche
 Comment=ShrinkForge im Browser bedienen
-Exec="` + programm + `" -oberflaeche
+Exec="` + programm + `" -oberflaeche %F
 Icon=video-x-generic
 Terminal=false
 Categories=AudioVideo;Video;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;video/webm;video/x-flv;video/x-ms-wmv;video/mp2t;inode/directory;
 `
 
 	// %F uebergibt alle hineingezogenen Dateien und Ordner an das Programm.

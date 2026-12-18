@@ -164,10 +164,14 @@ Start it with a double click on the exe (Windows), the icon **ShrinkForge: Oberf
 
 | Tab | What for |
 |---|---|
-| **Convert** | Browse the folders of the computer, tick videos or whole folders, *Check* shows for every video whether it will be converted, only remuxed or stays, and why. *Start converting* runs them; the card at the top shows the file, the step, the measurements (CRF and VMAF), progress, speed, time left and the result of every file. *Stop* ends the run cleanly. |
+| **Convert** | Browse the folders of the computer (columns name, type, date and size, a click on a column sorts), tick videos or whole folders or drag rows onto *Chosen*, *Check* shows for every video whether it will be converted, only remuxed or stays, and why. *Start converting* runs them; the card at the top shows the file, the step, the measurements (CRF and VMAF), progress, speed, time left and the result of every file. *Stop* ends the run cleanly. |
 | **Automatic** | The folders that automatic mode works through, a button to run them now, and the schedule (every 30 minutes on its own: systemd on Linux, the Task Scheduler on Windows). |
 | **Settings** | The most important settings with explanations, everything else under *For the experienced*, every value with *Default*. Below that the address of the page. |
 | **Log** | The log of today, also of the schedule. |
+
+**Drag and drop:** drag videos or folders from Explorer or the file manager onto `shrinkforge.exe` (Windows) or the icon **ShrinkForge: Oberfläche** (Linux): the page opens with them under *Chosen*, also when it runs already. Straight from the file manager into the browser does not work, a browser does not tell the path of a dropped file.
+
+**Updates:** when a newer version is out, the page says so at the top (it asks GitHub when it is opened, at most every 30 minutes). *Update now* downloads it, checks it against `SHA256SUMS.txt`, starts it once as a test, swaps the file and restarts; the page reloads by itself. The old file stays as `.bak`, *Settings → Bring back the version before* swaps back. Never while a run works.
 
 The address is fixed (`http://127.0.0.1:47850/?t=KEY`, the first free port from 47850 on, so it does not collide with CryptBridge-v2 or Caddy) and kept in `~/shrinkforge/oberflaeche.json`. `shrinkforge -adresse` shows it, the page lets you change port and key. The page only listens on this computer; whoever knows the address with its key can use ShrinkForge on it.
 
@@ -290,6 +294,8 @@ The tests with a real ffmpeg only run when `SHRINKFORGE_TEST_FFMPEG` and `SHRINK
 | File | Job |
 |---|---|
 | `main.go` | Commands, the course of a run, help |
+| `aktualisierung/` | The update on a click (the same building block as in CryptBridge-v2): newest release, download, checksum, test start, swap, back |
+| `update.go` | The program's side of the update; `-version`, `-nach PID` for the restart |
 | `oberflaeche/` | The web page, a package of its own: server, key and address (`adresse.go`), a run as its own process `shrinkforge -json` (`lauf.go`), folders (`ordner.go`), the page itself (`web/`, German and English). It only knows the interface `Anbindung` |
 | `anbindung.go`, `oberflaeche_start.go`, `ereignisse.go` | The program's side of the page: settings, check, run, log, schedule; starting the page; the events of a run (`-json`) |
 | `system_*.go`, `werkzeuge.go`, `aufgabe.go` | Windows: no console window, error window, opening the browser, free space; ffmpeg on a click (pinned); the schedule in the Task Scheduler |

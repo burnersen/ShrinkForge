@@ -22,8 +22,11 @@ import (
 
 // scheinAnbindung erfüllt die Anbindung ohne Programm dahinter.
 type scheinAnbindung struct {
-	befehl  func() *exec.Cmd
-	gesetzt map[string]string
+	befehl   func() *exec.Cmd
+	gesetzt  map[string]string
+	gefragt  int
+	zurueck  bool
+	neustart bool
 }
 
 func (a *scheinAnbindung) Version() string           { return "9.9.9" }
@@ -49,6 +52,16 @@ func (a *scheinAnbindung) Zeitplan() (bool, error)                             {
 func (a *scheinAnbindung) ZeitplanSchalten(bool) error                         { return nil }
 func (a *scheinAnbindung) Werkzeuge() Werkzeugstand                            { return Werkzeugstand{Bereit: true} }
 func (a *scheinAnbindung) WerkzeugeLaden(context.Context, func(float64)) error { return nil }
+func (a *scheinAnbindung) Neuigkeit(context.Context) (Neuigkeit, error) {
+	a.gefragt++
+	return Neuigkeit{Aktuell: "9.9.9", Neueste: "9.9.10", Neu: true}, nil
+}
+func (a *scheinAnbindung) Aktualisieren(_ context.Context, melde func(float64)) error {
+	melde(1)
+	return nil
+}
+func (a *scheinAnbindung) Zurueckholen() error { a.zurueck = true; return nil }
+func (a *scheinAnbindung) Neustart() error     { a.neustart = true; return nil }
 
 const testSchluessel = "0123456789abcdef0123456789abcdef"
 
@@ -354,5 +367,79 @@ func TestLaeuftDort(t *testing.T) {
 	aufhoeren()
 	if err := <-fertig; err != nil {
 		t.Error(err)
+	}
+}
+
+func TestUpdateAufKlick(t *testing.T) {
+	a := &scheinAnbindung{}
+	s, _ := testServer(t, a)
+	beendet := make(chan struct{})
+	s.Beenden = func() { close(beendet) }
+	kopf := map[string]string{"Cookie": cookieName + "=" + testSchluessel, "X-ShrinkForge": "1"}
+	for range 2 {
+		w := anfrage(t, s, "GET", "/api/update", "", kopf)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"neueste":"9.9.10"`) {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+	}
+	if a.gefragt != 1 {
+		t.Errorf("%d-mal bei GitHub gefragt, erwartet einmal (gemerkt)", a.gefragt)
+	}
+	anfrage(t, s, "GET", "/api/update?neu=1", "", kopf)
+	if a.gefragt != 2 {
+		t.Errorf("?neu=1 fragt nicht neu")
+	}
+	if w := anfrage(t, s, "POST", "/api/update/start", "", kopf); w.Code != 200 {
+		t.Fatalf("Start: %d", w.Code)
+	}
+	select {
+	case <-beendet:
+	case <-time.After(5 * time.Second):
+		t.Fatal("beendet sich nach dem Update nicht")
+	}
+	if !a.neustart {
+		t.Error("kein Neustart")
+	}
+}
+
+func TestKeinUpdateWaehrendEinesLaufs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x") }}
+	s, _ := testServer(t, a)
+	kopf := map[string]string{"Cookie": cookieName + "=" + testSchluessel, "X-ShrinkForge": "1"}
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"]}`, kopf); w.Code != 200 {
+		t.Fatalf("Start: %d", w.Code)
+	}
+	defer func() { s.laeufe.Anhalten(); warteAufEnde(t, s.laeufe) }()
+	for _, ziel := range []string{"/api/update/start", "/api/update/zurueck"} {
+		if w := anfrage(t, s, "POST", ziel, "", kopf); w.Code != 409 {
+			t.Errorf("%s während eines Laufs: %d", ziel, w.Code)
+		}
+	}
+	if a.zurueck || a.neustart {
+		t.Error("trotz Lauf getauscht")
+	}
+}
+
+func TestVormerkenUndAbholen(t *testing.T) {
+	a := &scheinAnbindung{}
+	s, adressPfad := testServer(t, a)
+	datei := VormerkPfad(adressPfad)
+	if err := Vormerken(datei, []string{"/a/film.mkv", "", "/b\nboese"}); err != nil {
+		t.Fatal(err)
+	}
+	Vormerken(datei, []string{"/c"})
+	kopf := map[string]string{"Cookie": cookieName + "=" + testSchluessel}
+	w := anfrage(t, s, "GET", "/api/stand", "", kopf)
+	var stand struct{ Vorgemerkt []string }
+	json.Unmarshal(w.Body.Bytes(), &stand)
+	if strings.Join(stand.Vorgemerkt, ",") != "/a/film.mkv,/c" {
+		t.Errorf("vorgemerkt %q", stand.Vorgemerkt)
+	}
+	w = anfrage(t, s, "GET", "/api/stand", "", kopf)
+	if strings.Contains(w.Body.String(), "vorgemerkt") {
+		t.Errorf("zweimal abgeholt: %s", w.Body.String())
 	}
 }

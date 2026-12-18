@@ -13,6 +13,13 @@ const Umwandeln = {
     });
     this.browser.oeffnen(this.browser.pfad);
     this.auswahlZeigen();
+    Ziehen.ziel($("auswahlKarte"), (p) => this.hinzu([p]));
+    // Eine zweite offene Seite hat etwas aufgenommen (vorgemerkt, gezogen).
+    window.addEventListener("storage", (ev) => {
+      if (ev.key !== "sf.auswahl") return;
+      this.gewaehlt = new Set(JSON.parse(ev.newValue || "[]"));
+      this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad);
+    });
     $("auswahlLeeren").addEventListener("click", () => {
       this.gewaehlt.clear(); this.auswahlZeigen(); this.browser.oeffnen(this.browser.pfad);
     });
@@ -23,6 +30,19 @@ const Umwandeln = {
     });
     $("laufSchliessen").addEventListener("click", () => { $("lauf").hidden = true; Lauf.ausgeblendet = true; });
     Lauf.folgen();
+  },
+
+  hinzu(pfade) {
+    for (const p of pfade) this.gewaehlt.add(p);
+    this.auswahlZeigen();
+    if (this.browser.liste) this.browser.zeichnen(this.browser.liste);
+  },
+
+  // vormerkungen: auf exe oder Symbol gezogen (Stand.laden holt sie ab).
+  vormerkungen(pfade) {
+    this.hinzu(pfade);
+    Reiter.zeigen("umwandeln");
+    melden(T("{n} hinzugefügt.", { n: pfade.length }));
   },
 
   auswahlZeigen() {

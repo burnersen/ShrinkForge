@@ -32,8 +32,9 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
   sie einfach wieder. Beenden: oben rechts auf "Beenden".
 
   Reiter "Umwandeln":
-    1. Links durch die Ordner klicken, Videos oder ganze Ordner anhaken.
-       Sie stehen dann rechts unter "Ausgewählt".
+    1. Links durch die Ordner klicken, Videos oder ganze Ordner anhaken
+       oder mit der Maus nach rechts auf "Ausgewählt" ziehen. Ein Klick auf
+       Name, Typ, Datum oder Größe sortiert die Liste, ein zweiter dreht um.
     2. "Prüfen" zeigt für jedes Video, was passieren würde: wird umgewandelt,
        wird nur umgepackt oder bleibt - und warum.
     3. "Umwandeln starten". Oben siehst du live: welche Datei, welcher
@@ -58,6 +59,20 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
 
   Auf dem Server (über Remote-Desktop): genauso, die Seite öffnet sich im
   Browser des Servers.
+
+  Aus dem Dateimanager ziehen:
+    Videos oder Ordner auf das Symbol "ShrinkForge: Oberfläche" (Linux)
+    oder auf shrinkforge.exe (Windows) ziehen. Die Seite geht auf, und sie
+    stehen schon unter "Ausgewählt". Direkt in den Browser ziehen geht
+    nicht - der Browser verrät dabei nicht, wo die Datei liegt.
+
+  Updates:
+    Gibt es eine neue Fassung, steht oben auf der Seite "ShrinkForge X ist
+    da" mit dem Knopf "Jetzt aktualisieren". Ein Klick genügt: laden,
+    prüfen, austauschen, neu starten, die Seite lädt sich selbst neu.
+    Gefällt die neue Fassung nicht: Reiter "Einstellungen", Kasten
+    "Programm", "Vorige Fassung zurückholen". Während eines Laufs geht
+    beides nicht - erst fertig werden lassen oder anhalten.
 
 UNTER WINDOWS
 

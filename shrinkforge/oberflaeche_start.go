@@ -45,14 +45,31 @@ func adresseZeigen(iniPfad string, neu bool) error {
 
 // oberflaecheStarten lauscht, bis die Seite "Beenden" sagt oder das
 // Programm ein Signal bekommt, und öffnet die Seite einmal im Browser.
-func oberflaecheStarten(iniPfad string) error {
+// vorgemerkt (seit 1.1.0): auf exe oder Symbol gezogene Dateien und
+// Ordner; die Seite nimmt sie in "Ausgewählt" auf, auch eine schon laufende.
+func oberflaecheStarten(iniPfad string, vorgemerkt []string, browser bool) error {
 	if _, _, err := EinstellungenLaden(iniPfad); err != nil {
+		return err
+	}
+	// Den eigenen Pfad merken, bevor ein Update die Datei tauscht (update.go).
+	if _, err := eigeneDatei(); err != nil {
 		return err
 	}
 	pfad := adressPfad(iniPfad)
 	a, err := oberflaeche.AdresseLaden(pfad)
 	if err != nil {
 		return err
+	}
+	if len(vorgemerkt) > 0 {
+		absolut := make([]string, 0, len(vorgemerkt))
+		for _, p := range vorgemerkt {
+			if voll, err := filepath.Abs(p); err == nil {
+				absolut = append(absolut, voll)
+			}
+		}
+		if err := oberflaeche.Vormerken(oberflaeche.VormerkPfad(pfad), absolut); err != nil {
+			return err
+		}
 	}
 	if oberflaeche.LaeuftDort(a) {
 		fmt.Printf("\nDie Oberflaeche laeuft schon: %s\n", a.URL())
@@ -79,7 +96,7 @@ func oberflaecheStarten(iniPfad string) error {
 	geoeffnet := false
 	return server.Laufen(ctx, func(a oberflaeche.Adresse) {
 		fmt.Printf("\nOberflaeche: %s\n(Beenden: Knopf auf der Seite oder Strg+C)\n", a.URL())
-		if !geoeffnet {
+		if !geoeffnet && browser {
 			geoeffnet = true
 			if err := seiteOeffnen(a.URL()); err != nil {
 				fmt.Printf("Browser nicht startbar (%v) - die Adresse oben im Browser oeffnen.\n", err)
