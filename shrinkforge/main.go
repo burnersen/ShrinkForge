@@ -38,7 +38,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "0.30.0"
+const appVersion = "0.31.0"
 
 func main() {
 	err := starten()

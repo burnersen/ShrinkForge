@@ -24,8 +24,11 @@ const (
 	NichtMehrDa        Uebersprungen = "Datei ist nicht mehr da"
 	ImOriginalOrdner   Uebersprungen = "liegt im Ordner fuer Originale, wurde schon umgewandelt"
 	DolbyVision        Uebersprungen = "Dolby Vision ohne HDR10-Grundschicht (Profil 5) - wird nicht angefasst, Original bleibt"
-	Halbbilder         Uebersprungen = "Halbbilder (interlaced) - umgewandelt bliebe das Bild verkaemmt"
-	KeinAV1            Uebersprungen = "ist kein AV1 (av1nachhevc nimmt nur AV1)"
+	// Halbbilder: bis 0.30.x blieb das Bild solcher Dateien. Seit 0.31.0
+	// werden sie mit bwdif umgewandelt; der Grund bleibt nur für Programme,
+	// die ihn noch kennen (CryptBridge-v2).
+	Halbbilder Uebersprungen = "Halbbilder (interlaced) - umgewandelt bliebe das Bild verkaemmt"
+	KeinAV1    Uebersprungen = "ist kein AV1 (av1nachhevc nimmt nur AV1)"
 )
 
 // Kandidat ist eine gefundene Datei samt Urteil. Wohin das Ergebnis kommt,
@@ -130,15 +133,9 @@ func InhaltPruefen(info VideoInfo, e Einstellungen) Kandidat {
 		k.LiegtRichtig = behaelterPasst(info, e)
 		return k
 	case bildImmerUmwandeln:
-		// Halbbilder lassen sich nicht sauber umwandeln: dann bleibt das
-		// Bild — ausser beim Wechsel AV1 <-> H.265, da wird trotzdem
-		// umgewandelt (seit 0.26.0). Zu kurze Clips ohne Messfenster werden
+		// Halbbilder werden seit 0.31.0 mit bwdif umgewandelt
+		// (verkleinernFilter). Zu kurze Clips ohne Messfenster werden
 		// seit 0.26.0 mit festem CRF umgewandelt.
-		if info.Halbbilder && !IstWechsel(info, e) {
-			k.Grund = Halbbilder
-			k.LiegtRichtig = behaelterPasst(info, e)
-			return k
-		}
 		k.ImmerUmwandeln = true
 		k.OhneMessung = info.DauerSek < mindestDauerSek
 		_, zielHoehe, _ := ergebnisMasseFuer(info, e)
@@ -173,9 +170,6 @@ func lohntNichtVorab(info VideoInfo, e Einstellungen) Uebersprungen {
 	// kurzes kleines Video wird also umgepackt statt liegengelassen.
 	if unter720p(info.Breite, info.Hoehe) {
 		return KleineAufloesung
-	}
-	if info.Halbbilder {
-		return Halbbilder
 	}
 	if info.DauerSek < mindestDauerSek {
 		return ZuKurz

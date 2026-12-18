@@ -131,8 +131,9 @@ WAS MIT EINER DATEI PASSIERT (seit 0.25.0)
     - Ziehst du den Ordner "output" selbst aufs Symbol, schaut CloudForge
       auch dort hinein. Das Ergebnis bleibt im selben Ordner, das AV1
       wandert nach output/originals.
-  H.264 aus Halbbildern oder unter 30 Sekunden wird weiter nur umgepackt,
-  ebenso MPEG-2 und Co. aus Halbbildern.
+  H.264 unter 30 Sekunden wird weiter nur umgepackt.
+  Halbbilder (1080i, TV-Aufnahmen) werden seit 0.31.0 umgewandelt: bwdif
+  macht vorher Vollbilder daraus, wie in NVENCForge.
   Seit 0.27.0 wird alles MP4 (siehe "MKV oder MP4").
 
 Ein umgepacktes Ergebnis heißt nach seinem Bildformat, zum Beispiel
