@@ -16,7 +16,9 @@ package kern
 //     die Gegenmessung darunter, wird feiner nachgemessen, bis ein Wert das
 //     Ziel hält. Liegt sie deutlich darüber, wird eine Stufe sparsamer
 //     versucht — genommen nur, wenn auch die das Ziel hält.
-//  5. Ist das Ziel gar nicht erreichbar (bei AV1 häufig, die Kurve läuft
+//  5. Verfehlt schon der bessere Anker das Ziel, tiefer gehen, solange jede
+//     Stufe genug Qualität bringt (seit 0.30.0, bremse.go, wie NVENCForge).
+//     Ist das Ziel gar nicht erreichbar (bei AV1 häufig, die Kurve läuft
 //     flach aus), so weit hochklettern, wie es kaum Qualität kostet und
 //     spürbar Platz spart.
 //  6. Kosten-Deckel (seit 0.8.0, deckel.go): Kostet das Ergebnis mehr als
@@ -84,6 +86,10 @@ type AutoCQErgebnis struct {
 	// OhneMessung: fester CRF für zu kurze Clips (seit 0.26.0, FesterCRF),
 	// es gibt keine VMAF-Werte.
 	OhneMessung bool
+
+	// Gezielt: die Messfenster lagen auf den schwersten Stellen (fenster.go,
+	// seit 0.30.0); sonst gleichmässig verteilt.
+	Gezielt bool
 }
 
 // ErwarteterWert und ErwarteterMittelwert sind die gemessenen Werte beim
@@ -128,9 +134,10 @@ func vmafZiel(e Einstellungen) float64 {
 //   - crfMax: Das Ziel hätte vielleicht einen noch höheren CRF erlaubt, die
 //     Datei wäre kleiner geworden.
 //   - crfMin: der beste erlaubte Wert.
-//   - ankerNiedrig: Tiefer als bis zum besseren Anker sucht Auto-CQ nie (siehe
-//     plateauWeg). Verfehlt schon er das Ziel, ist er die eigentliche untere
-//     Grenze — auch wenn crfMin darunter liegt.
+//   - ankerNiedrig: Verfehlt schon er das Ziel, geht Auto-CQ seit 0.30.0
+//     nur tiefer, solange jede Stufe genug bringt (bremse.go). Zog eine
+//     Bremse, ist er die eigentliche untere Grenze — auch wenn crfMin
+//     darunter liegt.
 func CRFAnschlagText(a AutoCQErgebnis, e Einstellungen) string {
 	switch {
 	case a.CRF >= e.CRFMax:
@@ -138,7 +145,7 @@ func CRFAnschlagText(a AutoCQErgebnis, e Einstellungen) string {
 	case a.CRF <= e.CRFMin:
 		return fmt.Sprintf("CRF-Anschlag unten: gewaehlt CRF %d = crfMin.", a.CRF)
 	case !a.ZielErreichbar:
-		return fmt.Sprintf("CRF-Anschlag unten: schon ankerNiedrig (CRF %d) verfehlt das Ziel %s - tiefer sucht Auto-CQ nicht.",
+		return fmt.Sprintf("CRF-Anschlag unten: schon ankerNiedrig (CRF %d) verfehlt das Ziel %s - tiefer lohnte es nicht.",
 			e.AnkerNiedrig, VMAFZielText(e))
 	}
 	return ""
@@ -200,7 +207,10 @@ func FensterWaehlen(dauerSek float64, anzahl int, laengeSek float64) []Fenster {
 func CRFFinden(ctx context.Context, quelle string, info VideoInfo, arbeitsOrdner string, e Einstellungen, bericht MessBericht) (AutoCQErgebnis, error) {
 	beginn := time.Now()
 
-	fenster := FensterWaehlen(info.DauerSek, e.MessfensterAnzahl, e.MessfensterSek)
+	fenster, gezielt, err := messfensterFuer(ctx, quelle, info, e)
+	if err != nil {
+		return AutoCQErgebnis{}, err
+	}
 	referenz := filepath.Join(arbeitsOrdner, "messreferenz.mkv")
 	defer os.Remove(referenz)
 
@@ -226,6 +236,7 @@ func CRFFinden(ctx context.Context, quelle string, info VideoInfo, arbeitsOrdner
 	}
 	ergebnis, err := sucher.bestimmen()
 	ergebnis.Perzentil = e.VMAFPerzentil
+	ergebnis.Gezielt = gezielt
 	if err == nil && quelleBytes <= 0 && e.KostenDeckelProzent > 0 {
 		ergebnis.Hinweis = strings.TrimSpace(ergebnis.Hinweis + " Quellgroesse an den Messstellen unbekannt - ohne Kosten-Deckel.")
 	}
@@ -358,11 +369,12 @@ func (s *crfSuche) suchen() (AutoCQErgebnis, error) {
 		return AutoCQErgebnis{}, err
 	}
 
-	// Liegt schon der bessere Anker unter dem Ziel, ist das Ziel mit diesem
-	// Material nicht zu erreichen. Dann zählt nur noch, möglichst viel Platz
-	// zu sparen, ohne das Bild spürbar zu verschlechtern.
+	// Liegt schon der bessere Anker unter dem Ziel, geht die Suche seit
+	// 0.30.0 tiefer, solange sich jede Stufe lohnt (bremse.go). Ist die Kurve
+	// tot, zählt nur noch, möglichst viel Platz zu sparen, ohne das Bild
+	// spürbar zu verschlechtern (plateauWeg).
 	if niedrig.VMAF < s.ziel() {
-		return s.plateauWeg(niedrig, hoch)
+		return s.unterAnker(niedrig, hoch)
 	}
 
 	gewaehlt := interpolieren(niedrig, hoch, s.ziel())

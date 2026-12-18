@@ -52,7 +52,7 @@ CloudForge is made for large video collections in a cloud storage that is mounte
 
 No terminal needed: drag files or whole folders onto a desktop icon, done.
 
-- **Auto-CQ with VMAF** – several spots of every film are converted as a trial and compared with the original. CloudForge picks the smallest file that still meets the quality target. Videos below 1080p are measured scaled up to 1080p, the way they look full screen.
+- **Auto-CQ with VMAF** – several spots of every film are converted as a trial and compared with the original. CloudForge picks the smallest file that still meets the quality target. Videos below 1080p are measured scaled up to 1080p, the way they look full screen. Since 0.30.0 the spots lie on the hardest scenes of the film (read from the packet sizes in seconds, without decoding; intro, credits and black frames left out), and when even the better anchor misses the target, the search goes lower step by step as long as every step still buys enough quality – both as in NVENCForge.
 - **H.265 or AV1** – H.265 by default: Apple TV 4K, iPhone, Mac, Infuse and AirPlay play it directly. AV1 is about 10 % smaller at the same quality and faster to compute (measured on a 1080p test clip), but does not play everywhere (the Apple TV 4K, for example, only plays the sound). Switching takes one click, see [Using it](#-using-it).
 - **AV1 to H.265 afterwards** – AV1 videos you drop onto the icon always become H.265, without gaps: also short clips, interlaced ones and AV1 files inside an `output` folder. A stricter quality target applies (VMAF 96, percentile 93), and the picture gets at most 40 % bigger than the AV1 (adjustable). The command `av1nachhevc` does it for a whole folder in place. With `codec=av1` it works the other way round: H.265 always becomes AV1. Measured on a lean 1080p AV1 test clip (1.9 Mbit/s): 30 % bigger gives VMAF mean 95.7 against the AV1, 62 % bigger 96.6; fatter AV1 files often hardly grow.
 - **Just drop files, the content decides** – a quick look with ffprobe (seconds) decides what happens, the file name does not matter. What is already right stays untouched, see [How CloudForge works](#-how-cloudforge-works).
@@ -113,7 +113,7 @@ The name of the result is tidied up like in NVENCForge: spaces and special chara
 - A cloud storage mounted as a folder – tested with **pCloud Drive**. A plain folder works just as well.
 - For the desktop icons a desktop like **XFCE** (tested there). Without a desktop everything works in the terminal too.
 - `curl` or `wget`, `tar` and `xz` for the setup. **No sudo, no package installation:** the setup script fetches ffmpeg (with libvmaf, x265 and SVT-AV1) itself from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). The ffmpeg from the Ubuntu repositories does not work, it lacks libvmaf.
-- **Patience:** without a graphics card this is real work. Measured on 4 cores with 1080p at 30 frames/s: H.265 (`superfast`) runs at 1.3 times real time (1.5 times with 8 bit), AV1 (preset 9) at 2.15 times. Add a few minutes per film for the quality measurement. If ffmpeg can use an Nvidia card, CloudForge takes it by itself (NVENC, since 0.29.0 for H.265 and for AV1 from RTX 40 on), with the settings measured in NVENCForge: the card's own quality scale, lookahead, B-frames, AQ, and decoding on the card. The quality target, the sound, the checks and the names stay exactly as without a card.
+- **Patience:** without a graphics card this is real work. Measured on 4 cores with 1080p at 30 frames/s: H.265 (`superfast`) runs at 1.3 times real time (1.5 times with 8 bit), AV1 (preset 9) at 2.15 times. Add a few minutes per film for the quality measurement. If ffmpeg can use an Nvidia card, CloudForge takes it by itself (NVENC, since 0.29.0 for H.265 and for AV1 from RTX 40 on), with the settings measured in NVENCForge: the card's own quality scale, lookahead, B-frames, AQ, and decoding on the card, and since 0.30.0 scaling down on the card. The quality target, the sound, the checks and the names stay exactly as without a card.
 - The program, the settings file and the guide are in **German**.
 
 ## 📦 Installing
@@ -190,9 +190,11 @@ The settings are in `~/cloudforge/cloudforge.ini`; every entry is explained ther
 | `mindestErsparnisProzent` | `7` | If a file does not get at least this much smaller, it is only remuxed without loss. |
 | `kostenDeckelProzent` | `0` (off) | Cap like in NVENCForge: the new picture may cost at most this percentage of the old one – below the quality target if need be. |
 | `messfensterAnzahl`, `messfensterSek` | `4`, `9` | At this many spots the quality is measured, each this many seconds long (never below 8). |
+| `messfensterGezielt` | `ja` | The spots lie on the hardest scenes (the heaviest one always), as in NVENCForge; `nein` = spread evenly. |
 | `preset` | `9` | SVT-AV1 preset (only with `codec=av1`): higher = faster, but bigger at the same quality. |
 | `bittiefe` | `10` | 10 bit prevents banding in gradients, 8 is a bit faster. |
-| `maxAufloesung` | `0` | Highest resolution of the result (short edge: 720, 1080, 1440, 2160; 0 = off), like in NVENCForge – bigger material is scaled down without sharpening. |
+| `maxAufloesung` | `0` | Highest resolution of the result (short edge: 720, 1080, 1440, 2160; 0 = off), like in NVENCForge – bigger material is scaled down (on the graphics card when it decodes). |
+| `nachschaerfen` | `0` (off) | Sharpening after scaling down (`cas`, 0 to 1, NVENCForge uses 0.4). Only when `maxAufloesung` really scales down. Off by default: it costs a lot of time, even on the card. |
 | `kerne` | `6` | How much SVT-AV1 computes in parallel; 6 is the maximum. |
 | `varianceBoost` | `ja` | SVT-AV1 gives calm, smooth and dark areas more data – that is where blocks appear first. At the quality target the file hardly grows. |
 | `tune0` | `ja` | SVT-AV1 tuned for visual impression instead of PSNR; about 3 % bigger, only your eyes can tell whether it looks better. |
@@ -251,7 +253,7 @@ The tests with a real ffmpeg only run when `CLOUDFORGE_TEST_FFMPEG` and `CLOUDFO
 | `schlange.go` | Queue of files, also for several at once |
 | `kern/versionen.go` | Versions of ffmpeg, SVT-AV1 and libvmaf for the log |
 | `verarbeiten.go` | The way of one file from the cloud back to the cloud – fetch, the core (`kern.Verarbeiten`), place the result, only then the original |
-| `kern/autocq.go`, `kern/deckel.go`, `kern/groessenprobe.go` | Auto-CQ (CRF search for the VMAF target), the cost cap and the size probe |
+| `kern/autocq.go`, `kern/fenster.go`, `kern/bremse.go`, `kern/deckel.go`, `kern/groessenprobe.go` | Auto-CQ (CRF search for the VMAF target), the spots on the hardest scenes, the search below the anchor with its brakes, the cost cap and the size probe |
 | `kern/encoder.go`, `kern/befehl*.go`, `kern/vorrang_*.go` | All ffmpeg calls in one place, every child process at the lowest priority |
 | `kern/codec.go`, `kern/ton.go`, `kern/container.go` | H.265 or AV1, HDR10 data, audio tracks (AAC stereo first), subtitles, MKV or MP4 |
 | `kern/beilagen.go` | picture subtitles as a file next to the MP4 |

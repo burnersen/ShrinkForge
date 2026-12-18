@@ -38,7 +38,7 @@ import (
 	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
-const appVersion = "0.29.0"
+const appVersion = "0.30.0"
 
 func main() {
 	err := starten()

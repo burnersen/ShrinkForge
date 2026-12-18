@@ -10,6 +10,7 @@ package kern
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 )
 
@@ -20,8 +21,9 @@ var ErlaubteMaxAufloesungen = map[int]bool{0: true, 720: true, 1080: true, 1440:
 // ergebnisMasse sagt, wie gross das Ergebnis wird. Ist maxAufloesung gesetzt,
 // muss es in ein 16:9-Feld passen — bei 1080 höchstens 1920 × 1080, hochkant
 // 1080 × 1920 —, das Seitenverhältnis bleibt, vergrössert wird nie. Genau
-// wie NVENCForge; nur ohne die Schärfung danach (Nutzerwunsch 29.09.2026:
-// sie kostet viel Zeit, und die Auflösung allein genügt ihm).
+// wie NVENCForge; die Schärfung danach nur auf Wunsch (Nutzerwunsch
+// 29.09.2026: sie kostet viel Zeit, und die Auflösung allein genügt ihm;
+// seit 0.30.0 wieder wählbar, Standard aus: schaerfenFilter).
 //
 // Beide Kanten werden auf gerade Zahlen abgerundet (das Farbformat 4:2:0
 // braucht sie) und so nie grösser als das Feld.
@@ -67,13 +69,71 @@ func AufloesungText(info VideoInfo, maxAufloesung int) string {
 
 // verkleinernFilter ist der ffmpeg-Filter, der das Bild auf die Grösse des
 // Ergebnisses bringt — leer, wenn es bleibt, wie es ist. Skaliert wird mit
-// dem Standardverfahren von ffmpeg (bicubic), wie in NVENCForge.
+// dem Standardverfahren von ffmpeg (bicubic), wie in NVENCForge. Rechnet die
+// Karte (seit 0.30.0), skaliert der Prozessor wie sie mit Lanczos
+// (karteVerkleinernFilter): Die Messproben schneidet immer der Prozessor zu,
+// und sie sollen dasselbe Bild sehen wie der Encode auf der Karte.
+// Nachschärfen (seit 0.30.0) gilt wie in NVENCForge nur beim Verkleinern.
 func verkleinernFilter(info VideoInfo, e Einstellungen) string {
 	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
 	if !verkleinert {
 		return ""
 	}
-	return fmt.Sprintf("scale=%d:%d", breite, hoehe)
+	filter := fmt.Sprintf("scale=%d:%d", breite, hoehe)
+	if AufKarte(e) {
+		filter += ":flags=lanczos"
+	}
+	return filter + schaerfenFilter(e)
+}
+
+// Nachschärfen (seit 0.30.0, NVENCForges casStrength, Nutzerwunsch
+// 18.12.2026): Der Filter cas (Contrast Adaptive Sharpening) holt nach dem
+// Verkleinern etwas Schärfe zurück. Standard ist AUS — schon auf der Karte
+// kostet er spürbar Zeit (NVENCForge, 29.07.2026: rund 8 s je 90 s Video
+// 4K -> 1080p, der zweitteuerste Posten der Kette; für cas gibt es keinen
+// Filter auf der Karte, das Bild muss dafür zurück in den Arbeitsspeicher),
+// auf dem Prozessor erst recht. Darum hatte der Nutzer ihn am 29.09.2026 aus
+// CloudForge genommen. Wer ihn will: nachschaerfen in der INI, 0,4 wie
+// NVENCForge.
+const NachschaerfenNVENCForge = 0.4
+
+// schaerfenFilter hängt cas an eine Verkleinerung an, "" wenn aus.
+func schaerfenFilter(e Einstellungen) string {
+	if e.Nachschaerfen <= 0 {
+		return ""
+	}
+	return ",cas=strength=" + strconv.FormatFloat(e.Nachschaerfen, 'f', -1, 64)
+}
+
+// NachschaerfenGueltig sagt, ob ein Wert für nachschaerfen taugt (0 bis 1).
+func NachschaerfenGueltig(wert float64) bool {
+	return wert >= 0 && wert <= 1
+}
+
+// Verkleinern auf der Karte (seit 0.30.0, NVENCForges buildGPUScaleChain):
+// Entpackt die Karte, kann sie auch verkleinern — das Bild verlässt dann den
+// Grafikspeicher nie. NVENCForge hat gemessen (06.08.2026, 4K -> 1080p,
+// 90 s): Prozessor bicubic mit Schärfen 33,5 s, Karte Lanczos mit Schärfen
+// 28,1 s, Karte ohne Schärfen 13,4 s. Bicubic auf der Karte war sichtbar
+// schlechter, darum Lanczos.
+//
+// karteVerkleinernFilter ist dieser Filter, "" wenn nichts zu verkleinern
+// ist. Mit Nachschärfen holt hwdownload das Bild für cas zurück, sonst geht
+// es direkt aus dem Grafikspeicher in den Encoder (bleibtAufKarte).
+func karteVerkleinernFilter(info VideoInfo, e Einstellungen) (filter string, bleibtAufKarte bool) {
+	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
+	if !verkleinert {
+		return "", false
+	}
+	format := "nv12" // die Karte kennt nur verschränkte Formate
+	if e.Bittiefe == 10 {
+		format = "p010le"
+	}
+	filter = fmt.Sprintf("scale_cuda=%d:%d:interp_algo=lanczos:format=%s", breite, hoehe, format)
+	if e.Nachschaerfen <= 0 {
+		return filter, true
+	}
+	return filter + ",hwdownload,format=" + format + schaerfenFilter(e) + ",format=" + nvencPixel(e), false
 }
 
 // farbArgumente übernimmt die Farbangaben der Quelle — genau das, was drin
