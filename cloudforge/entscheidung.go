@@ -31,12 +31,14 @@ func kennungSetzen(pfad, videoCodec string, geprueft bool) (string, error) {
 	if namen.TraegtPruefzeichen(roh) == geprueft && namen.CodecImNamen(roh) == namen.Codec(videoCodec) {
 		return pfad, nil // trägt schon alles
 	}
-	rest := kennungenEntfernen(namen.OhnePruefzeichen(roh))
-	if namen.CodecImNamen(rest) != namen.Codec(videoCodec) {
-		rest += umpackSuffix(videoCodec)
-	}
-	if geprueft {
-		rest = namen.MitPruefzeichen(rest)
+	var rest string
+	if geprueft && namen.Codec(videoCodec) != "" {
+		rest = namen.Gemessen(roh, videoCodec) // dieselbe Regel wie in CryptBridge-v2
+	} else {
+		rest = kennungenEntfernen(namen.OhnePruefzeichen(roh))
+		if namen.CodecImNamen(rest) != namen.Codec(videoCodec) {
+			rest += umpackSuffix(videoCodec)
+		}
 	}
 	neu := filepath.Join(filepath.Dir(pfad), rest+filepath.Ext(pfad))
 	if neu == pfad {

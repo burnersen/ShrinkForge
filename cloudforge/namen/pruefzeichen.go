@@ -109,3 +109,22 @@ func SchonGeprueft(ohneEndung, inhaltCodec string) bool {
 	drin := Codec(inhaltCodec)
 	return drin != "" && CodecImNamen(ohneEndung) == drin && TraegtPruefzeichen(ohneEndung)
 }
+
+// Gemessen ist der Name (ohne Endung) eines Videos, das gemessen wurde und
+// so bleibt, wie es ist (die Umwandlung lohnte nicht): der Codec, der
+// wirklich drin ist, steht als letzte Angabe darin (sonst kommt er ans Ende,
+// eine alte Kennung wie ".h265" fällt dafür weg), und direkt vor den Angaben
+// das Prüfzeichen ("Film.2020.1080p.x264" -> "Film.2020.cf.1080p.x264",
+// "Film" mit H.264 -> "Film.cf.h264"). Ohne bekannten Codec bleibt der Name,
+// wie er ist: ein Zeichen ohne Codec zählte nicht (SchonGeprueft).
+func Gemessen(ohneEndung, inhaltCodec string) string {
+	codec := Codec(inhaltCodec)
+	if codec == "" {
+		return ohneEndung
+	}
+	rest := KennungenEntfernen(OhnePruefzeichen(ohneEndung))
+	if CodecImNamen(rest) != codec {
+		rest += "." + codec
+	}
+	return MitPruefzeichen(rest)
+}

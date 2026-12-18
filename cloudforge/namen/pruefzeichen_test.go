@@ -85,3 +85,25 @@ func TestVideonameBehaeltDasPruefzeichen(t *testing.T) {
 		}
 	}
 }
+
+// Gemessen setzt den echten Codec und das Prüfzeichen, danach gilt der Name
+// als schon geprüft.
+func TestGemessen(t *testing.T) {
+	for _, c := range []struct{ name, codec, want string }{
+		{"Film.2020.1080p.x264", "h264", "Film.2020.cf.1080p.x264"},
+		{"Film", "h264", "Film.cf.h264"},
+		{"Film.h265", "h264", "Film.cf.h264"},
+		{"Film.2020.cf.1080p.h264", "h264", "Film.2020.cf.1080p.h264"},
+		{"Serie.S01E01.1080p.hdr.h265", "hevc", "Serie.S01E01.cf.1080p.hdr.h265"},
+		{"Film.cf.h264", "hevc", "Film.cf.h265"},
+		{"Film", "", "Film"},
+	} {
+		got := Gemessen(c.name, c.codec)
+		if got != c.want {
+			t.Errorf("Gemessen(%q, %q) = %q, will %q", c.name, c.codec, got, c.want)
+		}
+		if c.codec != "" && !SchonGeprueft(got, c.codec) {
+			t.Errorf("%q gilt nicht als geprüft", got)
+		}
+	}
+}
