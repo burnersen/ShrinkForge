@@ -102,6 +102,9 @@ func iniAufbau() []iniZeile {
 		{"tonSprache", func(e kern.Einstellungen) string { return e.TonSprache },
 			"Sprache der Standard-Tonspur (AAC Stereo) und der AAC-5.1-Spur, als\n# Sprachcode: ger, eng, fre ... Sie entstehen aus der ersten Tonspur in\n# dieser Sprache; gibt es keine, aus der ersten Tonspur der Datei.\n# Leer = immer die erste Tonspur. Ab Werk ger (seit 0.27.0)."},
 
+		{"tonArt", func(e kern.Einstellungen) string { return e.TonArt },
+			"Wie der Ton ins Ergebnis kommt (seit 1.2.0):\n# beides   = AAC Stereo (Standardspur) und AAC 5.1 vorn, dahinter alle\n#            Originalspuren 1:1. Spielt ueberall, nichts geht verloren.\n# kopieren = jede Tonspur 1:1, nichts neu gemacht (Spur in tonSprache\n#            vorn). In mp4 wird nur Ton AAC, den mp4 nicht aufnimmt (DTS,\n#            TrueHD); wer den behalten will, nimmt container=mkv.\n# aac      = alles AAC: Stereo und 5.1 vorn, jede weitere Spur AAC mit\n#            ihren Kanaelen (hoechstens 5.1). Spielt auf jedem Geraet und ist\n#            am kleinsten.\n# Neu gemachter Ton bekommt die Kanaele an die richtige Stelle (5.1(side)\n# wird 5.1), hoechstens 48 kHz. Ab Werk beides."},
+
 		{"codec", func(e kern.Einstellungen) string { return e.Codec },
 			"Bildformat des Ergebnisses: hevc (H.265, ab Werk seit 0.24.0) oder av1.\n# hevc spielt ueberall auf Apple-Geraeten, auch auf dem Apple TV 4K und per\n# AirPlay; av1 wird bei gleicher Qualitaet etwas kleiner und ist auf der CPU\n# schneller, spielt aber auf aelteren Geraeten nicht.\n# Festlegen auch mit dem Symbol \"ShrinkForge: Ausgabe festlegen\" oder\n# shrinkforge -ausgabe (fragt Bildformat und Behaelter ab)."},
 		{"hevcPreset", func(e kern.Einstellungen) string { return e.HEVCPreset },
@@ -334,6 +337,8 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return containerLesen(e, wert)
 	case "tonSprache":
 		e.TonSprache = strings.ToLower(strings.TrimSpace(wert))
+	case "tonArt":
+		return kern.TonArtLesen(e, wert)
 	case "codec":
 		return kern.CodecLesen(e, wert)
 	case "hevcPreset":

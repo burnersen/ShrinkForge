@@ -159,15 +159,20 @@ func kettePruefen(ctx context.Context, quelle VideoInfo, lokaleQuelle, ergebnisP
 	pruefe("Spieldauer stimmt", true,
 		fmt.Sprintf("%.1f s Unterschied, erlaubt %.1f s", dauerDiff, erlaubt))
 
-	// Tonspuren (seit 0.24.0): so viele, wie tonPlan vorsieht, und die erste
-	// ist AAC mit höchstens zwei Kanälen (seit 0.27.0).
-	sollTon := len(tonPlan(quelle.Tonspuren, mp4, e.TonSprache))
-	if len(neu.Tonspuren) != sollTon {
+	// Tonspuren (seit 0.24.0): so viele, wie der Plan vorsieht, und die erste
+	// ist AAC mit höchstens zwei Kanälen (seit 0.27.0; nicht bei TonKopieren,
+	// seit 1.2.0). Die Rückfall-Stufe "nur AAC" (encoder.go) zählt auch.
+	sollTon := len(tonPlanFuer(quelle.Tonspuren, mp4, e))
+	rueckfall := len(nurAAC(tonPlan(quelle.Tonspuren, mp4, e.TonSprache), quelle.Tonspuren))
+	if len(neu.Tonspuren) != sollTon && (rueckfall == 0 || len(neu.Tonspuren) != rueckfall) {
 		pruefe("Tonspuren vollstaendig", false,
 			fmt.Sprintf("Quelle hat %d, erwartet %d, Ergebnis %d", len(quelle.Tonspuren), sollTon, len(neu.Tonspuren)))
 		return ergebnis
 	}
-	if sollTon > 0 && !istStereoAAC(neu.Tonspuren[0]) {
+	if len(neu.Tonspuren) != sollTon {
+		e.TonArt = TonBeides // die Rückfall-Stufe hat AAC vorn
+	}
+	if sollTon > 0 && e.TonArt != TonKopieren && !istStereoAAC(neu.Tonspuren[0]) {
 		pruefe("Tonspuren vollstaendig", false, fmt.Sprintf("erste Tonspur ist %s mit %d Kanaelen statt AAC Stereo",
 			neu.Tonspuren[0].Codec, neu.Tonspuren[0].Kanaele))
 		return ergebnis

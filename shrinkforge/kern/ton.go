@@ -61,9 +61,25 @@ func passtInBehaelter(codec string, mp4 bool) bool {
 
 func istAAC(t Tonspur) bool { return strings.EqualFold(t.Codec, "aac") }
 
+// aacPasst (seit 1.2.0, wie NVENCForges DaVinci-Regel): eine AAC-Spur taugt
+// so, wie sie ist, als AAC-Spur vorn nur mit einer klassischen Belegung
+// (Mono, Stereo, 5.1) und höchstens 48 kHz. Eine 5.1(side)-Spur wird neu
+// gemacht, aacFilter legt die seitlichen Kanäle dann richtig nach hinten.
+// Unbekannte Belegung (leer) gilt wie bisher als passend.
+func aacPasst(t Tonspur) bool {
+	if !istAAC(t) || t.Hz > 48000 {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(t.Layout)) {
+	case "", "unknown", "mono", "stereo", "5.1", "5.1(back)":
+		return true
+	}
+	return false
+}
+
 // istStereoAAC: eine AAC-Spur mit höchstens zwei Kanälen, die so, wie sie
 // ist, als Standardspur taugt.
-func istStereoAAC(t Tonspur) bool { return istAAC(t) && t.Kanaele <= 2 }
+func istStereoAAC(t Tonspur) bool { return aacPasst(t) && t.Kanaele <= 2 }
 
 // aacWerte: Kanäle und Bitrate einer AAC-Spur aus einer Quelle mit kanaele.
 // Mono 128, Stereo 192, 5.1 448 kbit/s (seit 0.27.0, vorher 384: oft ist
@@ -112,17 +128,7 @@ func tonPlan(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
 	if len(spuren) == 0 {
 		return nil
 	}
-	aacSpur := func(nummer, kanaele int) tonSpurPlan {
-		t := spuren[nummer]
-		kanaele, kbps := aacWerte(kanaele)
-		filter := aacFilter
-		if kanaele == 2 && t.Kanaele > 2 {
-			filter = aacStereoMix
-		}
-		return tonSpurPlan{quelle: nummer, aac: true, kanaele: kanaele, kbps: kbps, filter: filter,
-			titel:   fmt.Sprintf("AAC %s (aus %s)", kanalText(kanaele), strings.ToUpper(t.Codec)),
-			sprache: sprachCode(t.Sprache)}
-	}
+	aacSpur := func(nummer, kanaele int) tonSpurPlan { return aacSpurAus(spuren, nummer, kanaele) }
 	kopie := func(nummer int) tonSpurPlan {
 		return tonSpurPlan{quelle: nummer, sprache: sprachCode(spuren[nummer].Sprache)}
 	}
@@ -141,7 +147,7 @@ func tonPlan(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
 	// 2. AAC 5.1 bei Surround.
 	surroundFertig := false
 	if quelle.Kanaele > 2 {
-		if istAAC(quelle) && quelle.Kanaele <= aacMaxKanaele {
+		if aacPasst(quelle) && quelle.Kanaele <= aacMaxKanaele {
 			plan, schonDa = append(plan, kopie(q)), true
 		} else {
 			plan = append(plan, aacSpur(q, aacMaxKanaele))
@@ -161,6 +167,105 @@ func tonPlan(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
 		}
 	}
 	return plan
+}
+
+// Die drei Arten, den Ton zu behandeln (seit 1.2.0, Nutzerwunsch 18.12.2026).
+const (
+	TonBeides   = "beides"   // AAC Stereo + 5.1 vorn, dahinter die Originale (wie seit 0.27.0)
+	TonKopieren = "kopieren" // jede Spur 1:1; nur was MP4 nicht aufnimmt, wird dort AAC
+	TonAAC      = "aac"      // alles AAC: Stereo + 5.1 vorn, jede weitere Spur AAC
+)
+
+// TonArtLesen liest tonArt aus der INI.
+func TonArtLesen(e *Einstellungen, wert string) error {
+	switch w := strings.ToLower(strings.TrimSpace(wert)); w {
+	case "", TonBeides:
+		e.TonArt = TonBeides
+	case TonKopieren, TonAAC:
+		e.TonArt = w
+	default:
+		return fmt.Errorf("unbekannter Wert %q (erlaubt: %s, %s oder %s)", wert, TonBeides, TonKopieren, TonAAC)
+	}
+	return nil
+}
+
+// tonPlanFuer ist der Plan nach e.TonArt.
+func tonPlanFuer(spuren []Tonspur, mp4 bool, e Einstellungen) []tonSpurPlan {
+	switch e.TonArt {
+	case TonKopieren:
+		return tonPlanKopieren(spuren, mp4, e.TonSprache)
+	case TonAAC:
+		return tonPlanAAC(spuren, mp4, e.TonSprache)
+	}
+	return tonPlan(spuren, mp4, e.TonSprache)
+}
+
+// tonPlanKopieren: jede Spur 1:1, die Spur in tonSprache vorn (Standard),
+// die anderen in ihrer Reihenfolge. Nur was MP4 nicht aufnimmt (DTS,
+// TrueHD ...), wird dort AAC mit seinen Kanälen (höchstens 5.1).
+func tonPlanKopieren(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
+	if len(spuren) == 0 {
+		return nil
+	}
+	q := tonQuelle(spuren, sprache)
+	reihe := []int{q}
+	for nummer := range spuren {
+		if nummer != q {
+			reihe = append(reihe, nummer)
+		}
+	}
+	var plan []tonSpurPlan
+	for _, nummer := range reihe {
+		t := spuren[nummer]
+		if passtInBehaelter(t.Codec, mp4) {
+			plan = append(plan, tonSpurPlan{quelle: nummer, sprache: sprachCode(t.Sprache)})
+		} else {
+			plan = append(plan, aacSpurAus(spuren, nummer, t.Kanaele))
+		}
+	}
+	return plan
+}
+
+// tonPlanAAC: vorn wie immer AAC Stereo und 5.1 aus der Spur in tonSprache,
+// dahinter jede weitere Spur als AAC mit ihren Kanälen (höchstens 5.1);
+// AAC, das schon passt, wird nur kopiert. Kein Original in einem anderen
+// Format bleibt, darum spielt es auf jedem Gerät und ist kleiner.
+func tonPlanAAC(spuren []Tonspur, mp4 bool, sprache string) []tonSpurPlan {
+	if len(spuren) == 0 {
+		return nil
+	}
+	q := tonQuelle(spuren, sprache)
+	var plan []tonSpurPlan
+	for _, p := range tonPlan(spuren, mp4, sprache) {
+		if p.aac || p.quelle == q && aacPasst(spuren[q]) {
+			if p.quelle == q {
+				plan = append(plan, p)
+			}
+		}
+	}
+	for nummer, t := range spuren {
+		switch {
+		case nummer == q:
+		case aacPasst(t) && t.Kanaele <= aacMaxKanaele:
+			plan = append(plan, tonSpurPlan{quelle: nummer, sprache: sprachCode(t.Sprache)})
+		default:
+			plan = append(plan, aacSpurAus(spuren, nummer, t.Kanaele))
+		}
+	}
+	return plan
+}
+
+// aacSpurAus: Spur nummer als AAC mit (höchstens) kanaele Kanälen.
+func aacSpurAus(spuren []Tonspur, nummer, kanaele int) tonSpurPlan {
+	t := spuren[nummer]
+	kanaele, kbps := aacWerte(kanaele)
+	filter := aacFilter
+	if kanaele == 2 && t.Kanaele > 2 {
+		filter = aacStereoMix
+	}
+	return tonSpurPlan{quelle: nummer, aac: true, kanaele: kanaele, kbps: kbps, filter: filter,
+		titel:   fmt.Sprintf("AAC %s (aus %s)", kanalText(kanaele), strings.ToUpper(t.Codec)),
+		sprache: sprachCode(t.Sprache)}
 }
 
 // nurAAC behält vom Plan nur die AAC-Spuren (neu gemacht oder schon AAC
@@ -275,9 +380,9 @@ func untertitelArgumente(plan []untertitelSpur) []string {
 
 // spurenHinweise sagt, was mit Ton und Untertiteln geschieht, wo es vom
 // reinen Kopieren abweicht — für Fenster und Protokoll.
-func spurenHinweise(info VideoInfo, mp4 bool, sprache string) []string {
+func spurenHinweise(info VideoInfo, mp4 bool, e Einstellungen) []string {
 	var hinweise []string
-	for _, p := range tonPlan(info.Tonspuren, mp4, sprache) {
+	for _, p := range tonPlanFuer(info.Tonspuren, mp4, e) {
 		if p.aac {
 			hinweise = append(hinweise, "Tonspur "+fmt.Sprint(p.quelle+1)+" ("+strings.ToUpper(info.Tonspuren[p.quelle].Codec)+") wird als "+p.titel+" angelegt")
 		}

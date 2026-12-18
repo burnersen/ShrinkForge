@@ -27,7 +27,9 @@ type abschaltStand struct {
 }
 
 func (s *Server) abschaltenRouten(mux *http.ServeMux) {
+	s.laeufe.mu.Lock() // Handler kann mehrmals gerufen werden, ein Lauf liest Ende
 	s.laeufe.Ende = s.laufEnde
+	s.laeufe.mu.Unlock()
 	mux.HandleFunc("POST /api/herunterfahren", func(w http.ResponseWriter, r *http.Request) {
 		var wunsch struct{ An bool }
 		if !anfrageLesen(w, r, &wunsch) {
@@ -64,11 +66,12 @@ func (s *Server) laufEnde(_ int, angehalten bool) {
 	}
 	a.runde++
 	runde := a.runde
-	a.frist = time.Now().Add(abschaltFrist)
+	frist := abschaltFrist
+	a.frist = time.Now().Add(frist)
 	a.mu.Unlock()
 
 	go func() {
-		time.Sleep(abschaltFrist)
+		time.Sleep(frist)
 		a.mu.Lock()
 		gilt := a.runde == runde && a.gewuenscht && !s.laeufe.Laeuft()
 		if gilt {

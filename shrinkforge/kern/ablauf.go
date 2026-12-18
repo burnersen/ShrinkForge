@@ -327,7 +327,7 @@ func endungWaehlen(anz Melder, info VideoInfo, e Einstellungen, umpacken bool) s
 	}
 	// Was mit Ton und Untertiteln geschieht, wo es vom Kopieren abweicht
 	// (seit 0.24.0, ton.go).
-	for _, hinweis := range spurenHinweise(info, endung == EndungMP4, e.TonSprache) {
+	for _, hinweis := range spurenHinweise(info, endung == EndungMP4, e) {
 		anz.Zeile("  %s.", hinweis)
 	}
 	return endung

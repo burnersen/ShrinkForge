@@ -46,7 +46,7 @@ const Umwandeln = {
   },
 
   // ---- Optionen für diesen Lauf (seit 1.2.0): dieselben Werte wie die INI.
-  optionFelder: ["codec", "hevcEncoder", "container", "maxAufloesung", "bittiefe", "parallelDateien", "originalBehandlung"],
+  optionFelder: ["codec", "hevcEncoder", "container", "tonArt", "maxAufloesung", "bittiefe", "parallelDateien", "originalBehandlung"],
 
   async optionenLaden() {
     let e;

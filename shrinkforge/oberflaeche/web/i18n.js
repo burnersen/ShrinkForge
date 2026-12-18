@@ -243,6 +243,9 @@ const Englisch = {
   "Nach dem Schnitt: das Bild (aus Resolve oder NAME.NoSound.mp4) mit Ton und Untertiteln wieder zu NAME.sub.mkv, alles 1:1 kopiert. Ordner oder einzelne Bilder wählen, Ton und Untertitel daneben findet ShrinkForge am Namen.": "After editing: the picture (from Resolve or NAME.NoSound.mp4) with audio and subtitles back into NAME.sub.mkv, everything copied 1:1. Choose folders or single pictures; ShrinkForge finds the audio and subtitles next to them by name.",
   "Verlustfrei 1:1: das Bild als NAME.NoSound (MP4 bleibt MP4, sonst MKV), jede Tonspur in ihrem eigenen Format (.ac3, .dts, .m4a ...), jeder Untertitel unverändert (.srt, .ass, .sup ...). Nichts wird neu gemacht oder gereinigt.": "Lossless 1:1: the picture as NAME.NoSound (MP4 stays MP4, else MKV), every audio track in its own format (.ac3, .dts, .m4a ...), every subtitle unchanged (.srt, .ass, .sup ...). Nothing is re-encoded or cleaned.",
   "Fügt die Teile eines Splits 1:1 zu NAME.joined.mkv zusammen, nichts neu gemacht, nichts gereinigt. Ordner oder das stumme Bild wählen, Ton und Untertitel daneben findet ShrinkForge am Namen. Gewählte Tondateien ersetzen den Ton des Bildes.": "Joins the parts of a split 1:1 into NAME.joined.mkv, nothing re-encoded, nothing cleaned. Choose folders or the silent picture; ShrinkForge finds the audio and subtitles next to it by name. Audio files found replace the audio of the picture.",
+  "AAC vorn + alle Originale 1:1 (Standard)": "AAC in front + all originals 1:1 (default)",
+  "nur 1:1 kopieren": "copy 1:1 only",
+  "nur AAC, spielt überall": "AAC only, plays everywhere",
 };
 
 const I18n = {

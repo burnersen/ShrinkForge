@@ -14,6 +14,7 @@ const Hauptfelder = [
   { s: "zielVMAFPerzentil", name: "Qualitätsziel VMAF (5-%-Perzentil)" },
   { s: "mindestErsparnisProzent", name: "Mindestens kleiner (%)" },
   { s: "originalBehandlung", name: "Original danach", wahl: [["verschieben", "in den Ordner originals verschieben"], ["loeschen", "löschen"], ["behalten", "liegen lassen"]] },
+  { s: "tonArt", name: "Ton", wahl: [["beides", "AAC vorn + alle Originale 1:1 (Standard)"], ["kopieren", "nur 1:1 kopieren"], ["aac", "nur AAC, spielt überall"]] },
   { s: "tonSprache", name: "Sprache des Standardtons" },
   { s: "bittiefe", name: "Bittiefe", wahl: [["10", "10 Bit"], ["8", "8 Bit"]] },
   { s: "parallelDateien", name: "Dateien gleichzeitig" },

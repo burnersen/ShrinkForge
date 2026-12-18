@@ -246,10 +246,12 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 	case auftrag.Tonspuren == nil:
 		args = append(args, "-map", "0:a?", "-c:a", "copy")
 	case auftrag.NurAACTon:
+		// Die Rückfall-Stufe ist immer der freundliche Ton (AAC vorn), egal
+		// welche TonArt: lieber AAC als gar kein Ergebnis.
 		plan := tonPlan(auftrag.Tonspuren, mp4, e.TonSprache)
 		args = append(args, tonArgumente(nurAAC(plan, auftrag.Tonspuren))...)
 	default:
-		args = append(args, tonArgumente(tonPlan(auftrag.Tonspuren, mp4, e.TonSprache))...)
+		args = append(args, tonArgumente(tonPlanFuer(auftrag.Tonspuren, mp4, e))...)
 	}
 	if !auftrag.OhneUntertitel {
 		args = append(args, untertitelArgumente(untertitelPlan(auftrag.UntertitelCodecs, auftrag.UntertitelSprachen, auftrag.UntertitelErzwungen, mp4))...)

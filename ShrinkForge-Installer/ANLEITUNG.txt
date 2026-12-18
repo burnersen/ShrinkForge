@@ -43,9 +43,44 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
     4. "Anhalten" hört sauber auf: das Original bleibt, Halbfertiges wird
        weggeräumt, Fertiges bleibt fertig.
 
-  Reiter "Automatik":   die Automatik-Ordner und der Zeitplan (Teil 3).
-  Reiter "Einstellungen": alles aus Teil 6, mit Erklärung und "Standard".
+    Rechts daneben "Optionen für diesen Lauf": Bildformat, Grafikkarte,
+    Behälter, Ton, Auflösung, Bittiefe, wie viele Dateien gleichzeitig,
+    was mit dem Original passiert. Gilt ab dem nächsten Lauf.
+      Ton:  "AAC vorn + alle Originale 1:1" (Standard), "nur 1:1 kopieren"
+            oder "nur AAC, spielt überall".
+      Profil: "Speichern als ..." merkt sich alle Einstellungen unter einem
+            Namen, "Laden" holt sie zurück.
+      "Rechner herunterfahren, wenn alles fertig ist": nach dem Lauf eine
+            Minute Zeit zum Abbrechen (Knopf oben), dann fährt er herunter.
+    Die Warteschlange oben zeigt jede Datei: wartet, läuft (mit Messungen),
+    fertig mit Ergebnis (zum Beispiel "1,80 GB -> 640 MB · 65 % kleiner").
+    Mit dem X rechts lässt du eine wartende Datei aus.
+
+  Reiter "DaVinci · Split · Join" (seit 1.2.0), oben vier Knöpfe:
+    "DaVinci: zerlegen"   für DaVinci Resolve: das Bild unverändert als
+                          NAME.NoSound.mp4, jeder Ton so, dass Resolve ihn
+                          liest (sonst AAC, Kanäle an der richtigen Stelle),
+                          Untertitel gereinigt als .srt.
+    "DaVinci: zusammenfügen"  nach dem Schnitt: Bild + Ton + Untertitel
+                          wieder zu NAME.sub.mkv.
+    "Split 1:1"           alles verlustfrei auseinander, jede Spur in ihrem
+                          eigenen Format, nichts gereinigt.
+    "Join 1:1"            die Teile 1:1 zu NAME.joined.mkv.
+    So geht's: links Videos (oder den Ordner) anhaken, "Spuren ansehen" bzw.
+    "Aufträge ansehen", Häkchen setzen, starten. Zum Zusammenfügen reicht der
+    Ordner oder das stumme Bild, die Teile daneben findet ShrinkForge am Namen.
+    Alles landet neben dem Original, das Original bleibt unberührt.
+
+  Reiter "Automatik":   die Automatik-Ordner, ihr Profil und der Zeitplan
+                        (Teil 3). Dateien, die gerade noch wachsen, lässt
+                        sie bis zum nächsten Mal liegen.
+  Reiter "Einstellungen": alles aus Teil 6, mit Erklärung und "Standard",
+                        dazu die Phrasen des Untertitel-Reinigers.
   Reiter "Protokoll":   was ShrinkForge heute getan hat.
+  Reiter "Über":        Fassung, Updates, Grafikkarte und FFmpeg.
+
+  Links unten: Tag, Nacht oder System, und die Farbe (Orange, Lila, Blau,
+  Grün, Rot). Ganz unten steht, was ShrinkForge insgesamt gespart hat.
 
   Die Adresse:
     Sie sieht so aus:  http://127.0.0.1:47850/?t=SCHLÜSSEL
@@ -70,8 +105,8 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
     Gibt es eine neue Fassung, steht oben auf der Seite "ShrinkForge X ist
     da" mit dem Knopf "Jetzt aktualisieren". Ein Klick genügt: laden,
     prüfen, austauschen, neu starten, die Seite lädt sich selbst neu.
-    Gefällt die neue Fassung nicht: Reiter "Einstellungen", Kasten
-    "Programm", "Vorige Fassung zurückholen". Während eines Laufs geht
+    Gefällt die neue Fassung nicht: Reiter "Über", Kasten "Programm",
+    "Vorige Fassung zurückholen". Während eines Laufs geht
     beides nicht - erst fertig werden lassen oder anhalten.
 
 UNTER WINDOWS
@@ -557,7 +592,8 @@ anderen Texteditor). Jede Einstellung ist darin erklärt. Die wichtigsten:
 
     originalBehandlung=verschieben
         verschieben  = Original kommt in den Ordner "originals" (sicher)
-        loeschen     = Original wird gelöscht (spart sofort Platz)
+        loeschen     = Original kommt in den Papierkorb (seit 1.2.0; wo es
+                       keinen gibt, z. B. Netzlaufwerk, wird es gelöscht)
         behalten     = Original bleibt, wo es ist
 
     codec=hevc
