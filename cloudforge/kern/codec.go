@@ -133,6 +133,8 @@ func HEVCEncoderName(e Einstellungen) string {
 }
 
 // HEVCEncoderWaehlen entscheidet einmal je Lauf, womit H.265 kodiert wird.
+// Seit 0.29.0 gibt es GrafikkarteWaehlen: beide Bildformate, was die Karte
+// kann, und ihre eigene CQ-Skala. Diese hier bleibt für ältere Aufrufer.
 // NVENC nur, wenn ffmpeg es kennt UND ein Probebild klappt: Die Builds von
 // BtbN listen hevc_nvenc auch auf Rechnern ganz ohne Grafikkarte.
 func HEVCEncoderWaehlen(e Einstellungen) string {
@@ -178,17 +180,12 @@ func hevcArgumente(crf int, e Einstellungen) []string {
 	}
 	var args []string
 	if e.HEVCEncoderAktiv == encoderNVENC {
-		pixel := "yuv420p"
-		if zehnBit {
-			pixel = "p010le"
+		k := e.Karte
+		if !k.HEVC {
+			// Ohne Abfrage gewählt (HEVCEncoderWaehlen): volle Einstellung.
+			k = volleKarte()
 		}
-		args = []string{
-			"-c:v", encoderNVENC,
-			"-preset", "p5", "-tune", "hq",
-			"-rc", "vbr", "-cq", strconv.Itoa(crf), "-b:v", "0",
-			"-pix_fmt", pixel,
-			"-profile:v", profil,
-		}
+		args = nvencHEVCArgumente(crf, e, k)
 	} else {
 		args = []string{
 			"-c:v", EncoderX265,

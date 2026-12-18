@@ -102,7 +102,9 @@ func iniAufbau() []iniZeile {
 		{"hevcPreset", func(e kern.Einstellungen) string { return e.HEVCPreset },
 			kern.HEVCPresetText},
 		{"hevcEncoder", func(e kern.Einstellungen) string { return e.HEVCEncoder },
-			"auto = NVIDIA-Grafikkarte (hevc_nvenc), wenn ffmpeg sie kennt UND ein\n# Probebild klappt, sonst die CPU (libx265). x265 oder nvenc erzwingen es."},
+			"Grafikkarte fuer hevc UND av1 (av1 seit 0.29.0):\n# auto  = NVIDIA-Grafikkarte (hevc_nvenc, av1_nvenc ab RTX 40), wenn ffmpeg\n#         sie kennt UND ein Probebild klappt, sonst die CPU (libx265,\n#         libsvtav1). Die Karte rechnet mit ihrer eigenen, in NVENCForge\n#         gemessenen CQ-Skala (hevc 26/30 in 20 bis 34, av1 24/32 in 16\n#         bis 44); die Anker unten gelten dann nicht. Sie entpackt H.264,\n#         H.265, AV1 und VP9 bis 50 Mbit/s selbst, sonst der Prozessor.\n# x265  = immer die CPU.\n# nvenc = immer die Karte, ohne Probebild."},
+		{"nvencPreset", func(e kern.Einstellungen) string { return e.NVENCPreset },
+			kern.NVENCPresetText},
 		{"hevcAnkerNiedrig", func(e kern.Einstellungen) string { return strconv.Itoa(e.HEVCAnkerNiedrig) },
 			"Wie ankerNiedrig/ankerHoch/crfMin/crfMax, aber fuer hevc (x265-Skala 0\n# bis 51). Gemessen 04.12.2026 (superfast, 10 Bit, 1080p): CRF 18 etwa\n# VMAF 97,5, CRF 20 etwa 96,8, CRF 23 etwa 95,3, CRF 26 etwa 93."},
 		{"hevcAnkerHoch", func(e kern.Einstellungen) string { return strconv.Itoa(e.HEVCAnkerHoch) }, ""},
@@ -329,6 +331,8 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return kern.HEVCPresetLesen(e, wert)
 	case "hevcEncoder":
 		return kern.HEVCEncoderLesen(e, wert)
+	case "nvencPreset":
+		return kern.NVENCPresetLesen(e, wert)
 	case "hevcAnkerNiedrig":
 		return ganzzahl(wert, 0, maxCRFHEVC, &e.HEVCAnkerNiedrig)
 	case "hevcAnkerHoch":

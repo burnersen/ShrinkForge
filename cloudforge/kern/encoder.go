@@ -115,6 +115,11 @@ type EncodeAuftrag struct {
 	Verkleinern string
 	Farbangaben []string
 
+	// KarteEntpacken (seit 0.29.0, grafikkarte.go): die Quelle wird auf der
+	// Grafikkarte entpackt. Scheitert das, kodiert Kodieren noch einmal mit
+	// dem Prozessor. Gilt nur beim Umwandeln der ganzen Datei.
+	KarteEntpacken bool
+
 	// MitFilmKorn legt das Filmkorn aus der INI (filmKorn) auf — nur beim
 	// finalen Encode, nie bei Messproben oder der Grössenprobe (siehe
 	// svtParameter).
@@ -129,6 +134,13 @@ type EncodeAuftrag struct {
 func videoArgumente(crf int, e Einstellungen, mitFilmKorn bool) []string {
 	if e.Codec == CodecHEVC {
 		return hevcArgumente(crf, e)
+	}
+	if e.AV1EncoderAktiv == EncoderAV1NVENC {
+		args := nvencAV1Argumente(crf, e)
+		if g := keyframeAbstand(e.bildRate, e.KeyframeSek); g > 0 {
+			args = append(args, "-g", strconv.Itoa(g))
+		}
+		return args
 	}
 	args := []string{
 		"-c:v", videoCodec,
@@ -189,7 +201,13 @@ func svtParameter(e Einstellungen, mitFilmKorn bool) string {
 
 // EncodeArgumente baut die vollständige ffmpeg-Befehlszeile.
 func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
-	args := []string{"-nostdin", "-y", "-i", auftrag.Quelle}
+	args := []string{"-nostdin", "-y"}
+	if auftrag.KarteEntpacken && !auftrag.Umpacken && !auftrag.NurVideo {
+		// Nur entpacken: die Bilder kommen zurück in den Arbeitsspeicher, so
+		// laufen Verkleinern und Pixelformat wie ohne Karte.
+		args = append(args, "-hwaccel", "cuda")
+	}
+	args = append(args, "-i", auftrag.Quelle)
 
 	if auftrag.NurVideo {
 		args = append(args, "-map", ersteFilmspur, "-an", "-sn")
@@ -246,7 +264,14 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 // Rückmeldung angegeben, wird laufend gemeldet, wie weit er ist.
 func Kodieren(ctx context.Context, auftrag EncodeAuftrag, e Einstellungen, gesamtSek float64, melde Rueckmeldung) error {
 	args := EncodeArgumente(auftrag, e)
-	if _, err := ffmpegLaufen(ctx, e.FFmpegPfad, args, gesamtSek, melde); err != nil {
+	_, err := ffmpegLaufen(ctx, e.FFmpegPfad, args, gesamtSek, melde)
+	if err != nil && auftrag.KarteEntpacken && ctx.Err() == nil && !errors.Is(err, ErrAbgebrochen) {
+		// Wie NVENCForge (runFFmpegWithCPUDecodeFallback): Das Entpacken auf
+		// der Karte ist nur ein Tempo-Gewinn, nie ein Grund zu scheitern.
+		auftrag.KarteEntpacken = false
+		_, err = ffmpegLaufen(ctx, e.FFmpegPfad, EncodeArgumente(auftrag, e), gesamtSek, melde)
+	}
+	if err != nil {
 		if auftrag.Umpacken {
 			return fmt.Errorf("Umpacken fehlgeschlagen: %w", err)
 		}

@@ -113,7 +113,7 @@ The name of the result is tidied up like in NVENCForge: spaces and special chara
 - A cloud storage mounted as a folder – tested with **pCloud Drive**. A plain folder works just as well.
 - For the desktop icons a desktop like **XFCE** (tested there). Without a desktop everything works in the terminal too.
 - `curl` or `wget`, `tar` and `xz` for the setup. **No sudo, no package installation:** the setup script fetches ffmpeg (with libvmaf, x265 and SVT-AV1) itself from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). The ffmpeg from the Ubuntu repositories does not work, it lacks libvmaf.
-- **Patience:** without a graphics card this is real work. Measured on 4 cores with 1080p at 30 frames/s: H.265 (`superfast`) runs at 1.3 times real time (1.5 times with 8 bit), AV1 (preset 9) at 2.15 times. Add a few minutes per film for the quality measurement. If ffmpeg can use an Nvidia card, CloudForge takes it for H.265 by itself (NVENC).
+- **Patience:** without a graphics card this is real work. Measured on 4 cores with 1080p at 30 frames/s: H.265 (`superfast`) runs at 1.3 times real time (1.5 times with 8 bit), AV1 (preset 9) at 2.15 times. Add a few minutes per film for the quality measurement. If ffmpeg can use an Nvidia card, CloudForge takes it by itself (NVENC, since 0.29.0 for H.265 and for AV1 from RTX 40 on), with the settings measured in NVENCForge: the card's own quality scale, lookahead, B-frames, AQ, and decoding on the card. The quality target, the sound, the checks and the names stay exactly as without a card.
 - The program, the settings file and the guide are in **German**.
 
 ## 📦 Installing
@@ -182,7 +182,8 @@ The settings are in `~/cloudforge/cloudforge.ini`; every entry is explained ther
 | `container` | `mp4` | `mkv` or `mp4` (plays on iPhone and Mac without an extra app). In MP4, DTS sound becomes AAC, picture subtitles go next to it as `.sup`, fonts are dropped. |
 | `tonSprache` | `ger` | AAC stereo (default) and AAC 5.1 are made from the first audio track in this language; if there is none, from the first track. Empty = always the first. |
 | `hevcPreset` | `superfast` | x265 preset. Measured on 4 cores at the same VMAF: `superfast` 1.3x real time, `faster` the same size but only 1.0x, `medium` 7 % smaller at 0.65x, `ultrafast` 1.7x but 30 % bigger. |
-| `hevcEncoder` | `auto` | `auto` takes NVENC if there is an Nvidia card, otherwise x265; `x265` or `nvenc` fix it. |
+| `hevcEncoder` | `auto` | For H.265 and AV1: `auto` takes the Nvidia card (NVENC) if a test picture works, otherwise the processor (x265, SVT-AV1); `x265` = always the processor, `nvenc` = always the card. |
+| `nvencPreset` | `p5` | Preset of the graphics card, `p1` (fastest) to `p7` (most thorough): more thorough = smaller at the same quality, but slower. |
 | `keyframeSek` | `2` | Distance between keyframes in seconds (1 to 10). |
 | `wechselZielVMAF`, `wechselZielVMAFPerzentil` | `96`, `93` | Stricter quality targets when AV1 becomes H.265 (or H.265 becomes AV1 with `codec=av1`): every conversion costs some quality. Also used by `av1nachhevc`. |
 | `wechselMaxProzent` | `140` | In that case the new picture may cost at most this percentage of the old one (100 to 300); converted anyway. Up to 0.25.0 this was `av1nachhevcMaxProzent` (120), which is removed from the INI. |

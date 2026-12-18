@@ -38,7 +38,7 @@ import (
 	"github.com/burnersen/cloudForge/cloudforge/kern"
 )
 
-const appVersion = "0.28.0"
+const appVersion = "0.29.0"
 
 func main() {
 	err := starten()
@@ -119,9 +119,8 @@ func starten() error {
 	if err := WerkzeugePruefen(e); err != nil {
 		return err
 	}
-	if e.Codec == kern.CodecHEVC {
-		e.HEVCEncoderAktiv = kern.HEVCEncoderWaehlen(e)
-	}
+	// Grafikkarte (seit 0.29.0): für H.265 und AV1, mit ihrer eigenen Skala.
+	kern.GrafikkarteWaehlen(&e)
 	// Ab hier wird gerechnet: der Mensch am Rechner hat Vorrang (vorrang_linux.go).
 	defer kern.SitzungZurueckstellen()()
 
