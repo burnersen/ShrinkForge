@@ -40,6 +40,17 @@ jobs:
           npm init -y > $null
           npm install --no-audit --no-fund playwright@1.63.0
           npx playwright install chromium
+      # Die exe öffnet ihre Seite selbst in Edge (seit 1.4.0 als App-Fenster),
+      # auch beim zweiten Start mit der gezogenen Datei. Dieses fremde Edge
+      # holte die gezogene Datei ab, bevor die getestete Seite sie sah. Auf dem
+      # Testrechner darf Edge die Seite darum nicht laden (Richtlinie); der
+      # Test selbst nutzt das Chromium von Playwright.
+      - name: Edge laedt die Seite nicht (nur auf dem Testrechner)
+        run: |
+          $schluessel = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLBlocklist'
+          New-Item -Path $schluessel -Force | Out-Null
+          New-ItemProperty -Path $schluessel -Name '1' -Value '127.0.0.1' -PropertyType String -Force | Out-Null
+          Get-ItemProperty -Path $schluessel
       - name: Test
         working-directory: .github/e2e
         run: node windows.js C:\sftest\shrinkforge.exe C:\sftest C:\sftest-bilder

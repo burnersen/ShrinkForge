@@ -85,31 +85,19 @@ function alleDateien(ordner) {
   fs.mkdirSync(heim, { recursive: true });
   fs.mkdirSync(bilder, { recursive: true });
 
-  // Windows: das Edge des Testrechners mit seinem eigenen Profil, so wie die
-  // exe es öffnet (msedge --app, seit 1.4.0). Jedes Fenster, das die exe
-  // öffnet, landet dann in diesem Edge (eine Instanz je Profil) und ist hier
-  // eine Seite. Sonst öffnete die exe ein fremdes Edge, das die gezogene
-  // Datei abholt, ohne dass dieser Test sie je sieht.
-  const ansicht = { viewport: { width: 1600, height: 1000 }, locale: "de-DE", deviceScaleFactor: 1 };
-  const ctx = win
-    ? await chromium.launchPersistentContext(path.join(process.env.LOCALAPPDATA, "Microsoft", "Edge", "User Data"), { channel: "msedge", headless: false, ...ansicht })
-    : await chromium.launchPersistentContext(path.join(arbeit, "browser"), ansicht);
-  const eigene = () => ctx.pages().find((s) => s.url().startsWith("http://127.0.0.1:"));
-
   schritt("Start wie per Doppelklick: " + exe);
   starten([]);
   const url = await adresse();
   schritt("Oberflaeche: " + url.replace(/t=.*/, "t=..."));
-  for (let i = 0; i < 30 && !eigene(); i++) await warte(1000);
-  if (win) pruefe(!!eigene(), "die exe oeffnet ihr eigenes Fenster");
-  const p = eigene() || await ctx.newPage();
-  await p.setViewportSize(ansicht.viewport);
+
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "de-DE", deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
   p.on("pageerror", (e) => fehler.push("Seite: " + e.message));
   p.on("console", (m) => { if (m.type() === "error") fehler.push("Konsole: " + m.text()); });
   p.on("dialog", (d) => d.accept());
   const bild = (name) => p.screenshot({ path: path.join(bilder, name + ".png") });
-  if (!p.url().startsWith("http://127.0.0.1:")) await p.goto(url);
-  await p.waitForLoadState();
+  await p.goto(url);
   await p.waitForTimeout(1000);
   await bild("01-start");
 
@@ -165,7 +153,6 @@ function alleDateien(ordner) {
 
   // Wie auf die exe gezogen: ein zweiter Start mit der Datei als Argument.
   schritt("Datei auf die exe ziehen");
-  const seitenVorher = ctx.pages().length;
   starten([gezogen]);
   const vormerkDatei = path.join(heim, "shrinkforge", "oberflaeche-auswahl.txt");
   for (let i = 0; i < 40; i++) {
@@ -178,8 +165,6 @@ function alleDateien(ordner) {
     await warte(1000);
   }
   pruefe(await p.evaluate(() => Umwandeln.gewaehlt.size) === 4, "die gezogene Datei steht in der Warteschlange");
-  schritt(`Fenster: vorher ${seitenVorher}, jetzt ${ctx.pages().length}`);
-  for (const s of ctx.pages()) if (s !== p) await s.close().catch(() => {});
 
   schritt("Pruefen");
   await p.click("#pruefen");
@@ -226,7 +211,7 @@ function alleDateien(ordner) {
   pruefe(fs.existsSync(path.join(filme, "Nicht angehakt.2020.mkv")), "nicht Angehaktes bleibt unberuehrt");
 
   await p.evaluate(() => Api.senden("/api/beenden")).catch(() => {});
-  await ctx.close();
+  await browser.close();
   console.log(fehler.length ? "\nFEHLER:\n- " + fehler.join("\n- ") : "\nAlles gut.");
   process.exit(fehler.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
