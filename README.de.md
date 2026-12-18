@@ -4,15 +4,17 @@
 
 [English](README.md) · **Deutsch**
 
-### Videos aus der Cloud platzsparend nach H.265 oder AV1 umwandeln – auf einem Linux-Server, ganz ohne Grafikkarte.
+### Videos platzsparend nach H.265 oder AV1 umwandeln – unter Linux und Windows, mit dem Prozessor oder einer NVIDIA-Karte.
 
-**Videos auf ein Schreibtisch-Symbol ziehen – ShrinkForge misst die Qualität, wandelt um, prüft das Ergebnis und legt es ordentlich ab.**
+**Videos auf einer einfachen Webseite auswählen (oder auf ein Schreibtisch-Symbol ziehen) – ShrinkForge misst die Qualität, wandelt um, prüft das Ergebnis und legt es ordentlich ab.**
 Das Original wird erst angefasst, wenn das Ergebnis fertig, geprüft und sicher in der Cloud liegt.
 
-*⚙️ Das Linux-Gegenstück zu [NVENCForge](https://github.com/burnersen/NVENCForge): gleiche Idee, gleiche Ordner-Logik, gleiche Art von Einstellungsdatei – nur rechnet hier der Prozessor mit x265 oder SVT-AV1 statt der Grafikkarte mit NVENC.*
+*⚙️ Der schlanke kleine Bruder von [NVENCForge](https://github.com/burnersen/NVENCForge): gleiche Idee, gleiche Ordner-Logik, gleiche Art von Einstellungsdatei – läuft aber unter Linux und Windows, auf dem Server und zu Hause, und rechnet mit dem Prozessor (x265, SVT-AV1) oder, wenn eine da ist, mit einer NVIDIA-Karte (NVENC, mit den in NVENCForge gemessenen Einstellungen).*
 
 [![CI](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml/badge.svg)](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml)
 [![Linux x86_64 | ARM64](https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-FCC624?logo=linux&logoColor=black)](#-voraussetzungen)
+[![Windows x64 | ARM64](https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-0078D4)](#-voraussetzungen)
+[![NVIDIA NVENC](https://img.shields.io/badge/NVIDIA-NVENC-76B900?logo=nvidia&logoColor=white)](#-voraussetzungen)
 [![H.265 und AV1](https://img.shields.io/badge/H.265%20%7C%20AV1-x265%20%7C%20SVT--AV1-6E4C9E)](#-so-arbeitet-shrinkforge)
 [![Erprobt mit pCloud Drive](https://img.shields.io/badge/Cloud-pCloud%20Drive-17BED0)](#-voraussetzungen)
 [![Geschrieben in Go](https://img.shields.io/badge/Geschrieben%20in-Go-00ADD8?logo=go)](#-selbst-bauen)
@@ -36,7 +38,7 @@ Das Original wird erst angefasst, wenn das Ergebnis fertig, geprüft und sicher 
 - [Was ShrinkForge macht](#-was-shrinkforge-macht)
 - [So arbeitet ShrinkForge](#-so-arbeitet-shrinkforge)
 - [Voraussetzungen](#-voraussetzungen)
-- [Einrichten](#-einrichten)
+- [Einrichten](#-einrichten) (Windows und Linux)
 - [Benutzen](#-benutzen)
 - [Einstellungen](#-einstellungen)
 - [Sicherheit für deine Originale](#-sicherheit-für-deine-originale)
@@ -52,10 +54,13 @@ Das Original wird erst angefasst, wenn das Ergebnis fertig, geprüft und sicher 
 
 ## ✨ Was ShrinkForge macht
 
-ShrinkForge ist für große Video-Sammlungen in einem Cloud-Speicher gedacht, der auf einem Linux-Server als Ordner eingebunden ist (gebaut und erprobt mit **pCloud Drive**). Es wandelt die Videos in das platzsparende Format **H.265** (HEVC, ab Werk) oder **AV1** um und misst dabei für jede Datei selbst nach, wie stark es komprimieren darf, damit das Bild gut bleibt. Das Ergebnis ist meistens nur noch halb so groß oder kleiner.
+ShrinkForge ist für große Video-Sammlungen gedacht: in einem Cloud-Speicher, der als Ordner eingebunden ist (gebaut und erprobt mit **pCloud Drive**), oder in einem ganz normalen Ordner, auf einem Linux-Server, einem Linux-Desktop oder einem Windows-PC. Es wandelt die Videos in das platzsparende Format **H.265** (HEVC, ab Werk) oder **AV1** um und misst dabei für jede Datei selbst nach, wie stark es komprimieren darf, damit das Bild gut bleibt. Das Ergebnis ist meistens nur noch halb so groß oder kleiner.
 
-Bedient wird es ohne Terminal: Dateien oder ganze Ordner mit der Maus auf ein Schreibtisch-Symbol ziehen, fertig.
+Bedient wird es ohne Terminal: Eine Webseite, die nur dieser Rechner öffnen kann, zeigt die Ordner, sagt vorher für jedes Video, was passieren würde, startet, zeigt alles live und hat alle Einstellungen. Ihre Adresse bleibt immer gleich (Lesezeichen setzen). Auf einem Linux-Desktop kann man Dateien auch auf ein Symbol ziehen.
 
+- **Webseite auf Deutsch und Englisch** – Videos auswählen, prüfen, umwandeln, Messungen und Fortschritt live sehen, anhalten, Automatik-Ordner und Zeitplan, alle Einstellungen, das Protokoll. Sie lauscht nur auf diesem Rechner (127.0.0.1) und nur mit ihrem Schlüssel; auf einem Server benutzt man sie über den Remote-Desktop.
+- **Windows und Linux** – unter Windows eine einzige Datei (`shrinkforge-windows-x64.exe` oder ARM64), kein Installer: Doppelklick öffnet die Seite, ffmpeg kommt mit einem Klick. Unter Linux richtet das Einrichtungs-Skript alles ein, ohne sudo.
+- **Prozessor oder NVIDIA-Karte** – ohne Karte rechnen x265 oder SVT-AV1. Mit einer NVIDIA-Karte nimmt ShrinkForge sie von selbst (NVENC: H.265, ab RTX 40 auch AV1), mit den in NVENCForge gemessenen Einstellungen: eigene Qualitätsskala der Karte, Lookahead, B-Frames, AQ, Entpacken und Verkleinern auf der Karte. Qualitätsziel, Ton, Prüfungen und Namen bleiben genau gleich.
 - **Auto-CQ mit VMAF** – an mehreren Stellen jedes Films wird probeweise umgewandelt und mit dem Original verglichen. Gewählt wird die kleinste Datei, die das Qualitätsziel noch hält. Videos unter 1080p werden dafür auf 1080p vergrößert gemessen – so, wie sie im Vollbild aussehen. Seit 0.30.0 liegen die Stellen auf den schwersten Szenen des Films (aus den Paketgrößen gelesen, in Sekunden, ohne Dekodieren; Vorspann, Abspann und Schwarzbilder bleiben außen vor), und verfehlt schon der bessere Anker das Ziel, geht die Suche Stufe für Stufe tiefer, solange jede Stufe noch genug Qualität bringt – beides wie in NVENCForge.
 - **H.265 oder AV1** – ab Werk H.265: das spielen Apple TV 4K, iPhone, Mac, Infuse und AirPlay ohne Umweg. AV1 wird bei gleicher Qualität etwa 10 % kleiner und schneller berechnet (gemessen an einem 1080p-Testclip), spielt aber längst nicht überall (das Apple TV 4K etwa zeigt dann nur Ton). Umgeschaltet wird mit einem Klick, siehe [Benutzen](#-benutzen).
 - **AV1 nachträglich nach H.265** – AV1-Videos, die du aufs Symbol ziehst, werden immer H.265, ohne Lücke: auch kurze Clips, Halbbilder und AV1-Dateien in einem `output`-Ordner. Dabei gilt ein strengeres Qualitätsziel (VMAF 96, Perzentil 93), und das Bild wird höchstens 40 % größer als das AV1 (einstellbar). Der Befehl `av1nachhevc` macht das für einen ganzen Ordner an Ort und Stelle. Mit `codec=av1` geht es andersherum: H.265 wird dann immer AV1. Gemessen an einem schlanken 1080p-AV1-Testclip (1,9 Mbit/s): 30 % größer ergibt VMAF-Mittel 95,7 gegen das AV1, 62 % größer 96,6; fettere AV1 werden oft kaum größer.
@@ -66,12 +71,12 @@ Bedient wird es ohne Terminal: Dateien oder ganze Ordner mit der Maus auf ein Sc
 - **Dolby Vision wird HDR10** – Profil 7 und 8 haben eine HDR10-Grundschicht, daraus wird ein HDR10-Video (mit Zeile im Protokoll). Profil 5 hat keine, solche Dateien überspringt ShrinkForge ganz, das Original bleibt, wie es ist.
 - **MP4 oder MKV** – ab Werk MP4, das iPhone und andere Apple-Geräte ohne Zusatz-App abspielen (H.265 mit der Kennung `hvc1`, die Apple verlangt); auf Knopfdruck MKV. Ton: vorn AAC Stereo als Standardspur (aus Surround dialogfreundlich gemischt), bei Surround danach AAC 5.1, dann alle Originalspuren; beide AAC-Spuren entstehen aus der deutschen Spur (`tonSprache`), sonst aus der ersten. Seit 0.27.0 wird alles MP4: DTS-, TrueHD-, Opus- und FLAC-Ton ist dort nur als AAC da, Bild-Untertitel (PGS, VobSub) kommen als Datei daneben (`Film.h265.ger.sup`, Infuse und VLC laden sie), Schriften entfallen. Untertitel schalten sich nie von selbst ein, außer erzwungene. Schon fertige MKV macht der Befehl `mkv2mp4` nachträglich zu MP4, das Bild bleibt dabei bitgleich.
 - **Prüfkette** – Größe, Spieldauer, Bildanzahl, Ton- und Untertitelspuren werden mit dem Original verglichen; auf Wunsch wird jedes Ergebnis komplett durchgelesen.
-- **Abbrechen ist vorgesehen**: Fenster zu oder Strg+C, Halbfertiges wird weggeräumt, das Original fasst ShrinkForge dabei nicht an, Fertiges bleibt fertig.
+- **Abbrechen ist vorgesehen**: *Anhalten* auf der Seite, Fenster zu oder Strg+C, Halbfertiges wird weggeräumt, das Original fasst ShrinkForge dabei nicht an, Fertiges bleibt fertig.
 - **Nächste Datei vorab holen** – während ein Film umgewandelt wird, kommt der nächste schon aus der Cloud (spart etwa 3 Minuten je Film).
 - **Übersicht wie bei NVENCForge** – Fortschritt, Tempo, Restzeit und erwartete Größe; die Zeitschätzung lernt aus den letzten Filmen.
 - **Automatik und Zeitplan** – einen festen Ordner abarbeiten, auf Wunsch alle 30 Minuten von selbst, ganz ohne Fenster.
 - **Bilanz und Protokoll** – was dieser Lauf und alle Läufe zusammen gespart haben; ein Protokoll je Tag.
-- **Du hast Vorrang** – ffmpeg rechnet und liest nur, wenn sonst niemand etwas braucht, auch gegenüber einer RDP- oder SSH-Sitzung. Arbeitest du am Rechner, tritt ShrinkForge zurück (gemessen: unter 5 % statt fast alle Kerne); machst du nichts, rechnet es mit voller Kraft. Ganz ohne root.
+- **Du hast Vorrang** – ffmpeg rechnet und liest nur, wenn sonst niemand etwas braucht, auch gegenüber einer RDP- oder SSH-Sitzung. Arbeitest du am Rechner, tritt ShrinkForge zurück (unter Linux gemessen: unter 5 % statt fast alle Kerne); machst du nichts, rechnet es mit voller Kraft. Ganz ohne root. Unter Windows läuft jedes ffmpeg mit der niedrigsten Priorität.
 
 ## 🔄 So arbeitet ShrinkForge
 
@@ -113,14 +118,25 @@ Der Name des Ergebnisses wird dabei aufgeräumt: Leer- und Sonderzeichen werden 
 
 ## 📋 Voraussetzungen
 
-- **Linux** auf x86_64 (normale PCs und Server) oder aarch64 (ARM). Die ARM-Fassung wird mitgebaut, ist aber noch nicht auf echter ARM-Hardware erprobt.
+- **Linux** auf x86_64 (normale PCs und Server) oder aarch64 (ARM), oder **Windows** 10/11 auf x64 oder ARM64. Die ARM-Fassungen werden mitgebaut, sind aber noch nicht auf echter ARM-Hardware erprobt.
 - Ein Cloud-Speicher, der als Ordner eingebunden ist – erprobt mit **pCloud Drive**. Ein ganz normaler Ordner funktioniert genauso.
-- Für die Schreibtisch-Symbole ein Desktop wie **XFCE** (dort erprobt). Ohne Desktop geht alles auch im Terminal.
-- `curl` oder `wget`, `tar` und `xz` für die Einrichtung. **Kein sudo, keine Paketinstallation:** ffmpeg (mit libvmaf, x265 und SVT-AV1) lädt das Einrichtungs-Skript selbst von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Das ffmpeg aus den Ubuntu-Paketquellen taugt nicht, ihm fehlt libvmaf.
-- **Geduld:** Ohne Grafikkarte ist das echte Arbeit. Gemessen auf 4 Kernen an 1080p mit 30 Bildern/s: H.265 (`superfast`) rechnet 1,3-mal so schnell wie Echtzeit (mit 8 Bit 1,5-mal), AV1 (preset 9) 2,15-mal. Dazu kommen einige Minuten für die Qualitätsmessung je Film. Eine Grafikkarte von Nvidia nimmt ShrinkForge von selbst (NVENC, seit 0.29.0 für H.265 und ab RTX 40 auch für AV1), wenn ffmpeg sie benutzen kann, mit den in NVENCForge gemessenen Einstellungen: eigene Qualitätsskala der Karte, Lookahead, B-Frames, AQ und Entpacken auf der Karte, seit 0.30.0 auch Verkleinern auf der Karte. Qualitätsziel, Ton, Prüfungen und Namen bleiben genau wie ohne Karte.
-- Programm, Einstellungsdatei und Anleitung sind **deutsch**.
+- Ein Browser für die Seite (jeder aktuelle). Unter Linux für die Schreibtisch-Symbole ein Desktop wie **XFCE** (dort erprobt); ohne Desktop geht alles auch im Terminal.
+- Linux: `curl` oder `wget`, `tar` und `xz` für die Einrichtung. **Kein sudo, keine Paketinstallation:** ffmpeg (mit libvmaf, x265 und SVT-AV1) lädt das Einrichtungs-Skript selbst von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Das ffmpeg aus den Ubuntu-Paketquellen taugt nicht, ihm fehlt libvmaf. Windows: nichts; ffmpeg 9.0.2 von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) holt die Seite mit einem Klick (fest über Größe und SHA-256, rund 260 MB).
+- **Wahlweise eine NVIDIA-Grafikkarte** mit aktuellem Treiber. ShrinkForge findet sie selbst und nimmt den Prozessor, wenn sie fehlt oder sich verweigert.
+- **Geduld** ohne Karte: gemessen auf 4 Kernen an 1080p mit 30 Bildern/s rechnet H.265 (`superfast`) 1,3-mal so schnell wie Echtzeit (mit 8 Bit 1,5-mal), AV1 (preset 9) 2,15-mal. Dazu kommen einige Minuten für die Qualitätsmessung je Film. Mit einer NVIDIA-Karte geht es um ein Vielfaches schneller.
+- Die Seite spricht **Deutsch und Englisch** (oben rechts umschalten). Terminal, Einstellungsdatei und Anleitung sind deutsch.
 
 ## 📦 Einrichten
+
+### Windows
+
+1. `shrinkforge-windows-x64.exe` vom [neuesten Release](https://github.com/burnersen/ShrinkForge/releases/latest) laden (auf einem ARM-PC `shrinkforge-windows-arm64.exe`), nach Belieben in `shrinkforge.exe` umbenennen und in einen Ordner deiner Wahl legen.
+2. Doppelklick. Die Seite öffnet sich im Browser. Windows SmartScreen warnt beim ersten Mal vielleicht, weil das Programm nicht signiert ist: *Weitere Informationen* → *Trotzdem ausführen*.
+3. Auf der Seite einmal *ffmpeg laden* klicken. Fertig.
+
+Einstellungen, Protokoll und ffmpeg liegen in `C:\Users\NAME\shrinkforge\`. Ein zweiter Doppelklick öffnet die Seite wieder; *Beenden* oben rechts beendet ShrinkForge. Aktualisieren: die exe ersetzen.
+
+### Linux
 
 Im Terminal – als normaler Benutzer, **nicht** mit sudo:
 
@@ -136,15 +152,31 @@ Das Paket enthält das Einrichtungs-Skript, die Anleitung und das Programm für 
 
 - kopiert ShrinkForge nach `~/shrinkforge/` (eine vorhandene Fassung bleibt als `shrinkforge.vorher` erhalten),
 - lädt ffmpeg und ffprobe nach `~/shrinkforge/tools/` (rund 140 MB, bevorzugt Fassung 8.1, mit der die Qualitätswerte gemessen wurden),
-- legt die Einstellungsdatei `~/shrinkforge/shrinkforge.ini` und vier Schreibtisch-Symbole an (gleich als vertrauenswürdig markiert),
+- legt die Einstellungsdatei `~/shrinkforge/shrinkforge.ini` und fünf Schreibtisch-Symbole an (gleich als vertrauenswürdig markiert), darunter **ShrinkForge: Oberfläche** für die Seite,
 - legt die Anleitung auf den Schreibtisch und macht `shrinkforge`, `mkv2mp4` und `av1nachhevc` im Terminal aufrufbar.
 
 Mehrmals ausführen schadet nicht, die Einstellungen bleiben erhalten. **Aktualisieren** geht genauso. Was sich in welcher Fassung geändert hat, steht bei den [Releases](https://github.com/burnersen/ShrinkForge/releases).
 
 ## 🚀 Benutzen
 
+### Die Seite
+
+Gestartet wird sie mit Doppelklick auf die exe (Windows), dem Symbol **ShrinkForge: Oberfläche** (Linux) oder `shrinkforge -oberflaeche`. Sie hat vier Reiter:
+
+| Reiter | Wozu |
+|---|---|
+| **Umwandeln** | Durch die Ordner des Rechners blättern, Videos oder ganze Ordner anhaken, *Prüfen* zeigt für jedes Video, ob es umgewandelt, nur umgepackt wird oder bleibt, und warum. *Umwandeln starten* legt los; die Karte oben zeigt Datei, Schritt, Messungen (CRF und VMAF), Fortschritt, Tempo, Restzeit und das Ergebnis jeder Datei. *Anhalten* beendet den Lauf sauber. |
+| **Automatik** | Die Ordner, die die Automatik abarbeitet, ein Knopf für jetzt sofort, und der Zeitplan (alle 30 Minuten von selbst: unter Linux systemd, unter Windows die Aufgabenplanung). |
+| **Einstellungen** | Die wichtigsten Einstellungen mit Erklärung, alles Weitere unter *Für Fortgeschrittene*, jeder Wert mit *Standard*. Darunter die Adresse der Seite. |
+| **Protokoll** | Das Protokoll von heute, auch das des Zeitplans. |
+
+Die Adresse ist fest (`http://127.0.0.1:47850/?t=SCHLÜSSEL`, der erste freie Port ab 47850, damit nichts mit CryptBridge-v2 oder Caddy kollidiert) und steht in `~/shrinkforge/oberflaeche.json`. `shrinkforge -adresse` zeigt sie, auf der Seite lassen sich Port und Schlüssel ändern. Die Seite lauscht nur auf diesem Rechner; wer die Adresse mit Schlüssel kennt, kann ShrinkForge dort bedienen.
+
+### Schreibtisch-Symbole (Linux)
+
 | Schreibtisch-Symbol | Wozu |
 |---|---|
+| **ShrinkForge: Oberfläche** | Öffnet die Seite. |
 | **ShrinkForge: Dateien umwandeln** | Videos oder ganze Ordner mit der Maus daraufziehen. Ein Fenster zeigt die Übersicht; am Ende steht, wo jede Datei liegt, und die Bilanz. |
 | **ShrinkForge: Automatik** | Arbeitet immer denselben Ordner ab. Beim ersten Mal fragt es, welcher Ordner das sein soll. |
 | **ShrinkForge: Protokoll ansehen** | Zeigt, was gerade passiert – auch wenn der Zeitplan ohne Fenster arbeitet. |
@@ -154,6 +186,8 @@ Alles geht auch im Terminal:
 
 | Aufruf | Wirkung |
 |---|---|
+| `shrinkforge -oberflaeche` | die Seite starten und im Browser öffnen |
+| `shrinkforge -adresse` | die Adresse der Seite zeigen (`-adresse neu`: neuer Schlüssel) |
 | `shrinkforge DATEI_ODER_ORDNER` | umwandeln |
 | `shrinkforge -automatik` | den eingestellten Ordner abarbeiten |
 | `shrinkforge -bericht ORDNER` | nur anzeigen, was zu tun wäre und wie viel Platz es bringt |
@@ -168,13 +202,13 @@ Alles geht auch im Terminal:
 | `shrinkforge -starter` | die Schreibtisch-Symbole neu anlegen |
 | `shrinkforge -hilfe` | alle Möglichkeiten |
 
-Immer nur ein ShrinkForge rechnet gleichzeitig. Zieht man während eines Laufs weitere Dateien auf das Symbol, wartet das zweite Fenster und macht danach von selbst weiter.
+Immer nur ein ShrinkForge rechnet gleichzeitig. Zieht man während eines Laufs weitere Dateien auf das Symbol, wartet das zweite Fenster und macht danach von selbst weiter. Unter Windows gehen die Aufrufe auch in einem Terminal (`shrinkforge.exe -bericht D:\Filme`); die Eingabezeile kommt sofort wieder, die Ausgabe folgt trotzdem.
 
 Die [Anleitung](ShrinkForge-Installer/ANLEITUNG.txt) erklärt alles Schritt für Schritt – auch, was bei Meldungen wie „übersprungen" oder „zu wenig Platz" zu tun ist.
 
 ## 🔧 Einstellungen
 
-Die Einstellungen stehen in `~/shrinkforge/shrinkforge.ini`; jeder Eintrag ist dort erklärt. Die wichtigsten:
+Die Einstellungen stehen in `~/shrinkforge/shrinkforge.ini` (Windows: `C:\Users\NAME\shrinkforge\shrinkforge.ini`); jeder Eintrag ist dort erklärt. Die Seite zeigt sie alle unter *Einstellungen*. Die wichtigsten:
 
 | Eintrag | Ab Werk | Bedeutung |
 |---|---|---|
@@ -241,17 +275,25 @@ $env:GOARCH = "arm64"; go build -trimpath -ldflags="-s -w" -o ../ShrinkForge-Ins
 Remove-Item Env:GOOS, Env:GOARCH   # sonst baut und testet dieses Fenster weiter für Linux
 ```
 
-Danach ist der Ordner `ShrinkForge-Installer/` ein vollständiges Einrichtungspaket.
+Danach ist der Ordner `ShrinkForge-Installer/` ein vollständiges Einrichtungspaket. Die Windows-Programme (`-H windowsgui`: ohne eigenes Konsolenfenster):
+
+```bash
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H windowsgui" -o ../shrinkforge-windows-x64.exe .
+GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w -H windowsgui" -o ../shrinkforge-windows-arm64.exe .
+```
 
 Die Tests mit echtem ffmpeg laufen nur, wenn `SHRINKFORGE_TEST_FFMPEG` und `SHRINKFORGE_TEST_FFPROBE` auf ein passendes ffmpeg und ffprobe zeigen (mit libvmaf, x265 und SVT-AV1); sonst werden sie übersprungen.
 
-**Neue Fassung veröffentlichen:** `appVersion` in `shrinkforge/main.go` erhöhen, committen und ein annotiertes Tag `vX.Y.Z` hochladen. Der Release-Workflow prüft, ob Tag und `appVersion` zusammenpassen, baut beide Programme, schnürt das Paket und veröffentlicht es. Die Nachricht des Tags wird zum Release-Text.
+**Neue Fassung veröffentlichen:** `appVersion` in `shrinkforge/main.go` erhöhen und `.github/release-notes/vX.Y.Z.md` schreiben; ist das auf `main`, legt der Workflow *Freigabe* das Tag an (seine Nachricht wird der Release-Text), und der Release-Workflow prüft, ob Tag und `appVersion` zusammenpassen, baut das Linux-Paket und die Windows-Programme und veröffentlicht sie. Ein annotiertes Tag `vX.Y.Z` von Hand hochladen geht auch.
 
 ## 📁 Aufbau des Quelltexts
 
 | Datei | Aufgabe |
 |---|---|
 | `main.go` | Aufrufe, Ablauf eines Laufs, Hilfe |
+| `oberflaeche/` | Die Webseite, ein eigenes Paket: Server, Schlüssel und Adresse (`adresse.go`), ein Lauf als eigener Prozess `shrinkforge -json` (`lauf.go`), Ordner (`ordner.go`), die Seite selbst (`web/`, Deutsch und Englisch). Es kennt nur die Schnittstelle `Anbindung` |
+| `anbindung.go`, `oberflaeche_start.go`, `ereignisse.go` | Die Seite des Programms: Einstellungen, Prüfen, Lauf, Protokoll, Zeitplan; Start der Seite; die Ereignisse eines Laufs (`-json`) |
+| `system_*.go`, `werkzeuge.go`, `aufgabe.go` | Windows: kein Konsolenfenster, Fehlerfenster, Browser öffnen, freier Platz; ffmpeg auf Klick (fest gepinnt); der Zeitplan in der Aufgabenplanung |
 | `kern/` | Der Kern des Umwandelns, ein eigenes Paket, das auch [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) nutzt, damit er an einer Stelle gepflegt wird: Einstellungen (`einstellungen.go`), die Entscheidung je Datei (`kandidat.go`, `entscheidung.go`) und der Weg einer Datei, die auf der lokalen Platte liegt: messen, umwandeln oder umpacken, prüfen (`ablauf.go`) |
 | `namen/` | Die Regeln der Ergebnisnamen (ein eigenes Paket, das auch [CryptBridge-v2](https://github.com/burnersen/cryptbridge-v2) nutzt, damit sie an einer Stelle gepflegt werden) |
 | `schlange.go` | Warteschlange der Dateien, auch für mehrere gleichzeitig |
@@ -269,7 +311,7 @@ Die Tests mit echtem ffmpeg laufen nur, wenn `SHRINKFORGE_TEST_FFMPEG` und `SHRI
 | `bilanz.go`, `queue.go`, `protokoll.go` | Bilanz, Gedächtnis zwischen den Läufen, Tagesprotokoll |
 | `config.go` | Die Einstellungsdatei mit ihren Erklärungen |
 | `bedienung.go`, `starter.go` | Bedienung ohne Technikkenntnisse, Schreibtisch-Symbole |
-| `sperre_*.go`, `zeitplan.go`, `platz_*.go` | Nur ein Lauf gleichzeitig, Zeitplan (systemd-Benutzerdienst), freier Platz |
+| `sperre_*.go`, `zeitplan.go`, `platz_*.go` | Nur ein Lauf gleichzeitig (Linux und Windows), Zeitplan (systemd-Benutzerdienst), freier Platz |
 | `ShrinkForge-Installer/` | Einrichtungs-Skript und Anleitung |
 
 Die Kommentare im Quelltext sind deutsch und erklären vor allem das *Warum* – oft mit den Messungen, auf denen eine Entscheidung beruht.
@@ -283,7 +325,7 @@ ShrinkForge ist freie Software unter der [GNU General Public License, Version 3]
 - **Kostenlos:** ShrinkForge ist und bleibt kostenlos. Die offizielle Quelle ist [github.com/burnersen/ShrinkForge](https://github.com/burnersen/ShrinkForge) – wer Geld für ShrinkForge verlangt, verkauft dir, was es hier gratis gibt.
 - **Eigene Lizenz für Firmen:** Wer ShrinkForge in ein Produkt einbauen möchte, das nicht unter der GPLv3 stehen soll, kann beim Autor eine eigene Lizenz anfragen – einfach ein [Issue eröffnen](https://github.com/burnersen/ShrinkForge/issues).
 
-**Worauf ShrinkForge aufbaut:** Umgewandelt wird mit [FFmpeg](https://ffmpeg.org/) (GPL) samt x265, SVT-AV1 und libvmaf. FFmpeg ist nicht Teil dieses Repos – das Einrichtungs-Skript lädt die fertigen Builds von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Diese stehen unter ihren eigenen Lizenzen; die Lizenz oben gilt für den Code in diesem Repository.
+**Worauf ShrinkForge aufbaut:** Umgewandelt wird mit [FFmpeg](https://ffmpeg.org/) (GPL) samt x265, SVT-AV1 und libvmaf. FFmpeg ist nicht Teil dieses Repos – unter Linux lädt das Einrichtungs-Skript die fertigen Builds von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), unter Windows holt die Seite den Build von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/). Diese stehen unter ihren eigenen Lizenzen; die Lizenz oben gilt für den Code in diesem Repository.
 
 ---
 

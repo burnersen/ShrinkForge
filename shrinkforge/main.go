@@ -37,7 +37,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "0.32.0"
+const appVersion = "1.0.0"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
