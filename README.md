@@ -9,6 +9,9 @@
 **Pick videos in a simple web page (or drag them onto a desktop icon) – ShrinkForge measures the quality, converts, checks the result and files it neatly.**
 The original is only touched once the result is finished, checked and safely back in the cloud.
 
+<p align="center"><img src="screenshots/01-check.png" alt="Check: what each video will save" width="720"></p>
+<p align="center"><img src="screenshots/02-converting.png" alt="Converting: ShrinkForge measures the quality first" width="720"></p>
+
 *⚙️ The lean little brother of [NVENCForge](https://github.com/burnersen/NVENCForge): same idea, same folder logic, same kind of settings file – but it runs on Linux and Windows, on a server or at home, and computes with the processor (x265, SVT-AV1) or, when there is one, with an NVIDIA card (NVENC, with the settings measured in NVENCForge).*
 
 [![CI](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml/badge.svg)](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml)

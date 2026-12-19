@@ -9,6 +9,9 @@
 **Videos auf einer einfachen Webseite auswählen (oder auf ein Schreibtisch-Symbol ziehen) – ShrinkForge misst die Qualität, wandelt um, prüft das Ergebnis und legt es ordentlich ab.**
 Das Original wird erst angefasst, wenn das Ergebnis fertig, geprüft und sicher in der Cloud liegt.
 
+<p align="center"><img src="screenshots/01-check.png" alt="Prüfen: was jedes Video spart" width="720"></p>
+<p align="center"><img src="screenshots/02-converting.png" alt="Umwandeln: ShrinkForge misst zuerst die Qualität" width="720"></p>
+
 *⚙️ Der schlanke kleine Bruder von [NVENCForge](https://github.com/burnersen/NVENCForge): gleiche Idee, gleiche Ordner-Logik, gleiche Art von Einstellungsdatei – läuft aber unter Linux und Windows, auf dem Server und zu Hause, und rechnet mit dem Prozessor (x265, SVT-AV1) oder, wenn eine da ist, mit einer NVIDIA-Karte (NVENC, mit den in NVENCForge gemessenen Einstellungen).*
 
 [![CI](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml/badge.svg)](https://github.com/burnersen/ShrinkForge/actions/workflows/ci.yml)
