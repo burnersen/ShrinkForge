@@ -44,6 +44,7 @@ Built for large video collections in a mounted cloud drive (tested with **pCloud
 - **MP4 by default that iPhone, Apple TV and co. play directly**, MKV at the push of a button. Dolby Vision becomes HDR10, interlaced becomes progressive.
 - **Safe for your originals:** the original only moves to `originals/` once the result is finished, checked and uploaded.
 - **Runs in the background:** watch folder with schedule, the next file is fetched ahead, and when you work on the machine, ShrinkForge steps back.
+- **Repairs videos:** finds why one stutters or why picture and sound drift apart, and fixes it without converting and without loss, one by one, for whole folders or by itself when converting.
 - **Extras:** DaVinci Resolve mode, split and join, profiles, shut down after the run.
 
 ## 📋 Requirements

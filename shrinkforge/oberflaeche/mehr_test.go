@@ -271,3 +271,39 @@ func TestMessenStartetAnalyse(t *testing.T) {
 	}
 	t.Fatal("nicht gestartet")
 }
+
+// Der Reiter Reparieren (seit 1.6.0): eine Datei je Prüfung, der Lauf bekommt
+// nur, was angehakt und ein Video ist, und kein fremdes Wort in den Namen.
+func TestReparierenSchnittstelle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x") }}
+	s, _ := testServer(t, a)
+	for pfad, soll := range map[string]string{"/a/film.mkv": `{"funde":[]}`, "/a/kaputt.mkv": `{"funde":[],"unlesbar":true}`} {
+		w := anfrage(t, s, "POST", "/api/reparieren/pruefen", `{"pfad":"`+pfad+`"}`, mitSeite)
+		if w.Code != 200 || strings.TrimSpace(w.Body.String()) != soll {
+			t.Errorf("%s: %d %s", pfad, w.Code, w.Body)
+		}
+	}
+	for _, pfad := range []string{"/a/notiz.txt", "film.mkv", ""} {
+		if w := anfrage(t, s, "POST", "/api/reparieren/pruefen", `{"pfad":"`+pfad+`"}`, mitSeite); w.Code != 400 {
+			t.Errorf("%q geprüft: %d", pfad, w.Code)
+		}
+	}
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", `{"dateien":[{"pfad":"/a/film.mkv","fehler":[]},{"pfad":"/a/x.txt","fehler":["order"]}]}`, mitSeite); w.Code != 400 {
+		t.Errorf("nichts angehakt: %d", w.Code)
+	}
+	start := `{"dateien":[{"pfad":"/a/film.mkv","fehler":["order"]},{"pfad":"/a/x.txt","fehler":["order"]}],"ersetzen":true,"wort":"../weg"}`
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", start, mitSeite); w.Code != 200 {
+		t.Fatalf("Start: %d %s", w.Code, w.Body)
+	}
+	if r := a.reparatur; len(r.Dateien) != 1 || r.Dateien[0].Pfad != "/a/film.mkv" || !r.Ersetzen || r.Wort != "repariert" {
+		t.Errorf("Auswahl %+v", r)
+	}
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", start, mitSeite); w.Code != 409 {
+		t.Errorf("zweiter Lauf: %d", w.Code)
+	}
+	s.laeufe.Anhalten()
+	warteAufEnde(t, s.laeufe)
+}

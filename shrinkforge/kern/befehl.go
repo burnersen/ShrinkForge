@@ -13,8 +13,12 @@ package kern
 // Konsolenfenster und mit niedrigster Priorität (befehl_windows.go).
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"os/exec"
+	"sync"
+	"time"
 )
 
 // BefehlAnpassen wird vor dem Start jedes Kindprozesses gerufen, nil heisst
@@ -53,6 +57,46 @@ func starten(b *exec.Cmd) error {
 		BefehlGestartet(b)
 	}
 	return nil
+}
+
+// BefehlLesen (seit 1.6.0) führt einen langen Lauf aus und reicht jede Zeile
+// weiter, die er schreibt; fehlerausgabe sagt, woher sie kommt. zeile wird
+// nie zweimal zugleich gerufen. Für Programme, die mit den Werkzeugen des
+// Kerns eigene Arbeit tun (Paket repair).
+func BefehlLesen(ctx context.Context, programm string, args []string, zeile func(fehlerausgabe bool, text string)) error {
+	b := schonenderBefehl(ctx, programm, args...)
+	b.WaitDelay = 10 * time.Second
+	aus, err := b.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	fehler, err := b.StderrPipe()
+	if err != nil {
+		return err
+	}
+	if err := starten(b); err != nil {
+		return err
+	}
+	var mu sync.Mutex
+	var beide sync.WaitGroup
+	lesen := func(r io.Reader, fehlerausgabe bool) {
+		defer beide.Done()
+		leser := bufio.NewScanner(r)
+		leser.Buffer(make([]byte, 64<<10), 16<<20)
+		for leser.Scan() {
+			mu.Lock()
+			zeile(fehlerausgabe, leser.Text())
+			mu.Unlock()
+		}
+		// Eine übergrosse Zeile beendet das Lesen; der Rest muss trotzdem
+		// abfliessen, sonst wartet das Kind ewig.
+		_, _ = io.Copy(io.Discard, r)
+	}
+	beide.Add(2)
+	go lesen(aus, false)
+	go lesen(fehler, true)
+	beide.Wait()
+	return b.Wait()
 }
 
 // laufen ist starten und warten, wie exec.Cmd.Run.

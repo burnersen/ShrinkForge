@@ -11,6 +11,7 @@
 <script src="app.js" defer></script>
 <script src="umwandeln.js" defer></script>
 <script src="davinci.js" defer></script>
+<script src="reparieren.js" defer></script>
 <script src="automatik.js" defer></script>
 <script src="einstellungen.js" defer></script>
 <script src="update.js" defer></script>
@@ -21,6 +22,7 @@
   <div class="marke"><img src="icon.svg" alt=""><b>ShrinkForge</b></div>
   <nav class="reiter" id="reiter">
     <button data-reiter="umwandeln" class="an"><span data-t="Umwandeln"></span><span id="reiterProzent" class="prozent"></span></button>
+    <button data-reiter="reparieren" data-t="Reparieren"></button>
     <button data-reiter="davinci" data-t="DaVinci · Split · Join"></button>
     <button data-reiter="automatik" data-t="Automatik"></button>
     <button data-reiter="einstellungen" data-t="Einstellungen"></button>
@@ -107,6 +109,36 @@
       <pre id="laufZeilen" class="zeilen"></pre>
     </details>
   </div>
+
+  <section id="s-reparieren" class="seite" hidden>
+    <div id="laufPlatzReparieren" class="platz"></div>
+    <div class="karte">
+      <h2 data-t="Videos reparieren"></h2>
+      <p class="leise" data-t="Sucht in Videos nach Fehlern, zum Beispiel Ruckeln oder wenn Bild und Ton auseinanderlaufen, und repariert sie ohne Umwandeln. An der Qualität geht nichts verloren, und es geht schnell. Beim Umwandeln passiert das von selbst."></p>
+    </div>
+    <div class="spalten">
+      <div class="karte">
+        <div class="zeile"><h2 data-t="Videos auswählen"></h2></div>
+        <div id="repBrowser"></div>
+      </div>
+      <div class="stapel">
+        <div class="karte">
+          <div class="zeile">
+            <h2 data-t="Ausgewählt"></h2><span class="wachsen"></span><span id="repZahl" class="leise"></span>
+            <button id="repLeeren" class="klein" data-t="Leeren"></button>
+          </div>
+          <p id="repLeer" class="leise" data-t="Links Videos oder Ordner ankreuzen oder hierher ziehen."></p>
+          <div class="schlange-rahmen"><table class="schlange"><tbody id="repListe"></tbody></table></div>
+          <div class="zeile knoepfe">
+            <button id="repPruefen"></button>
+            <button id="repStarten"></button>
+          </div>
+          <label class="schalter"><input type="checkbox" id="repErsetzen"> <span data-t="Das Original in den Ordner originals verschieben, das reparierte Video bekommt seinen Namen"></span></label>
+          <p class="leise klein" data-t="Ohne den Haken bleibt alles, wie es ist: Das reparierte Video liegt als neue Datei daneben."></p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section id="s-davinci" class="seite" hidden>
     <div id="laufPlatzDavinci" class="platz"></div>

@@ -132,6 +132,11 @@ type EncodeAuftrag struct {
 	KarteVerkleinern string
 	BildAufKarte     bool
 
+	// FesteBildrate (seit 1.6.0, dopplung.go): Der Filter gibt gleichmässige
+	// Bilder in seinem eigenen Takt aus; die Zeitbasis der Quelle passt dann
+	// nicht mehr (FFmpeg 6 blieb damit hängen).
+	FesteBildrate bool
+
 	// Rückfall-Kaskade (seit 0.31.0, Kodieren): OhneUntertitel lässt
 	// Untertitel und Anhänge weg, NurAACTon die kopierten Originaltöne.
 	// Hinweis (darf fehlen) erfährt, welche Stufe gerade läuft.
@@ -286,7 +291,9 @@ func EncodeArgumente(auftrag EncodeAuftrag, e Einstellungen) []string {
 		}
 		args = append(args, video...)
 		args = append(args, auftrag.Farbangaben...)
-		args = append(args, "-enc_time_base:v", zeitbasisDerQuelle)
+		if !auftrag.FesteBildrate {
+			args = append(args, "-enc_time_base:v", zeitbasisDerQuelle)
+		}
 		bildCodec = e.Codec
 	}
 	// H.265 in MP4 braucht die Apple-Kennung hvc1 — mit hev1 spielen iPhone,

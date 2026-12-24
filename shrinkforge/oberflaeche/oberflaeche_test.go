@@ -36,6 +36,7 @@ type scheinAnbindung struct {
 	aus         chan struct{}
 	davinciArgs []string
 	bilanzWeg   bool
+	reparatur   ReparaturWahl
 }
 
 func (a *scheinAnbindung) Version() string           { return "9.9.9" }
@@ -98,6 +99,16 @@ func (a *scheinAnbindung) Spuren(_ context.Context, pfad string) (davinci.Datei,
 }
 func (a *scheinAnbindung) DavinciBefehl(art string, pfade []string, wahl map[string]davinci.Wahl) (*exec.Cmd, error) {
 	a.davinciArgs = append([]string{art}, pfade...)
+	return a.befehl(), nil
+}
+func (a *scheinAnbindung) FehlerSuchen(_ context.Context, pfad string) (Befund, error) {
+	if strings.Contains(pfad, "kaputt") {
+		return Befund{Unlesbar: true}, nil
+	}
+	return Befund{}, nil
+}
+func (a *scheinAnbindung) ReparierenBefehl(wahl ReparaturWahl) (*exec.Cmd, error) {
+	a.reparatur = wahl
 	return a.befehl(), nil
 }
 func (a *scheinAnbindung) Reiniger() string            { return "werbung\n" }

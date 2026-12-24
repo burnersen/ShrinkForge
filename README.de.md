@@ -46,6 +46,7 @@ Gedacht für große Video-Sammlungen in einem eingebundenen Cloud-Speicher (erpr
 - **Ab Werk MP4, das iPhone, Apple TV und Co. direkt abspielen**, auf Knopfdruck MKV. Dolby Vision wird HDR10, Halbbilder werden Vollbilder.
 - **Sicher für deine Originale:** Das Original wandert erst nach `originals/`, wenn das Ergebnis fertig, geprüft und hochgeladen ist.
 - **Läuft im Hintergrund:** Automatik-Ordner mit Zeitplan, nächste Datei wird vorab geholt, und arbeitest du am Rechner, tritt ShrinkForge zurück.
+- **Repariert Videos:** findet, warum eins ruckelt oder Bild und Ton auseinanderlaufen, und behebt es ohne Umwandeln und ohne Verlust, einzeln, für ganze Ordner oder beim Umwandeln von selbst.
 - **Extras:** DaVinci-Resolve-Modus, Split und Join, Profile, Herunterfahren nach dem Lauf.
 
 ## 📋 Voraussetzungen

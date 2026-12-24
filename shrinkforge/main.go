@@ -37,7 +37,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "1.5.0"
+const appVersion = "1.6.0"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
@@ -82,7 +82,9 @@ func starten() error {
 	ausgabe := flag.Bool("ausgabe", false, "Bildformat und Behaelter abfragen und festlegen")
 	av1NachHEVC := flag.Bool("av1nachhevc", false, "alle AV1-Videos im aktuellen Ordner nach H.265 umwandeln")
 	davinciArt := flag.String("davinci", "", "zerlegen oder zusammen: Videos fuer DaVinci Resolve auseinandernehmen oder wieder zusammenfuegen; split oder join: dasselbe verlustfrei 1:1")
-	davinciWahl := flag.String("wahl", "", "mit -davinci zerlegen/split: JSON-Datei mit den Spuren je Video (von der Oberflaeche)")
+	davinciWahl := flag.String("wahl", "", "mit -davinci zerlegen/split oder -reparieren: JSON-Datei mit der Auswahl (von der Oberflaeche)")
+	reparieren := flag.Bool("reparieren", false, "Videos auf Fehler pruefen und verlustfrei reparieren, neben das Original; mit -bericht nur pruefen")
+	ersetzen := flag.Bool("ersetzen", false, "mit -reparieren: das Original in den originals-Ordner, die reparierte Datei an seinen Platz")
 	hilfe := flag.Bool("hilfe", false, "Erklaerung der Aufrufe")
 	flag.BoolVar(&jsonModus, "json", false, "Ereignisse fuer die Oberflaeche ausgeben, Stopp ueber die Eingabe")
 	iniPfad := flag.String("ini", standardINIPfad(), "Pfad zur Einstellungsdatei")
@@ -190,6 +192,11 @@ func starten() error {
 		ctx, aufhoeren := laufKontext()
 		defer aufhoeren()
 		return davinciStarten(ctx, *davinciArt, langeArgumente(flag.Args()), *davinciWahl, *iniPfad, e)
+	}
+	if *reparieren {
+		ctx, aufhoeren := laufKontext()
+		defer aufhoeren()
+		return reparierenStarten(ctx, langeArgumente(flag.Args()), *davinciWahl, *ersetzen, *bericht, e)
 	}
 
 	switch *zeitplan {
@@ -625,6 +632,9 @@ func ergebnisWerte(eintrag Eintrag) map[string]any {
 	}
 	if eintrag.Status != StatusErledigt && eintrag.Status != StatusUmgepackt {
 		w["grund"] = eintrag.Meldung
+	}
+	if len(eintrag.Repariert) > 0 {
+		w["repariert"] = eintrag.Repariert
 	}
 	return w
 }
@@ -1118,6 +1128,16 @@ AUFRUFE IM TERMINAL
                                  ShrinkForge-Lauf. Vorn kommt eine AAC-Spur
                                  dazu. Was MP4 nicht verlustfrei aufnimmt
                                  (DTS, Bild-Untertitel), bleibt MKV.
+
+  shrinkforge -reparieren DATEI|ORDNER ...
+                                 prueft Videos auf Fehler (ruckelt, falsches
+                                 Tempo, stumm oder ohne Bild auf Apple ...) und
+                                 repariert sie verlustfrei, ohne umzuwandeln.
+                                 Das Ergebnis liegt als "NAME (repariert)" neben
+                                 dem Original. Mit -bericht wird nur geprueft,
+                                 mit -ersetzen kommt das Original in den
+                                 originals-Ordner und die reparierte Datei an
+                                 seinen Platz.
 
   shrinkforge -davinci zerlegen DATEI ...
                                  fuer DaVinci Resolve: das Bild unveraendert

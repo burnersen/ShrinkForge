@@ -17,10 +17,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
+	"github.com/burnersen/ShrinkForge/shrinkforge/repair"
 )
 
 // Ablauf führt eine Datei durch alle Schritte.
@@ -193,6 +195,16 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 	}
 	anz.SchrittFertig(kern.GroesseText(info.GroesseBytes) + woher)
 
+	// Fehler der Quelle kämen sonst ins Ergebnis (seit 1.6.0, reparatur.go).
+	var repariert []repair.Fault
+	if e.Reparieren {
+		info, repariert, err = quelleReparieren(ctx, anz, e, lokaleQuelle, arbeitsplatz, info, !kandidat.NurUmpacken())
+		if err != nil {
+			return fehler("", err)
+		}
+		kandidat.Info = info
+	}
+
 	// 2. bis 4. Messen, umwandeln oder umpacken, prüfen: der Kern. Während
 	// umgewandelt wird, schon die nächste Datei holen — mit dem Lauf-ctx:
 	// die Notbremse des Kerns gilt nur dieser Datei.
@@ -203,6 +215,8 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 		Einstellungen: e,
 		Melder:        anz,
 		VorDemWandeln: func() { a.naechsteVorabHolen(ctx, info.GroesseBytes) },
+		// Doppelte Bilder allein: da ist an der Kopie nichts besser.
+		QuelleRepariert: slices.ContainsFunc(repariert, func(f repair.Fault) bool { return f != repair.Doubled }),
 	})
 	if err != nil {
 		vorschauAblegen(anz, arbeitsplatz, quellPfad, e)
@@ -213,7 +227,7 @@ func (a *Ablauf) EineDatei(ctx context.Context, quellPfad string) DateiErgebnis 
 		return fehler("", err)
 	}
 	return a.abschliessen(ctx, ergebnis, geholteDatei{quellPfad: quellPfad, lokaleQuelle: lokaleQuelle,
-		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn, bilder: bilder, gemessenVMAF: gemessenVMAF}, e)
+		arbeitsplatz: arbeitsplatz, info: info, beginn: beginn, bilder: bilder, gemessenVMAF: gemessenVMAF, repariert: repariert}, e)
 }
 
 // geholteDatei beschreibt eine Datei, die im Arbeitsplatz liegt.
@@ -224,7 +238,8 @@ type geholteDatei struct {
 	info         kern.VideoInfo
 	beginn       time.Time
 	bilder       float64
-	gemessenVMAF float64 // der VMAF von "Qualität messen", wenn dessen Wert galt (seit 1.5.0)
+	gemessenVMAF float64        // der VMAF von "Qualität messen", wenn dessen Wert galt (seit 1.5.0)
+	repariert    []repair.Fault // was vor dem Umwandeln gut gemacht wurde (seit 1.6.0)
 }
 
 // abschliessen macht aus dem, was der Kern hinterlässt, das Ende der Datei:
@@ -241,6 +256,11 @@ func (a *Ablauf) abschliessen(ctx context.Context, k kern.Ergebnis, d geholteDat
 	// Lohnte sich das Umwandeln nach der Messung nicht, trägt der Name danach
 	// das Prüfzeichen: beim nächsten Mal wird nicht wieder gemessen.
 	geprueft := k.Bleibt == kern.BleibtLohntNicht
+	// Doppelte Bilder verschwinden nur beim Umwandeln (reparatur.go).
+	if doppelt := slices.Index(d.repariert, repair.Doubled); doppelt >= 0 && k.Ausgang != kern.Umgewandelt {
+		d.repariert = slices.Delete(slices.Clone(d.repariert), doppelt, doppelt+1)
+		a.Anzeige.Zeile("  Die doppelten Bilder bleiben, weil nicht umgewandelt wurde. Der Reiter \"Reparieren\" entfernt sie trotzdem.")
+	}
 	var zielPfad string
 	switch k.Ausgang {
 	case kern.LiegtRichtig:
@@ -267,6 +287,7 @@ func (a *Ablauf) abschliessen(ctx context.Context, k kern.Ergebnis, d geholteDat
 		ErgebnisBytes: k.Bytes,
 		Meldung:       meldung,
 		RechenSek:     time.Since(d.beginn).Seconds(),
+		Repariert:     fehlerNamen(d.repariert),
 	}
 	if k.Ausgang == kern.Umgewandelt {
 		eintrag.Status = StatusErledigt

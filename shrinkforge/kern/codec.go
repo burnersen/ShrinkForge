@@ -243,7 +243,7 @@ func istHDR(info VideoInfo) bool {
 // einstellungenFuerDatei passt die Einstellungen an eine Datei an: Bildrate
 // für den Schlüsselbild-Abstand, 10 Bit für HDR, HDR10-Angaben für x265.
 func einstellungenFuerDatei(e Einstellungen, info VideoInfo, hdr hdrAngaben) Einstellungen {
-	e.bildRate = info.FPS
+	e.bildRate = info.ErgebnisFPS()
 	if istHDR(info) {
 		e.Bittiefe = 10
 	}
