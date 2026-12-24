@@ -100,10 +100,14 @@ func TestBefehlLesen(t *testing.T) {
 	if strings.Join(aus, ",") != "eins,zwei" || strings.Join(fehler, ",") != "drei" {
 		t.Errorf("Zeilen %q / %q", aus, fehler)
 	}
-	ctx, abbrechen := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer abbrechen()
-	beginn := time.Now()
-	if err := BefehlLesen(ctx, sh, []string{"-c", "exec sleep 60"}, sammeln); err == nil || time.Since(beginn) > 20*time.Second {
-		t.Errorf("Abbruch: %v nach %v", err, time.Since(beginn))
+	// Ein Abbruch endet gleich, auch wenn ein Kind des Programms weiterläuft
+	// und die Leitungen offen hält (unter Windows tut das schon "exec").
+	for _, skript := range []string{"exec sleep 60", "sleep 30; true"} {
+		ctx, abbrechen := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		beginn := time.Now()
+		if err := BefehlLesen(ctx, sh, []string{"-c", skript}, sammeln); err == nil || time.Since(beginn) > 15*time.Second {
+			t.Errorf("Abbruch von %q: %v nach %v", skript, err, time.Since(beginn))
+		}
+		abbrechen()
 	}
 }

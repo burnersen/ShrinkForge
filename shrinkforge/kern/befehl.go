@@ -78,6 +78,7 @@ func BefehlLesen(ctx context.Context, programm string, args []string, zeile func
 		return err
 	}
 	var mu sync.Mutex
+	zu := false // nach dem Ende ruft niemand mehr zeile
 	var beide sync.WaitGroup
 	lesen := func(r io.Reader, fehlerausgabe bool) {
 		defer beide.Done()
@@ -85,7 +86,9 @@ func BefehlLesen(ctx context.Context, programm string, args []string, zeile func
 		leser.Buffer(make([]byte, 64<<10), 16<<20)
 		for leser.Scan() {
 			mu.Lock()
-			zeile(fehlerausgabe, leser.Text())
+			if !zu {
+				zeile(fehlerausgabe, leser.Text())
+			}
 			mu.Unlock()
 		}
 		// Eine übergrosse Zeile beendet das Lesen; der Rest muss trotzdem
@@ -95,9 +98,28 @@ func BefehlLesen(ctx context.Context, programm string, args []string, zeile func
 	beide.Add(2)
 	go lesen(aus, false)
 	go lesen(fehler, true)
-	beide.Wait()
-	return b.Wait()
+	gelesen := make(chan struct{})
+	go func() { beide.Wait(); close(gelesen) }()
+	select {
+	case <-gelesen:
+	case <-ctx.Done():
+		// Das Programm selbst ist dann beendet. Hat es ein eigenes Kind, hält
+		// das die Leitungen offen; darauf wird nicht gewartet.
+		select {
+		case <-gelesen:
+		case <-time.After(nachlauf):
+		}
+	}
+	err = b.Wait() // schliesst die Leitungen
+	mu.Lock()
+	zu = true
+	mu.Unlock()
+	return err
 }
+
+// nachlauf: so lange darf nach einem Abbruch noch etwas aus den Leitungen
+// kommen.
+const nachlauf = 2 * time.Second
 
 // laufen ist starten und warten, wie exec.Cmd.Run.
 func laufen(b *exec.Cmd) error {
