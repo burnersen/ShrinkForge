@@ -26,6 +26,7 @@ const Hauptfelder = [
   { s: "bittiefe", name: "Bittiefe", wahl: [["10", "10 Bit"], ["8", "8 Bit"]] },
   // Seit 1.4.0 (NVENCForges AutoCrop und "Fixed CQ"), beide ab Werk aus.
   { s: "raenderAbschneiden", name: "Schwarze Ränder", wahl: [["nein", "bleiben (Standard)"], ["ja", "abschneiden"]] },
+  { s: "reparieren", name: "Fehlerhafte Videos", wahl: [["ja", "beim Umwandeln reparieren (Standard)"], ["nein", "lassen, wie sie sind"]] },
   { s: "festerCRF", name: "Qualität (Prozessor)", wahl: festeWahl(14, 40, "Auto-CQ misst (Standard)", "CRF") },
   { s: "festerCQ", name: "Qualität (Grafikkarte)", wahl: festeWahl(16, 40, "Auto-CQ misst (Standard)", "CQ") },
   { s: "parallelDateien", name: "Dateien gleichzeitig" },

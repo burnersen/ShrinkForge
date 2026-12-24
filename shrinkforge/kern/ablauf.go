@@ -81,7 +81,7 @@ func Vorbereiten(k Kandidat, e Einstellungen, pfad string, m Melder) Einstellung
 		if IstWechsel(info, e) {
 			e = WechselWerte(e)
 		}
-		if !e.AV1NachHEVC {
+		if !e.AV1NachHEVC && !info.Dopplung.Gesetzt() { // die nennt Verarbeiten
 			m.Zeile("  %s.", ImmerUmwandelnText(info, e))
 		}
 	}
@@ -109,6 +109,11 @@ type Auftrag struct {
 	// oder umgepackt wird (CloudForge holt dann schon die nächste Datei).
 	// nil ist erlaubt.
 	VorDemWandeln func()
+
+	// QuelleRepariert (seit 1.6.0): Die geholte Kopie ist repariert, das
+	// Original nicht. Bleibt das Bild, liegt also nichts "schon richtig": die
+	// Kopie wird umgepackt und abgelegt, damit die Reparatur ankommt.
+	QuelleRepariert bool
 
 	// OhneUmpacken: wo CloudForge umpacken würde, weil sich das Umwandeln
 	// nicht lohnt, bleibt das Original, und es entsteht nichts Neues
@@ -168,6 +173,11 @@ const (
 // Verarbeiten misst, wandelt um oder packt um und prüft eine geholte Datei.
 // Ein Fehler ist ein *Fehlschlag oder ErrAbgebrochen.
 func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
+	if !a.Kandidat.NurUmpacken() {
+		// Eine Reparatur und doppelte Bilder ändern die Bildrate nach dem
+		// Vorbereiten (seit 1.6.0).
+		a.Einstellungen.bildRate = a.Kandidat.Info.ErgebnisFPS()
+	}
 	e, anz, info := a.Einstellungen, a.Melder, a.Kandidat.Info
 	vorDemWandeln := func() {
 		if a.VorDemWandeln != nil {
@@ -273,9 +283,14 @@ func Verarbeiten(ctx context.Context, a Auftrag) (Ergebnis, error) {
 		KarteEntpacken:      KarteEntpacken(e, info),
 		Hinweis:             zeilenHinweis(anz),
 		Sanft:               e.VorschauBeimAbbruch,
+		FesteBildrate:       info.Dopplung.Gesetzt(),
 	}
 	if info.Halbbilder {
 		anz.Zeile("  Halbbilder (interlaced): werden mit bwdif zu Vollbildern, wie in NVENCForge.")
+	}
+	if info.Dopplung.Gesetzt() {
+		anz.Zeile("  Doppelte Bilder: jedes %d. fällt weg, aus %s werden %s Bilder/s.",
+			info.Dopplung.Takt, Komma(info.Dopplung.FPS, 2), Komma(info.Dopplung.Nachher(), 2))
 	}
 	if auftrag.KarteEntpacken {
 		auftrag.KarteVerkleinern, auftrag.BildAufKarte = karteVerkleinernFilter(info, e)
@@ -387,7 +402,7 @@ func (w warumBleibt) ergebnis(ausgang Ausgang, text string) Ergebnis {
 // nennt den Grund.
 func bildBehalten(ctx context.Context, a Auftrag, warum warumBleibt, vorDemWandeln func()) (Ergebnis, error) {
 	info := a.Kandidat.Info
-	if !info.DolbyVision && !a.Einstellungen.AV1NachHEVC && behaelterPasst(info, a.Einstellungen) {
+	if !a.QuelleRepariert && !info.DolbyVision && !a.Einstellungen.AV1NachHEVC && behaelterPasst(info, a.Einstellungen) {
 		return warum.ergebnis(LiegtRichtig, warum.text), nil
 	}
 	return umpacken(ctx, a, warum, vorDemWandeln)

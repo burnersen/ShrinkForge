@@ -86,6 +86,10 @@ func verkleinernFilter(info VideoInfo, e Einstellungen) string {
 	if info.Halbbilder {
 		teile = append(teile, EntflechtenFilter)
 	}
+	// Doppelte Bilder (seit 1.6.0, dopplung.go) vor allem, was rechnet.
+	if info.Dopplung.Gesetzt() {
+		teile = append(teile, info.Dopplung.Filter())
+	}
 	// Ränder (seit 1.4.0) fallen vor dem Verkleinern weg; der Prozessor
 	// schneidet, scale_cuda kann es nicht (karteVerkleinernFilter).
 	if info.Zuschnitt.Gesetzt() {
@@ -142,8 +146,8 @@ func NachschaerfenGueltig(wert float64) bool {
 func karteVerkleinernFilter(info VideoInfo, e Einstellungen) (filter string, bleibtAufKarte bool) {
 	breite, hoehe, verkleinert := ergebnisMasseFuer(info, e)
 	// bwdif rechnet auf dem Prozessor: bei Halbbildern verkleinert er auch
-	// (NVENCForges gpuScaleUsable).
-	if !verkleinert || info.Halbbilder || info.Zuschnitt.Gesetzt() {
+	// (NVENCForges gpuScaleUsable). Ebenso fps und decimate (seit 1.6.0).
+	if !verkleinert || info.Halbbilder || info.Zuschnitt.Gesetzt() || info.Dopplung.Gesetzt() {
 		return "", false
 	}
 	format := "nv12" // die Karte kennt nur verschränkte Formate

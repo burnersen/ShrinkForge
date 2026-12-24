@@ -50,6 +50,7 @@ type Eintrag struct {
 	VMAF          float64 // der gemessene Wert (Perzentil oder Mittelwert, vmafPerzentil)
 	VMAFMittel    float64 // der Mittelwert dazu (seit 0.19.0)
 	Meldung       string
+	Repariert     []string // Fehler der Quelle, die im Ergebnis weg sind (seit 1.6.0)
 
 	// Für die Zeitschätzung und die Gesamtbilanz.
 	Bilder    int64   // Bilder im Film

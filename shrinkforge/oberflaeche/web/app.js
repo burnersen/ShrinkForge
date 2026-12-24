@@ -20,8 +20,9 @@ function el(tag, attrs, ...kinder) {
 const Beenden = { fertig: false };
 
 const Api = {
-  async rufen(pfad, daten) {
+  async rufen(pfad, daten, abbruch) {
     const opt = daten === undefined ? {} : {
+      signal: abbruch,
       method: "POST", headers: { "Content-Type": "application/json", "X-ShrinkForge": "1" },
       body: JSON.stringify(daten),
     };
@@ -78,6 +79,7 @@ const Reiter = {
     if (name === "einstellungen") Einstellungen.laden();
     if (name === "automatik") Automatik.laden();
     if (name === "davinci") Davinci.zeigen();
+    if (name === "reparieren") Reparieren.zeigen();
     if (name === "ueber") { System.fakten(); Update.laden(); }
     location.hash = name;
   },
@@ -500,8 +502,9 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(() => { if (!document.hidden) System.bilanz(); }, 60000);
   Umwandeln.start();
   Davinci.start();
+  Reparieren.start();
   Automatik.start();
   Einstellungen.start();
   const anfang = location.hash.slice(1);
-  if (["umwandeln", "davinci", "automatik", "einstellungen", "protokoll", "ueber"].includes(anfang)) Reiter.zeigen(anfang);
+  if (["umwandeln", "reparieren", "davinci", "automatik", "einstellungen", "protokoll", "ueber"].includes(anfang)) Reiter.zeigen(anfang);
 });

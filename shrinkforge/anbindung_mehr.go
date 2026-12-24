@@ -20,6 +20,7 @@ import (
 
 	"github.com/burnersen/ShrinkForge/shrinkforge/davinci"
 	"github.com/burnersen/ShrinkForge/shrinkforge/oberflaeche"
+	"github.com/burnersen/ShrinkForge/shrinkforge/repair"
 )
 
 func (p *programmAnbindung) System() oberflaeche.Systemstand {
@@ -136,23 +137,63 @@ func (p *programmAnbindung) DavinciBefehl(art string, pfade []string, wahl map[s
 	}
 	args := []string{"-json", "-ini", p.iniPfad, "-davinci", art}
 	if (art == "zerlegen" || art == "split") && len(wahl) > 0 {
-		inhalt, err := json.Marshal(wahl)
+		datei, err := wahlDatei(wahl)
 		if err != nil {
 			return nil, err
 		}
-		f, err := os.CreateTemp("", "shrinkforge-wahl-*.json")
-		if err != nil {
-			return nil, err
-		}
-		_, schreib := f.Write(inhalt)
-		if err := errors.Join(schreib, f.Close()); err != nil {
-			_ = os.Remove(f.Name())
-			return nil, err
-		}
-		args = append(args, "-wahl", f.Name())
+		args = append(args, "-wahl", datei)
 	}
 	args = append(append(args, "--"), pfade...)
 	return exec.Command(programm, args...), nil
+}
+
+// wahlDatei legt die Auswahl der Seite als JSON ab; der Lauf liest und
+// löscht sie. So gibt es keine Grenze für die Länge einer Befehlszeile.
+func wahlDatei(wahl any) (string, error) {
+	inhalt, err := json.Marshal(wahl)
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp("", "shrinkforge-wahl-*.json")
+	if err != nil {
+		return "", err
+	}
+	_, schreib := f.Write(inhalt)
+	if err := errors.Join(schreib, f.Close()); err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// FehlerSuchen prüft ein Video für den Reiter Reparieren (seit 1.6.0).
+func (p *programmAnbindung) FehlerSuchen(ctx context.Context, pfad string) (oberflaeche.Befund, error) {
+	if !repair.Known(pfad) {
+		return oberflaeche.Befund{Unbekannt: true}, nil
+	}
+	e, err := p.einstellungen()
+	if err != nil {
+		return oberflaeche.Befund{}, err
+	}
+	bericht, err := fehlerSuchen(ctx, e, pfad, true)
+	if err != nil {
+		return oberflaeche.Befund{}, err
+	}
+	schon := schonRepariert(pfad, "repariert") || schonRepariert(pfad, "repaired")
+	return oberflaeche.Befund{Funde: bericht.Findings, Unlesbar: bericht.Unreadable, Schon: schon}, nil
+}
+
+// ReparierenBefehl startet "shrinkforge -json -reparieren" mit der Auswahl.
+func (p *programmAnbindung) ReparierenBefehl(wahl oberflaeche.ReparaturWahl) (*exec.Cmd, error) {
+	programm, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("eigener Programmpfad nicht ermittelbar: %w", err)
+	}
+	datei, err := wahlDatei(wahl)
+	if err != nil {
+		return nil, err
+	}
+	return exec.Command(programm, "-json", "-ini", p.iniPfad, "-reparieren", "-wahl", datei), nil
 }
 
 func (p *programmAnbindung) Reiniger() string { return reinigerText(p.iniPfad) }

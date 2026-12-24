@@ -79,7 +79,7 @@ const Umwandeln = {
   },
 
   // ---- Optionen für diesen Lauf (seit 1.2.0): dieselben Werte wie die INI.
-  optionFelder: ["codec", "hevcEncoder", "container", "tonArt", "maxAufloesung", "bittiefe", "raenderAbschneiden", "festerCRF", "festerCQ", "parallelDateien", "originalBehandlung"],
+  optionFelder: ["codec", "hevcEncoder", "container", "tonArt", "maxAufloesung", "bittiefe", "raenderAbschneiden", "reparieren", "festerCRF", "festerCQ", "parallelDateien", "originalBehandlung"],
 
   async optionenLaden() {
     let e;
@@ -344,28 +344,32 @@ const Lauf = {
   },
 
   kopf(s) {
+    if (s && s.seit) this.letzter = s;
     this.platzieren();
     if (!s || !s.seit) { Umwandeln.knopf(); return; }
-    this.letzter = s;
-    // Unter DaVinci steht der Lauf oben (wegklickbar), unter Umwandeln ist
-    // die Karte die Warteschlange selbst (seit 1.3.0).
-    const davinci = Reiter.aktiv === "davinci";
-    if (davinci) $("lauf").hidden = this.ausgeblendet && !s.laeuft;
-    $("laufStop").hidden = !s.laeuft || !davinci;
-    $("laufSchliessen").hidden = s.laeuft || !davinci;
+    // Unter DaVinci und Reparieren steht der Lauf oben (wegklickbar), unter
+    // Umwandeln ist die Karte die Warteschlange selbst (seit 1.3.0).
+    const oben = this.stehtOben();
+    $("laufStop").hidden = !s.laeuft || !oben;
+    $("laufSchliessen").hidden = s.laeuft || !oben;
     Umwandeln.knopf();
     $("autoJetzt").disabled = s.laeuft || Automatik.ordner.length === 0;
     Davinci.knoepfe();
+    Reparieren.knoepfe();
   },
 
+  stehtOben() { return ["davinci", "reparieren"].includes(Reiter.aktiv); },
+
   // platzieren: die Karte des Laufs steht unter Umwandeln als Warteschlange
-  // in der Mitte, unter DaVinci oben, sonst nirgends.
+  // in der Mitte, unter DaVinci und Reparieren oben, sonst nirgends. Unter
+  // Reparieren stört ein fertiger Lauf anderer Art nicht.
   platzieren() {
     const karte = $("lauf");
-    const platz = { umwandeln: "laufPlatzUmwandeln", davinci: "laufPlatzDavinci" }[Reiter.aktiv];
+    const platz = { umwandeln: "laufPlatzUmwandeln", davinci: "laufPlatzDavinci", reparieren: "laufPlatzReparieren" }[Reiter.aktiv];
     if (!platz) { karte.hidden = true; return; }
     if (karte.parentElement.id !== platz) { $(platz).append(karte); this.zeichnen(); }
-    karte.hidden = Reiter.aktiv === "davinci" && (!this.letzter || !this.letzter.seit || (this.ausgeblendet && !this.laeuft));
+    const fremd = Reiter.aktiv === "reparieren" && this.art !== "reparieren";
+    karte.hidden = this.stehtOben() && (!this.letzter || !this.letzter.seit || ((this.ausgeblendet || fremd) && !this.letzter.laeuft));
   },
 
   // vergessen: die Ergebnisse des letzten Laufs aus der Warteschlange nehmen
@@ -434,6 +438,7 @@ const Lauf = {
           if (inf) inf.messung = d; else if (Umwandeln.gewaehlt.has(z.pfad)) Umwandeln.info.set(z.pfad, { bytes: z.bytes, messung: d });
         }
         for (const [p, pfad] of this.plaetze) if (pfad === z.pfad) this.plaetze.delete(p);
+        if (this.art === "reparieren") Reparieren.fertig(d);
         break;
       }
       case "ausgelassen": {
@@ -459,6 +464,7 @@ const Lauf = {
         $("laufTitel").textContent = (this.endeCode === 0 ? T("Fertig") : (this.endeCode === 130 || this.endeCode === -1 ? T("Angehalten") : T("Mit Fehler beendet"))) + ": " + this.artName(this.art);
         for (const z of this.dateien.values()) if (z.status === "laeuft") z.status = "abgebrochen";
         this.bilanzText = this.bilanz(d.sekunden);
+        if (this.live && this.art === "reparieren") Reparieren.ende();
         break;
       case "text": // die Zeilen des Laufs; "zeile" und "fertig" stehen auch darin
         this.textZeile(e.text);
@@ -467,8 +473,8 @@ const Lauf = {
   },
 
   // nachschiebbar: In einen laufenden Umwandel-Lauf lassen sich weitere
-  // Videos hinten anhängen, in DaVinci-Läufe nicht.
-  nachschiebbar() { return this.laeuft && !this.art.startsWith("davinci") && this.art !== "messen"; },
+  // Videos hinten anhängen, in DaVinci-Läufe und beim Reparieren nicht.
+  nachschiebbar() { return this.laeuft && !this.art.startsWith("davinci") && !["messen", "reparieren"].includes(this.art); },
 
   // bilanz: die Abschlusszeile des Laufs, wie in der alten GUI (seit 1.5.0).
   bilanz(sekunden) {
@@ -478,6 +484,10 @@ const Lauf = {
     const zeit = sekunden > 0 ? " " + T("in {d}", { d: dauer(sekunden) }) : "";
     if (this.art === "messen") return T("{g} Videos: {m} gemessen, {b} nicht gemessen", { g: alle.length, m: zahlVon("gemessen"), b: alle.length - zahlVon("gemessen") }) + zeit + ".";
     if (this.art.startsWith("davinci")) return T("{g} Dateien bearbeitet", { g: alle.length }) + zeit + ".";
+    if (this.art === "reparieren") {
+      const nicht = alle.length - zahlVon("erledigt");
+      return T("{n} Videos repariert", { n: zahlVon("erledigt") }) + (nicht ? ", " + T("{n} nicht", { n: nicht }) : "") + zeit + ".";
+    }
     let gespart = 0;
     for (const z of alle) { const d = z.ergebnis || {}; if (d.status === "erledigt" && d.vorher > 0 && d.nachher > 0) gespart += d.vorher - d.nachher; }
     const teile = [T("{n} umgewandelt", { n: zahlVon("erledigt") })];
@@ -497,12 +507,12 @@ const Lauf = {
     if (!gut || !("Notification" in window) || Notification.permission !== "granted" || document.hasFocus()) return;
     const alle = [...this.dateien.values()];
     const n = alle.filter((z) => z.status === "erledigt").length;
-    try { new Notification("ShrinkForge", { body: T("Fertig: {n} von {g} Videos umgewandelt.", { n, g: alle.length }), icon: "icon.svg" }); } catch { /* manche Browser erlauben es nur über einen Service Worker */ }
+    try { new Notification("ShrinkForge", { body: this.art === "reparieren" ? T("Fertig: {n} von {g} Videos repariert.", { n, g: alle.length }) : T("Fertig: {n} von {g} Videos umgewandelt.", { n, g: alle.length }), icon: "icon.svg" }); } catch { /* manche Browser erlauben es nur über einen Service Worker */ }
   },
 
   artName(art) {
     return T({ automatik: "Automatik-Lauf", messen: "Qualität messen", "davinci-zerlegen": "DaVinci: zerlegen", "davinci-zusammen": "DaVinci: zusammenfügen",
-      "davinci-split": "Split 1:1", "davinci-join": "Join 1:1" }[art] || "Videos und Ordner");
+      "davinci-split": "Split 1:1", "davinci-join": "Join 1:1", reparieren: "Videos reparieren" }[art] || "Videos und Ordner");
   },
 
   statusMarke(z) {
@@ -523,7 +533,7 @@ const Lauf = {
   jetztZeichnen() {
     // Vor dem Start (oder nach dem Lauf mit neuer Auswahl) zeigt die
     // Warteschlange die Auswahl.
-    if (!this.laeuft && Umwandeln.gewaehlt.size && Reiter.aktiv !== "davinci") {
+    if (!this.laeuft && Umwandeln.gewaehlt.size && !this.stehtOben()) {
       const v = Umwandeln.vorZeilen();
       $("laufTitel").textContent = T("Warteschlange");
       $("laufGesamt").textContent = v.gesamt;
@@ -576,7 +586,7 @@ const Lauf = {
         if (z.messungen.length) name.append(el("div", { class: "messungen" }, z.messungen.map((m) => el("span", {}, m))));
       }
       const d = z.ergebnis || {};
-      if (d.nachher > 0 && ["erledigt", "umgepackt", "gemessen"].includes(d.status)) wird = zelleWird(d.nachher, d.vorher || z.bytes, d.status === "gemessen");
+      if (d.nachher > 0 && this.art !== "reparieren" && ["erledigt", "umgepackt", "gemessen"].includes(d.status)) wird = zelleWird(d.nachher, d.vorher || z.bytes, d.status === "gemessen");
       if (d.crf > 0) qualitaet = zelleQualitaet(d.crf, d.vmaf, d.mass || z.mass);
       let weg = "";
       if (this.laeuft && z.status === "wartet") {
@@ -621,7 +631,7 @@ const Lauf = {
 
   bilanzZeigen() {
     const b = $("laufBilanz");
-    b.hidden = !this.bilanzText || this.laeuft || Reiter.aktiv === "davinci";
+    b.hidden = !this.bilanzText || this.laeuft || (this.stehtOben() && this.art !== "reparieren");
     b.textContent = this.bilanzText || "";
   },
 
@@ -629,9 +639,11 @@ const Lauf = {
   // seit 1.5.0 eigene Spalten).
   hinweisText(z) {
     const d = z.ergebnis || {};
-    if (d.status === "erledigt") return "";
+    // Fehler der Quelle, die im Ergebnis weg sind (seit 1.6.0).
+    const repariert = (d.repariert || []).length ? T("repariert") + ": " + d.repariert.map((f) => Reparieren.kurz(f)).join(", ") : "";
+    if (d.status === "erledigt") return this.art === "reparieren" ? (d.ergebnis || "").split(/[\\/]/).pop() : repariert;
     if (d.status === "gemessen") return d.lohntNicht ? T("lohnt nicht: würde nur umgepackt") : "";
-    if (d.status === "umgepackt") return T("nur umgepackt") + (d.grund ? ": " + T(d.grund) : "");
+    if (d.status === "umgepackt") return T("nur umgepackt") + (d.grund ? ": " + T(d.grund) : "") + (repariert ? " · " + repariert : "");
     return T(d.grund || d.kurz || "");
   },
 

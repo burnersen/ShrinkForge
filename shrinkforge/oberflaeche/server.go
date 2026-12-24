@@ -130,6 +130,7 @@ func (s *Server) Handler() http.Handler {
 	s.gezogenRouten(mux)
 	s.abschaltenRouten(mux)
 	s.davinciRouten(mux)
+	s.reparierenRouten(mux)
 	mux.Handle("/", dateien)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostErlaubt(r.Host) {

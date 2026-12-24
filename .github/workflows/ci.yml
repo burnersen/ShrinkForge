@@ -47,6 +47,12 @@ jobs:
           fi
           echo "Alle Quelltexte sind gofmt-sauber."
 
+      # Das Paket repair steckt in drei Programmen, in jedem ganz: Ein
+      # neuerer Stand woanders wird gemeldet, ist aber nie ein Fehler
+      # (repair/compare.sh).
+      - name: Paket repair mit den anderen Programmen abgleichen
+        run: bash repair/compare.sh || true
+
       - name: go vet
         run: go vet ./...
 

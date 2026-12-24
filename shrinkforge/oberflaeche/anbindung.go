@@ -18,6 +18,7 @@
 //   - mehr.go (seit 1.2.0): Gerät, Bilanz, Profile, Untertitel-Reiniger.
 //   - abschalten.go: den Rechner nach dem Lauf herunterfahren.
 //   - davinci.go: Zerlegen und Zusammenfügen für DaVinci Resolve.
+//   - reparieren.go (seit 1.6.0): Videos prüfen und reparieren.
 //   - web/: die Seite selbst (HTML, CSS, JS, Deutsch und Englisch).
 package oberflaeche
 
@@ -84,6 +85,11 @@ type Anbindung interface {
 	// für eine Datei sie selbst, wenn sie ein Video ist. Fehler, wenn es den
 	// Pfad nicht gibt.
 	VideosIn(ctx context.Context, pfad string) ([]string, error)
+
+	// FehlerSuchen (seit 1.6.0) prüft ein Video auf Fehler, ReparierenBefehl
+	// ist der Lauf, der die gewählten behebt (reparieren.go).
+	FehlerSuchen(ctx context.Context, pfad string) (Befund, error)
+	ReparierenBefehl(wahl ReparaturWahl) (*exec.Cmd, error)
 }
 
 // Systemstand: was die Seite oben zeigt.
