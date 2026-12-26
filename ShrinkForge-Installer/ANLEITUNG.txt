@@ -149,8 +149,18 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
   Aus dem Dateimanager ziehen:
     Videos oder Ordner auf das Symbol "ShrinkForge: Oberfläche" (Linux)
     oder auf shrinkforge.exe (Windows) ziehen. Die Seite geht auf, und sie
-    stehen schon in der Warteschlange. Direkt in den Browser ziehen geht
-    nicht - der Browser verrät dabei nicht, wo die Datei liegt.
+    stehen schon in der Warteschlange.
+    Seit 1.5.0 auch direkt ins ShrinkForge-Fenster: Der Browser nennt nur
+    Name und Größe, ShrinkForge sucht die Datei dort, wo sie im Explorer
+    markiert ist (sonst Desktop, Downloads, Videos, Dokumente). Ordner
+    werden sofort zu ihren Videos, auch aus Unterordnern.
+
+  Qualität messen (seit 1.5.0):
+    Misst für jedes Video in der Warteschlange den Qualitätswert (CQ auf
+    der Grafikkarte, CRF beim Prozessor) mit VMAF und die Endgröße, ohne
+    umzuwandeln. "Umwandeln starten" danach nimmt genau diese Werte und
+    misst nicht noch einmal, solange Datei und Bildeinstellungen gleich
+    bleiben.
 
   Updates:
     Gibt es eine neue Fassung, steht oben auf der Seite "ShrinkForge X ist

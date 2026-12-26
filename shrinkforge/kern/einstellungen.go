@@ -129,6 +129,12 @@ type Einstellungen struct {
 	// schwarze Ränder vor dem Messen und Umwandeln abschneiden. Standard aus.
 	RaenderAbschneiden bool
 
+	// Reparieren (seit 1.6.0, reparatur.go im Programm): die geholte Datei vor
+	// dem Umwandeln auf Fehler ansehen und verlustfrei reparieren, doppelte
+	// Bilder weglassen. Der Kern selbst tut hier nichts. Standard an. Nicht im
+	// JSON: Die gemerkten Messwerte (gemessen.go) sollen weiter gelten.
+	Reparieren bool `json:"-"`
+
 	// FesterCRF und FesterCQ (seit 1.4.0, NVENCForges "Fixed CQ"): ein fester
 	// Wert statt Auto-CQ, FesterCRF für den Prozessor (x265, SVT-AV1),
 	// FesterCQ für die Grafikkarte (NVENC). 0 = Auto-CQ misst (Standard).

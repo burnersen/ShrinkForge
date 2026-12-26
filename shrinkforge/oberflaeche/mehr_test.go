@@ -240,3 +240,70 @@ func TestBilanzZuruecksetzen(t *testing.T) {
 		t.Errorf("während eines Laufs: %d %v", w.Code, a.bilanzWeg)
 	}
 }
+
+// TestMessenStartetAnalyse (seit 1.5.0): "Qualität messen" startet das
+// Programm mit -analyse, nie zusammen mit der Automatik.
+func TestMessenStartetAnalyse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	ordner := t.TempDir()
+	skript, aus := filepath.Join(ordner, "sf"), filepath.Join(ordner, "args")
+	if err := os.WriteFile(skript, []byte("#!/bin/sh\necho \"$@\" > "+aus+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command(skript, "-json", "--", "/x.mkv") }}
+	s, _ := testServer(t, a)
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"],"messen":true,"automatik":true}`, mitSeite); w.Code != 400 {
+		t.Errorf("messen mit Automatik: %d", w.Code)
+	}
+	if w := anfrage(t, s, "POST", "/api/lauf/start", `{"pfade":["/x.mkv"],"messen":true}`, mitSeite); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for i := 0; i < 100; i++ {
+		if text, err := os.ReadFile(aus); err == nil && len(text) > 0 {
+			if got := strings.TrimSpace(string(text)); got != "-analyse -json -- /x.mkv" {
+				t.Errorf("Aufruf %q", got)
+			}
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("nicht gestartet")
+}
+
+// Der Reiter Reparieren (seit 1.6.0): eine Datei je Prüfung, der Lauf bekommt
+// nur, was angehakt und ein Video ist, und kein fremdes Wort in den Namen.
+func TestReparierenSchnittstelle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("braucht sh")
+	}
+	a := &scheinAnbindung{befehl: func() *exec.Cmd { return exec.Command("sh", "-c", "read x") }}
+	s, _ := testServer(t, a)
+	for pfad, soll := range map[string]string{"/a/film.mkv": `{"funde":[]}`, "/a/kaputt.mkv": `{"funde":[],"unlesbar":true}`} {
+		w := anfrage(t, s, "POST", "/api/reparieren/pruefen", `{"pfad":"`+pfad+`"}`, mitSeite)
+		if w.Code != 200 || strings.TrimSpace(w.Body.String()) != soll {
+			t.Errorf("%s: %d %s", pfad, w.Code, w.Body)
+		}
+	}
+	for _, pfad := range []string{"/a/notiz.txt", "film.mkv", ""} {
+		if w := anfrage(t, s, "POST", "/api/reparieren/pruefen", `{"pfad":"`+pfad+`"}`, mitSeite); w.Code != 400 {
+			t.Errorf("%q geprüft: %d", pfad, w.Code)
+		}
+	}
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", `{"dateien":[{"pfad":"/a/film.mkv","fehler":[]},{"pfad":"/a/x.txt","fehler":["order"]}]}`, mitSeite); w.Code != 400 {
+		t.Errorf("nichts angehakt: %d", w.Code)
+	}
+	start := `{"dateien":[{"pfad":"/a/film.mkv","fehler":["order"]},{"pfad":"/a/x.txt","fehler":["order"]}],"ersetzen":true,"wort":"../weg"}`
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", start, mitSeite); w.Code != 200 {
+		t.Fatalf("Start: %d %s", w.Code, w.Body)
+	}
+	if r := a.reparatur; len(r.Dateien) != 1 || r.Dateien[0].Pfad != "/a/film.mkv" || !r.Ersetzen || r.Wort != "repariert" {
+		t.Errorf("Auswahl %+v", r)
+	}
+	if w := anfrage(t, s, "POST", "/api/reparieren/start", start, mitSeite); w.Code != 409 {
+		t.Errorf("zweiter Lauf: %d", w.Code)
+	}
+	s.laeufe.Anhalten()
+	warteAufEnde(t, s.laeufe)
+}

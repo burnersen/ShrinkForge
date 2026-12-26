@@ -127,8 +127,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/update/start", s.apiUpdateStart)
 	mux.HandleFunc("POST /api/update/zurueck", s.apiUpdateZurueck)
 	s.mehrRouten(mux)
+	s.gezogenRouten(mux)
 	s.abschaltenRouten(mux)
 	s.davinciRouten(mux)
+	s.reparierenRouten(mux)
 	mux.Handle("/", dateien)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostErlaubt(r.Host) {
@@ -254,9 +256,16 @@ func (s *Server) apiStart(w http.ResponseWriter, r *http.Request) {
 	var wunsch struct {
 		Pfade     []string `json:"pfade"`
 		Automatik bool     `json:"automatik"`
+		// Messen (seit 1.5.0): nur die Qualität messen (-analyse), nichts
+		// umwandeln; ein Lauf danach nimmt die gemessenen Werte.
+		Messen bool `json:"messen"`
 	}
 	if err := jsonLesen(r, &wunsch); err != nil {
 		fehlerAntwort(w, http.StatusBadRequest, err)
+		return
+	}
+	if wunsch.Messen && wunsch.Automatik {
+		fehlerAntwort(w, http.StatusBadRequest, errors.New("messen geht nur mit ausgewählten Videos"))
 		return
 	}
 	if !wunsch.Automatik && len(wunsch.Pfade) == 0 {
@@ -271,6 +280,10 @@ func (s *Server) apiStart(w http.ResponseWriter, r *http.Request) {
 	art := "dateien"
 	if wunsch.Automatik {
 		art = "automatik"
+	}
+	if wunsch.Messen {
+		art = "messen"
+		befehl.Args = append([]string{befehl.Args[0], "-analyse"}, befehl.Args[1:]...)
 	}
 	if err := s.laeufe.Starten(befehl, art); err != nil {
 		code := http.StatusInternalServerError

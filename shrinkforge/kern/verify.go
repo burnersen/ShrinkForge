@@ -199,6 +199,7 @@ func kettePruefen(ctx context.Context, quelle VideoInfo, lokaleQuelle, ergebnisP
 			var nachher int
 			nachher, err = BilderZaehlen(ctx, e.FFprobePfad, ergebnisPfad)
 			if err == nil {
+				vorher = quelle.ergebnisBilder(vorher) // ohne die doppelten (seit 1.6.0)
 				diff, erlaubt := vorher-nachher, bilderToleranzFuer(vorher)
 				if diff < 0 {
 					diff = -diff

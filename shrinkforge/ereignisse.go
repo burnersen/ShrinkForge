@@ -159,6 +159,17 @@ func dazuWuenschen(pfad string) {
 	NeueAnzeige().Dazu(pfad, -1)
 }
 
+// MassSetzen legt fest, wie der Qualitätswert heißt (seit 1.5.0): CQ, wenn
+// auf der Grafikkarte kodiert wird, sonst CRF.
+func (a *Anzeige) MassSetzen(karte bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.mass = "CRF"
+	if karte {
+		a.mass = "CQ"
+	}
+}
+
 // Liste nennt der Oberfläche alle Dateien des Laufs mit ihren Grössen.
 func (a *Anzeige) Liste(pfade []string, groessen []int64) {
 	a.mu.Lock()

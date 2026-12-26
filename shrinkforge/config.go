@@ -64,6 +64,7 @@ func standardWerte() kern.Einstellungen {
 	e.OriginalOrdnerName = "originals"
 	e.OriginalBehandlung = OriginalVerschieben
 	e.VorschauBeimAbbruch = true // seit 1.2.0, wie NVENCForges .preview.mkv
+	e.Reparieren = true          // seit 1.6.0 (reparatur.go)
 	return e
 }
 
@@ -138,6 +139,8 @@ func iniAufbau() []iniZeile {
 			"Hoechste Aufloesung des Ergebnisses (kurze Kante), wie maxResolution in\n# NVENCForge: Groesseres Material wird verkleinert, das Seitenverhaeltnis\n# bleibt, vergroessert wird nie. 1080 = hoechstens 1920 x 1080 (hochkant\n# 1080 x 1920). Nachschaerfen siehe nachschaerfen. Erlaubt: 0 (aus, Aufloesung wie die\n# Quelle), 720, 1080, 1440, 2160. Ab Werk 0.\n# Achtung: Mit originalBehandlung=loeschen ist die hoehere Aufloesung danach\n# weg. Was nur umgepackt wird, behaelt seine Aufloesung."},
 		{"nachschaerfen", func(e kern.Einstellungen) string { return zahl(e.Nachschaerfen) },
 			"Nachschaerfen nach dem Verkleinern (seit 0.30.0, cas wie casStrength in\n# NVENCForge): Staerke 0 bis 1, 0 = aus. Gilt nur, wenn maxAufloesung\n# wirklich verkleinert. Ab Werk 0: es kostet viel Zeit (auf der Grafikkarte\n# muss das Bild dafuer zurueck in den Arbeitsspeicher, NVENCForge mass\n# 4K -> 1080p 28 statt 13 s je 90 s Video), auf dem Prozessor erst recht.\n# NVENCForge nimmt 0.4."},
+		{"reparieren", func(e kern.Einstellungen) string { return jaNein(e.Reparieren) },
+			"Fehlerhafte Videos beim Umwandeln reparieren (seit 1.6.0): ja oder nein,\n# ab Werk ja. Bilder in falscher Reihenfolge, ein falsches Tempo und\n# ungleichmaessige Bilder werden vor dem Umwandeln verlustfrei gerichtet,\n# regelmaessig doppelte Bilder (24 auf 25 oder 30 aufgeblasen) fallen beim\n# Umwandeln weg. Nur bei bewiesenen Fehlern; heile Videos kostet es ein paar\n# Sekunden. Einzeln und ohne Umwandeln: shrinkforge -reparieren DATEI."},
 		{"raenderAbschneiden", func(e kern.Einstellungen) string { return jaNein(e.RaenderAbschneiden) },
 			"Schwarze Raender abschneiden (seit 1.4.0, wie AutoCrop in NVENCForge): ja\n# oder nein, ab Werk nein. Gesucht wird an neun Stellen des Films; geschnitten\n# wird nur, wenn sich zwei Drittel einig sind, mindestens 2 % und hoechstens\n# 50 % der Flaeche wegfallen, nie bei Bild-Untertiteln (PGS, VobSub) und nie,\n# wenn im Balken Untertitel eingebrannt sind. Mit Auto-CQ wird das Ergebnis\n# dabei eher etwas groesser: Ohne Balken misst VMAF nur das echte Bild, und\n# der Film bekommt genau die eingestellte Qualitaet (NVENCForge, gemessen)."},
 		{"festerCRF", func(e kern.Einstellungen) string { return strconv.Itoa(e.FesterCRF) },
@@ -422,6 +425,8 @@ func wertUebernehmen(e *kern.Einstellungen, schluessel, wert string) error {
 		return kommazahl(wert, 0, 99, &e.MindestErsparnisProzent)
 	case "platzReserveGB":
 		return ganzzahl(wert, 0, 10000, &e.PlatzReserveGB)
+	case "reparieren":
+		e.Reparieren = istJa(wert)
 	case "raenderAbschneiden":
 		e.RaenderAbschneiden = istJa(wert)
 	case "festerCRF":

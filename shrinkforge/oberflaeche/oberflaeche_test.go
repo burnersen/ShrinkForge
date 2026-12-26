@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,6 +36,7 @@ type scheinAnbindung struct {
 	aus         chan struct{}
 	davinciArgs []string
 	bilanzWeg   bool
+	reparatur   ReparaturWahl
 }
 
 func (a *scheinAnbindung) Version() string           { return "9.9.9" }
@@ -99,8 +101,40 @@ func (a *scheinAnbindung) DavinciBefehl(art string, pfade []string, wahl map[str
 	a.davinciArgs = append([]string{art}, pfade...)
 	return a.befehl(), nil
 }
+func (a *scheinAnbindung) FehlerSuchen(_ context.Context, pfad string) (Befund, error) {
+	if strings.Contains(pfad, "kaputt") {
+		return Befund{Unlesbar: true}, nil
+	}
+	return Befund{}, nil
+}
+func (a *scheinAnbindung) ReparierenBefehl(wahl ReparaturWahl) (*exec.Cmd, error) {
+	a.reparatur = wahl
+	return a.befehl(), nil
+}
 func (a *scheinAnbindung) Reiniger() string            { return "werbung\n" }
 func (a *scheinAnbindung) ReinigerSetzen(string) error { return nil }
+
+// VideosIn: wie das Programm, nur ohne dessen Sonderordner.
+func (a *scheinAnbindung) VideosIn(_ context.Context, pfad string) ([]string, error) {
+	info, err := os.Stat(pfad)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		if a.IstVideo(pfad) {
+			return []string{pfad}, nil
+		}
+		return nil, nil
+	}
+	var raus []string
+	err = filepath.WalkDir(pfad, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && a.IstVideo(p) {
+			raus = append(raus, p)
+		}
+		return nil
+	})
+	return raus, err
+}
 
 const testSchluessel = "0123456789abcdef0123456789abcdef"
 

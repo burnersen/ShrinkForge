@@ -209,7 +209,11 @@ button.haupt-umriss { border-color: var(--akzent); color: var(--akzent); font-we
 @media (max-width: 1100px) { .arbeitsflaeche { grid-template-columns: 1fr; } }
 .platz { min-width: 0; }
 .platz > .karte { margin-bottom: 0; }
-#laufPlatzDavinci > .karte { margin-bottom: 1em; }
+#laufPlatzDavinci > .karte, #laufPlatzReparieren > .karte { margin-bottom: 1em; }
+#s-reparieren .schlange td { vertical-align: top; }
+#s-reparieren .schlange td.kreuz { width: 2em; }
+#s-reparieren .befund { font-size: .92em; margin-top: .25em; }
+#s-reparieren .befund .st { margin-bottom: .15em; }
 .schlange-karte .schlange-rahmen { max-height: none; }
 #laufPlatzUmwandeln .schlange-rahmen { max-height: calc(100vh - 17em); min-height: 8em; }
 /* Mitlaufen nur, wenn die ganze Spalte ins Fenster passt. */
@@ -233,3 +237,15 @@ dialog.fenster #browser { flex: 1; min-height: 0; overflow: hidden; display: fle
 dialog.fenster .liste { max-height: calc(88vh - 11em); }
 dialog.fenster h2 { margin: 0; }
 .fuss { position: sticky; bottom: 0; background: var(--leiste); z-index: 1; }
+.liste .name > .umbruch { min-width: 0; }
+/* Seit 1.5.0: Spaltenköpfe der Warteschlange, Abschlusszeile, Ziehen von außen */
+.schlange thead th { position: sticky; top: 0; z-index: 1; background: var(--karte); text-align: left; font-weight: 600;
+  font-size: .82em; color: var(--leise); padding: .35em .5em; border-bottom: 1px solid var(--linie); white-space: nowrap; }
+.schlange th.zahl, .schlange td.zahl { text-align: right; }
+.schlange td.wird { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.schlange td.wird small { display: block; color: var(--leise); }
+.schlange td.qualitaet { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.schlange td.qualitaet small { display: block; color: var(--leise); }
+.schlange tr.fehlt td.name { color: var(--rot); }
+.laufbilanz { margin: .6em 0 0; padding: .55em .8em; border-radius: 8px; background: var(--akzent-hell); font-weight: 500; }
+.ziehen-aussen { outline: 3px dashed var(--akzent); outline-offset: -6px; }

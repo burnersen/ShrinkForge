@@ -163,6 +163,21 @@ func InhaltPruefen(info VideoInfo, e Einstellungen) Kandidat {
 	return k
 }
 
+// KandidatErzwingen (seit 1.6.0) macht aus einer Datei einen Kandidaten, der
+// auf jeden Fall umgewandelt wird, auch wenn sie dabei nicht kleiner wird:
+// für doppelte Bilder, die nur so verschwinden (VideoInfo.Dopplung). Nur
+// Dolby Vision ohne HDR10-Grundschicht bleibt, wie es ist.
+func KandidatErzwingen(info VideoInfo) Kandidat {
+	k := Kandidat{Info: info}
+	if info.DolbyVision && !dolbyVisionUmwandelbar(info.DolbyVisionProfil) {
+		k.Grund = DolbyVision
+		return k
+	}
+	k.ImmerUmwandeln = true
+	k.OhneMessung = info.DauerSek < mindestDauerSek
+	return k
+}
+
 // lohntNichtVorab nennt den Grund, aus dem sich das Umwandeln schon nach den
 // Kopfdaten nicht lohnt, oder NichtUebersprungen.
 func lohntNichtVorab(info VideoInfo, e Einstellungen) Uebersprungen {

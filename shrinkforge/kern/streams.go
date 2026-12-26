@@ -102,6 +102,11 @@ type VideoInfo struct {
 	// Zuschnitt (seit 1.4.0, raender.go): die schwarzen Ränder, die vor dem
 	// Messen und Umwandeln abgeschnitten werden; der Nullwert schneidet nichts.
 	Zuschnitt Zuschnitt
+
+	// Dopplung (seit 1.6.0, dopplung.go): regelmässig doppelte Bilder, die
+	// beim Umwandeln wegfallen; der Nullwert heisst keine. KopfdatenLesen
+	// weiss davon nichts, das Programm trägt sie ein (Paket repair).
+	Dopplung Dopplung
 }
 
 // GesamtBitrateKbps ist die Bitrate der ganzen Datei.
