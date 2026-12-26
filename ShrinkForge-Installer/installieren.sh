@@ -188,9 +188,25 @@ ffmpeg_laden() {
     return 1
 }
 
+# Seit 1.6.1 (wie werkzeuge_alt.go): Bis 1.3.0 lud dieses Skript BtbN-Builds
+# von 8.1 (oder 9.0), die eine Sicherheitsluecke haben (CVE-2026-125178). Die
+# werden einmal ersetzt; danach merkt sich das eine Datei, und eine bewusst
+# hineingelegte alte Fassung bleibt.
+ABGELOEST="$WERKZEUGE/ffmpeg-abgeloest.txt"
+ffmpeg_veraltet() {
+    [ -e "$ABGELOEST" ] && return 1
+    local werkzeug
+    for werkzeug in ffmpeg ffprobe; do
+        "$WERKZEUGE/$werkzeug" -version 2>/dev/null | head -1 \
+            | grep -qE '^ff(mpeg|probe) version n(8\.1|9\.0)(\.[0-9]+)?-[0-9]+-g[0-9a-f]+-[0-9]{8}' \
+            && return 0
+    done
+    return 1
+}
+
 schritt "Pruefe ffmpeg"
 
-if ffmpeg_taugt "$WERKZEUGE/ffmpeg" && [ -x "$WERKZEUGE/ffprobe" ]; then
+if ffmpeg_taugt "$WERKZEUGE/ffmpeg" && [ -x "$WERKZEUGE/ffprobe" ] && ! ffmpeg_veraltet; then
     ok "schon da und tauglich: $("$WERKZEUGE/ffmpeg" -hide_banner -version | head -1 | cut -d' ' -f1-3)"
 else
     ffmpeg_paket
@@ -220,6 +236,7 @@ else
             && mv -f "$WERKZEUGE/$werkzeug.neu" "$WERKZEUGE/$werkzeug" \
             || fehler "$werkzeug liess sich nicht nach $WERKZEUGE kopieren."
     done
+    echo "ShrinkForge hat hier FFmpeg $FFMPEG_FASSUNG abgelegt und tauscht ab jetzt nichts mehr von selbst aus." > "$ABGELOEST"
     ok "$("$WERKZEUGE/ffmpeg" -hide_banner -version | head -1 | cut -d' ' -f1-3) mit libvmaf und SVT-AV1"
 fi
 

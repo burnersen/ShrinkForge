@@ -37,7 +37,7 @@ import (
 	"github.com/burnersen/ShrinkForge/shrinkforge/kern"
 )
 
-const appVersion = "1.6.0"
+const appVersion = "1.6.1"
 
 // stillerLauf: der Zeitplan; er zeigt nie ein Meldungsfenster.
 var stillerLauf bool
@@ -170,6 +170,9 @@ func starten() error {
 
 	if *av1NachHEVC {
 		e = av1NachHEVCEinstellungen(e)
+	}
+	if !jsonModus {
+		alteWerkzeugeErsetzen(*iniPfad, e)
 	}
 	if err := WerkzeugePruefen(e); err != nil {
 		return err

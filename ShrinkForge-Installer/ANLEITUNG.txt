@@ -132,6 +132,9 @@ erreichbar und hat immer dieselbe Adresse (ein Lesezeichen passt also immer).
     diese und tauscht sie nie von selbst aus; oben steht "FFmpeg X · eigene".
     Zurück zur geprüften: Reiter "Über" > "Auf die geprüfte Fassung
     zurücksetzen" (nicht während eines Laufs).
+    Ausnahme seit 1.6.1: Ein altes FFmpeg, das ShrinkForge vor 1.4.0 selbst
+    geladen hat (8.1 oder 9.0.2), hat eine Sicherheitslücke und wird einmal
+    von selbst durch 9.1 ersetzt. Danach tauscht ShrinkForge nichts mehr aus.
 
   Die Adresse:
     Sie sieht so aus:  http://127.0.0.1:47850/?t=SCHLÜSSEL

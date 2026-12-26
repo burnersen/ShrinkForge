@@ -103,6 +103,12 @@ const Stand = {
     $("zeitplanFehler").hidden = !s.zeitplanFehler;
     $("zeitplanFehler").textContent = s.zeitplanFehler || "";
     this.werkzeuge(s.werkzeuge, s.laden);
+    // Seit 1.6.1: ein altes, von ShrinkForge geladenes ffmpeg mit
+    // Sicherheitslücke einmal von selbst ablösen, nie während eines Laufs.
+    if (s.werkzeuge.veraltet && !s.laeuft && !s.laden.laedt && !this.abgeloest) {
+      this.abgeloest = true;
+      Api.senden("/api/werkzeuge/laden").then(() => this.laden()).catch(() => { this.abgeloest = false; });
+    }
     this.abschalten(s.abschalten || {});
     System.pillen();
     if (s.vorgemerkt && s.vorgemerkt.length) Umwandeln.vormerkungen(s.vorgemerkt);

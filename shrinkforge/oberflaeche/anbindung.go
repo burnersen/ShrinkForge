@@ -157,4 +157,7 @@ type Werkzeugstand struct {
 	// geprüfte Fassung zurücksetzen" holt die gepinnte wieder).
 	Geprueft   string `json:"geprueft"`
 	Abweichend bool   `json:"abweichend"`
+	// Veraltet (seit 1.6.1): ein von ShrinkForge selbst geladenes ffmpeg mit
+	// Sicherheitslücke; die Seite holt dann einmal von selbst die geprüfte.
+	Veraltet bool `json:"veraltet"`
 }
