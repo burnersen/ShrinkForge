@@ -103,7 +103,13 @@ function alleDateien(ordner) {
 
   // FFmpeg über die Seite holen (wie der Knopf), dann die Testfilme damit bauen.
   schritt("FFmpeg holen");
-  if ((await p.evaluate(() => Api.holen("/api/stand"))).werkzeuge.ladbar) await p.evaluate(() => Api.senden("/api/werkzeuge/laden"));
+  const vorher = (await p.evaluate(() => Api.holen("/api/stand")));
+  // Seit 1.6.1: Liegt schon ein altes, früher von ShrinkForge geladenes
+  // ffmpeg da (der Lauf legt 9.0.2 hin), muss die Seite es selbst ablösen.
+  const altDa = process.env.ALTES_FFMPEG === "1";
+  if (altDa) {
+    pruefe(vorher.laden.laedt || !vorher.werkzeuge.veraltet, "die Seite löst das alte ffmpeg von selbst ab");
+  } else if (vorher.werkzeuge.ladbar) await p.evaluate(() => Api.senden("/api/werkzeuge/laden"));
   let stand;
   for (let i = 0; i < 600; i++) {
     stand = await p.evaluate(() => Api.holen("/api/stand"));
@@ -114,6 +120,13 @@ function alleDateien(ordner) {
   pruefe(stand.werkzeuge.bereit, "FFmpeg bereit (" + (stand.laden.fehler || stand.werkzeuge.hinweis || stand.werkzeuge.fassung) + ")");
   if (!stand.werkzeuge.bereit) throw new Error("ohne FFmpeg geht es nicht weiter");
   const ffmpeg = path.join(stand.werkzeuge.ordner, "ffmpeg" + endung);
+  if (altDa) {
+    for (const w of ["ffmpeg", "ffprobe"]) {
+      const zeile = execFileSync(path.join(stand.werkzeuge.ordner, w + endung), ["-version"]).toString().split(/\r?\n/)[0];
+      pruefe(/version n?9\.1\b/.test(zeile), "altes " + w + " ersetzt: " + zeile);
+    }
+    pruefe(!stand.werkzeuge.abweichend && !stand.werkzeuge.veraltet, "die Seite nennt die geprüfte Fassung");
+  }
 
   schritt("Testfilme bauen");
   film(ffmpeg, path.join(filme, "Erster Film.2023.mkv"), 40, "ac3-51");

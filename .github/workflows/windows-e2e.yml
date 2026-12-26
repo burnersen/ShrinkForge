@@ -51,7 +51,20 @@ jobs:
           New-Item -Path $schluessel -Force | Out-Null
           New-ItemProperty -Path $schluessel -Name '1' -Value '127.0.0.1' -PropertyType String -Force | Out-Null
           Get-ItemProperty -Path $schluessel
+      # Seit 1.6.1: ein altes FFmpeg 9.0.2, wie es ShrinkForge bis 1.3.0 lud.
+      # Die Seite muss es von selbst durch die geprüfte Fassung ersetzen.
+      - name: Altes FFmpeg 9.0.2 hinlegen
+        run: |
+          $zip = "$env:RUNNER_TEMP\alt.zip"
+          curl.exe -sSfL --retry 3 -o $zip https://github.com/burnersen/cryptbridge-v2/releases/download/ffmpeg-9.0.2/ffmpeg-9.0.2-full_build.zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '759D0A9831C436A0EB331AD36F236C06CB04AAA0005DA46571F0E9D3D9206F6B') { throw 'Pruefsumme' }
+          tar -xf $zip -C $env:RUNNER_TEMP
+          $tools = "$HOME\shrinkforge\tools"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe","$env:RUNNER_TEMP\ffmpeg-9.0.2-full_build\bin\ffprobe.exe" $tools
       - name: Test
+        env:
+          ALTES_FFMPEG: '1'
         working-directory: .github/e2e
         run: node windows.js C:\sftest\shrinkforge.exe C:\sftest C:\sftest-bilder
       - uses: actions/upload-artifact@v7

@@ -36,6 +36,7 @@ type programmAnbindung struct {
 	werkzeugKennung string // Pfad, Größe und Zeit des geprüften ffmpeg
 	werkzeugFehlt   []string
 	werkzeugFassung string
+	werkzeugAlt     bool // von ShrinkForge geladen und überholt (werkzeuge_alt.go)
 }
 
 var _ oberflaeche.Anbindung = (*programmAnbindung)(nil)
@@ -278,11 +279,13 @@ func (p *programmAnbindung) Werkzeuge() oberflaeche.Werkzeugstand {
 		}
 		p.werkzeugKennung, p.werkzeugFehlt = kennung, fehlt
 		p.werkzeugFassung = ffmpegFassungLesen(e.FFmpegPfad)
+		p.werkzeugAlt = werkzeugeVeraltet(werkzeugOrdner(p.iniPfad), e)
 	}
 	if p.werkzeugFassung != "" {
 		stand.Fassung = p.werkzeugFassung
 	}
 	stand.Abweichend = werkzeugeLadbar && p.werkzeugFassung != geprueftFassung
+	stand.Veraltet = p.werkzeugAlt && !schonAbgeloest(werkzeugOrdner(p.iniPfad))
 	if len(p.werkzeugFehlt) > 0 {
 		stand.Hinweis = "diesem ffmpeg fehlt: " + strings.Join(p.werkzeugFehlt, ", ")
 		return stand
@@ -300,7 +303,7 @@ func (p *programmAnbindung) WerkzeugeLaden(ctx context.Context, melde func(antei
 	if _, err := p.einstellungen(); err != nil {
 		return err
 	}
-	ordner := filepath.Join(filepath.Dir(p.iniPfad), "tools")
+	ordner := werkzeugOrdner(p.iniPfad)
 	ctx, fertig := context.WithTimeout(ctx, time.Hour)
 	defer fertig()
 	ffmpeg, ffprobe, err := WerkzeugeHolen(ctx, ordner, ffmpegPaket, melde)
@@ -310,5 +313,8 @@ func (p *programmAnbindung) WerkzeugeLaden(ctx context.Context, melde func(antei
 	if err := IniWertSetzen(p.iniPfad, "ffmpegPfad", ffmpeg); err != nil {
 		return err
 	}
-	return IniWertSetzen(p.iniPfad, "ffprobePfad", ffprobe)
+	if err := IniWertSetzen(p.iniPfad, "ffprobePfad", ffprobe); err != nil {
+		return err
+	}
+	return abgeloestMerken(ordner)
 }

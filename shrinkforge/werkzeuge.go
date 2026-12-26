@@ -13,7 +13,8 @@ package main
 // Vorrang hat immer, was im Ordner tools liegt (Nutzerwunsch 18.12.2026):
 // Wer eine andere Fassung hineinlegt, ältere oder neuere, bekommt genau
 // diese. Das Programm tauscht sie nie von selbst; nur der Knopf "Auf die
-// geprüfte Fassung zurücksetzen" holt das gepinnte Paket wieder.
+// geprüfte Fassung zurücksetzen" holt das gepinnte Paket wieder. Die eine
+// Ausnahme, seit 1.6.1: früher selbst geladene Kopien (werkzeuge_alt.go).
 
 import (
 	"archive/tar"
